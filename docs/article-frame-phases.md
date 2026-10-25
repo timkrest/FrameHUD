@@ -21,26 +21,26 @@ column averages two scripted 36-second scrolls on a Galaxy S25 Ultra at 120 Hz.
 | lost per run | 0.73 s | 1.17 s | **0.69 s** |
 | bottleneck stage | CPU | CPU | **GPU** |
 
-The right-hand column first. Jank 4.3% against a clean run's 3.8% — 0.44 of a point, about what two
+The right-hand column first. Jank 4.3% against a clean run's 3.8%: 0.44 of a point, about what two
 runs of the same overdraw screen differ by. Lost time *lower* than the clean run. On this phone that
 screen ships.
 
 The phases disagree. Averaged over the run a frame costs 55% more than a clean one, `command` more
-than doubled, and the GPU went from 1.67 ms to 4.32, two and a half times over, enough on its own to
-move the bottleneck stage from CPU to GPU. Whatever headroom made the top-line numbers look fine has
-been spent. Put that screen on a weaker GPU and it is the one that stutters.
+than doubled, and the GPU went from 1.67 ms to 4.32, 2.6 times over, enough on its own to move the
+bottleneck stage from CPU to GPU. Whatever headroom made the top-line numbers look fine has been
+spent.
 
 The middle column is a different bug: half a millisecond added to `draw`, `command` and `gpu`
 untouched, 1.17 s of lost time. Jank noticed that one. It still would not have said which of the two
 screens to open, or which file to open in it.
 
-Both bugs are mine, load switches in the sample app, so the method is spelled out rather than
-summarised. Android 16, display pinned to 120 Hz, the same scripted fling every time, about 36
-seconds and ~3300 frames per run, session exported after each one. No run reported a confidence
-issue. The two clean runs came out 0.06 jank points apart and the two overdraw runs 0.37; the two
-sleep runs 1.3, already wider than the gap between the clean column and the overdraw one. What the
-table is evidence for is narrower than "the library works": a per-frame phase breakdown separates
-two cases that a frame counter reports as the same.
+Both bugs are mine, load switches in the sample app, so here is the method in full. Android 16,
+display pinned to 120 Hz, the same scripted fling every time, about 36 seconds and ~3300 frames per
+run, session exported after each one. No run reported a confidence issue. The two clean runs came
+out 0.06 jank points apart and the two overdraw runs 0.37; the two sleep runs 1.3, already wider
+than the gap between the clean column and the overdraw one. What the table is evidence for is
+narrower than "the library works": a per-frame phase breakdown separates two cases that a frame
+counter reports as the same.
 
 ## Where the numbers come from
 
@@ -48,11 +48,10 @@ All of them from
 [`FrameMetrics`](https://developer.android.com/reference/android/view/FrameMetrics), which Android
 has reported per frame since API 24: input handling, animation callbacks, measure and layout, draw
 recording, sync to the render thread, command issue, buffer swap, and on API 31+ the GPU duration.
-The deadline comes from the system `DEADLINE` field on API 31+ rather than a hardcoded 16.7, and it
-belongs to the frame rather than to the display: in the incident windows these runs kept, this phone
-reported 8.3 ms for a fifth of the frames, 16.7 for seven in ten and 25.0 or more for the rest,
-while the refresh rate never left 120 Hz. Judge every frame against one number derived from the
-refresh rate and you disagree with the system about which frames were late.
+On API 31+ the deadline is the system's `DEADLINE` field, set per frame: in the thirty frames
+charted below, this phone reported 8.3 ms for nine of them, 16.7 for eighteen and 25.0 or 33.3 for
+three, while the refresh rate never left 120 Hz. Judge every frame against one number derived from
+the refresh rate and you disagree with the system about which frames were late.
 
 ![Per-frame deadlines over thirty frames, against a fixed 16.7 ms budget](frame-budget.svg)
 
@@ -101,7 +100,8 @@ frame at all once the average has recovered.
 
 The verdict line says `✓ ok`, and it is right: jank 3.3%, and the average frame finished 8.3 ms
 inside its deadline. Two rows lower, `gpu` averages 4.1 ms and `pipe:gpu` names the GPU as the
-longest of the three stages — on a screen whose main-thread rows are all under a millisecond.
+longest of the three stages, even though every main-thread row on that screen is under a
+millisecond.
 
 `over` is a frame's TOTAL minus that frame's own deadline, so negative is headroom. It also explains
 the pair of numbers that look like they should subtract and don't: TOTAL averages 9.3 ms and `over`
@@ -123,8 +123,8 @@ Every row is
 
 ## Incidents
 
-A jank burst or a frozen frame keeps the frames around itself — sixty before the trigger, thirty
-after — plus the memory, thermal, process and counter readings from that moment. One from the
+A jank burst or a frozen frame keeps the frames around itself, sixty before the trigger and thirty
+after, plus the memory, thermal, process and counter readings from that moment. One from the
 `sleep` run:
 
 ```
@@ -160,15 +160,14 @@ main thread blocked 1007 ms · 3 stacks
   com.timkrest.framehud.sample.load.FreezeKt$Freeze$1$1.invokeSuspend(Freeze.kt:15)
 ```
 
-Three stacks out of a one-second block, all three naming the same line — which is what the backoff
-is there to stop paying for. 87 frames before the trigger and 3 after, because a frozen screen draws
-almost nothing afterwards and the window closes on its timeout instead of on frames.
+Three stacks out of a one-second block, all three naming the same line: identical stacks are what
+the backoff is there to stop paying for. 87 frames before the trigger and 3 after, because a frozen
+screen draws almost nothing afterwards and the window closes on its timeout instead of on frames.
 
 That run is also the argument for the next section. Every freeze run came back marked
-*refreshRateChanged*, having seen both 60 and 120 Hz. My guess is the panel dropped its rate while
-the app was not feeding it and picked it up again afterwards, but I never watched that happen.
-Either way the mark taints the jank percentage, the lost time and the longest streak, and the run
-that shows the stack best is a run no threshold should be allowed to score.
+*refreshRateChanged*, having seen both 60 and 120 Hz. The mark taints the jank percentage, the lost
+time and the longest streak, and the run that shows the stack best is a run no threshold should be
+allowed to score.
 
 ## Thresholds that survive a second device
 
@@ -179,7 +178,7 @@ writing it as a claim about the code.
 So a threshold can instead be relative to a **baseline**: one averaged number per interval, kept in
 a file next to the reports, which CI pulls after a run and pushes back before the next. A run is
 compared with earlier runs on the same device and the same Android version; a baseline from another
-device comes back inconclusive rather than pass or fail.
+device comes back inconclusive.
 
 ```kotlin
 @get:Rule val noJank = DetectJankAfterTestSuccess(JankThresholds(maxJankPercent = 2f))
@@ -197,8 +196,8 @@ gate usually reads.
 Sessions export as JSON and as a self-contained HTML report into the app's external files directory,
 so CI collects them with `adb pull` and no root. The same run drives over adb without a rebuild:
 screens, marks, export, baseline, and the past runs with how each one ended, an ANR's main thread
-stack included. That is what a release-signed QA flavour buys — R8 has run, and
-the timings are the ones a user's device will get.
+stack included. That is what a release-signed QA flavour buys: R8 has run, and the timings are the
+ones a user's device will get.
 [The guide](https://github.com/timkrest/FrameHUD/blob/main/docs/guide.md) has the commands.
 
 ![The HTML session report](report-session.png)
@@ -224,7 +223,7 @@ calls it for you, so those lines still compile and run.
 ## Limits
 
 A reading trap first. An app drawing nothing still scores badly. Frames happen when something
-changes, so on a still screen the few that arrive come long after the deadline and count as janky —
+changes, so on a still screen the few that arrive come long after the deadline and count as janky:
 97% on an idle screen here. The percentage answers how many of the frames this app drew were late,
 never whether the app is busy.
 
@@ -260,7 +259,7 @@ debugImplementation("com.timkrest:framehud:0.20.0")
 ```
 
 - [github.com/timkrest/FrameHUD](https://github.com/timkrest/FrameHUD)
-- [Guide](https://github.com/timkrest/FrameHUD/blob/main/docs/guide.md) — config, events,
+- [Guide](https://github.com/timkrest/FrameHUD/blob/main/docs/guide.md): config, events,
   incidents, flight recorder, screens and marks, export, baselines, the jank gate
 - [Reading the panel](https://github.com/timkrest/FrameHUD/blob/main/docs/metrics.md)
 - The sample with the load switches: `./gradlew :sample:installDebug`
