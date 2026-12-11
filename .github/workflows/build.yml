@@ -76,6 +76,7 @@ jobs:
           disable-animations: true
           script: >
             ./gradlew
+            :framehud:connectedDebugAndroidTest
             :framehud-metrics:connectedDebugAndroidTest
             :framehud-qa:connectedDebugAndroidTest
             :sample:connectedDebugAndroidTest
