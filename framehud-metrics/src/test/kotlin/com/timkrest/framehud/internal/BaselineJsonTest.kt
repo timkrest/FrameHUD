@@ -32,7 +32,7 @@ class BaselineJsonTest {
     }
 
     @Test
-    fun `the runs behind each figure survive a round trip`() {
+    fun `run counts survive a round trip`() {
         val baseline = sessionBaseline(
             entry(
                 p95FrameMs = 10f,
@@ -48,7 +48,7 @@ class BaselineJsonTest {
     }
 
     @Test
-    fun `the frame budget and the candidate budget survive a round trip`() {
+    fun `both frame budgets survive a round trip`() {
         val baseline = sessionBaseline(candidateEntry())
 
         assertEquals(baseline, parsedBaseline(baseline.toJson()))
@@ -62,7 +62,7 @@ class BaselineJsonTest {
     }
 
     @Test
-    fun `a file from the schema before, with whole millisecond budgets, still reads`() {
+    fun `a file with the previous schema still reads`() {
         val json = sessionBaseline(entry(p95FrameMs = 10f, frameBudgetMs = 17f)).toJson()
             .replace(""""schema":$BASELINE_SCHEMA_VERSION""", """"schema":${BASELINE_SCHEMA_VERSION - 1}""")
             .replace(""""frameBudgetMs":17.0""", """"frameBudgetMs":17""")
@@ -71,7 +71,7 @@ class BaselineJsonTest {
     }
 
     @Test
-    fun `a file written by another schema is kept for the build that reads it`() {
+    fun `a file with a newer schema is kept`() {
         val json = sessionBaseline().toJson()
             .replace(""""schema":$BASELINE_SCHEMA_VERSION""", """"schema":${BASELINE_SCHEMA_VERSION + 1}""")
 
@@ -79,17 +79,17 @@ class BaselineJsonTest {
     }
 
     @Test
-    fun `a file naming no schema is refused`() {
+    fun `a file without a schema is rejected`() {
         assertIs<Parsed.Rejected>(parseBaseline("""{"intervals":[]}"""))
     }
 
     @Test
-    fun `a file without an environment is refused`() {
+    fun `a file without an environment is rejected`() {
         assertIs<Parsed.Rejected>(parseBaseline("""{"schema":$BASELINE_SCHEMA_VERSION,"intervals":[]}"""))
     }
 
     @Test
-    fun `an interval this build cannot name is left out`() {
+    fun `an unknown interval is skipped`() {
         val json = Baseline(
             environment = RECORDED_ENVIRONMENT,
             entries = mapOf(
@@ -102,7 +102,7 @@ class BaselineJsonTest {
     }
 
     @Test
-    fun `an entry missing a figure rejects the file rather than reading zeros`() {
+    fun `a missing value rejects the file`() {
         val json = sessionBaseline().toJson().replace(""""jankPercent":""", """"wasJankPercent":""")
 
         assertIs<Parsed.Rejected>(parseBaseline(json))
@@ -116,14 +116,14 @@ class BaselineJsonTest {
     }
 
     @Test
-    fun `an invalid clean-run count rejects the file rather than counting every run clean`() {
+    fun `an invalid clean run count rejects the file`() {
         val json = sessionBaseline().toJson().replace(""""JANK_PERCENT":0""", """"JANK_PERCENT":-1""")
 
         assertIs<Parsed.Rejected>(parseBaseline(json))
     }
 
     @Test
-    fun `clean runs of the wrong shape reject the file rather than counting every run clean`() {
+    fun `clean runs of the wrong type reject the file`() {
         val json = sessionBaseline().toJson()
             .replace(""""cleanRuns":{"JANK_PERCENT":0,"LOST_TIME":0}""", """"cleanRuns":7""")
 
@@ -131,28 +131,28 @@ class BaselineJsonTest {
     }
 
     @Test
-    fun `a phase the entry does not carry rejects the file`() {
+    fun `clean runs for a missing phase reject the file`() {
         val json = sessionBaseline().toJson().replace(""""layoutMs":""", """"wasLayoutMs":""")
 
         assertIs<Parsed.Rejected>(parseBaseline(json))
     }
 
     @Test
-    fun `more clean runs than runs rejects the file`() {
+    fun `more clean runs than runs reject the file`() {
         val json = sessionBaseline().toJson().replace(""""JANK_PERCENT":0""", """"JANK_PERCENT":2""")
 
         assertIs<Parsed.Rejected>(parseBaseline(json))
     }
 
     @Test
-    fun `a run count between whole numbers rejects the file rather than rounding`() {
+    fun `a fractional run count rejects the file`() {
         val json = sessionBaseline().toJson().replace(""""runs":1""", """"runs":1.5""")
 
         assertIs<Parsed.Rejected>(parseBaseline(json))
     }
 
     @Test
-    fun `a figure past what a float holds rejects the file rather than reading infinity`() {
+    fun `a value too large for a float rejects the file`() {
         val json = sessionBaseline().toJson().replace(""""p95FrameMs":10.0""", """"p95FrameMs":1e400""")
 
         assertIs<Parsed.Rejected>(parseBaseline(json))
@@ -166,7 +166,7 @@ class BaselineJsonTest {
     }
 
     @Test
-    fun `a candidate budget that already replaced the budget rejects the file`() {
+    fun `a candidate budget with enough runs rejects the file`() {
         val json = sessionBaseline(candidateEntry()).toJson()
             .replace(""""budgetMs":8.3,"runs":2""", """"budgetMs":8.3,"runs":3""")
 
@@ -174,21 +174,21 @@ class BaselineJsonTest {
     }
 
     @Test
-    fun `a candidate for the budget already in effect rejects the file`() {
+    fun `a candidate equal to the current budget rejects the file`() {
         val json = sessionBaseline(candidateEntry()).toJson().replace(""""budgetMs":8.3""", """"budgetMs":16.7""")
 
         assertIs<Parsed.Rejected>(parseBaseline(json))
     }
 
     @Test
-    fun `a candidate backed by more runs than the entry holds rejects the file`() {
+    fun `a candidate with more runs than the entry rejects the file`() {
         val json = sessionBaseline(candidateEntry()).toJson().replace(""""runs":3""", """"runs":1""")
 
         assertIs<Parsed.Rejected>(parseBaseline(json))
     }
 
     @Test
-    fun `the same interval twice rejects the file rather than keeping one of them`() {
+    fun `a duplicate interval rejects the file`() {
         val one = sessionBaseline().toJson()
         val session = one.substringAfter(""""intervals":[""").substringBeforeLast("]")
         val json = one.replace(session, "$session,$session")
@@ -197,7 +197,7 @@ class BaselineJsonTest {
     }
 
     @Test
-    fun `text that is not JSON is refused`() {
+    fun `text that is not JSON is rejected`() {
         assertIs<Parsed.Rejected>(parseBaseline("not json"))
     }
 

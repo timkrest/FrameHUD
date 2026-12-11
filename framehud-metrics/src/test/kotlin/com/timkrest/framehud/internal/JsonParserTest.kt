@@ -10,7 +10,7 @@ import kotlin.test.assertNull
 class JsonParserTest {
 
     @Test
-    fun `an object keeps its members, whatever they hold`() {
+    fun `an object keeps members of every type`() {
         val value = parseJson("""{"name":"scroll","runs":3,"ok":true,"gpu":null,"tags":[1,2]}""")
 
         assertEquals("scroll", value.string("name"))
@@ -29,7 +29,7 @@ class JsonParserTest {
     }
 
     @Test
-    fun `escapes come back as the characters they stand for`() {
+    fun `escapes are decoded`() {
         val value = parseJson("""{"a":"line\nbreak \"quoted\" é"}""")
 
         assertEquals("line\nbreak \"quoted\" é", value.string("a"))
@@ -49,14 +49,14 @@ class JsonParserTest {
     }
 
     @Test
-    fun `a member of the wrong type reads as absent`() {
+    fun `a value of the wrong type reads as null`() {
         val value = parseJson("""{"runs":"three"}""")
 
         assertNull(value.int("runs"))
     }
 
     @Test
-    fun `a number no integer holds reads as absent rather than rounded or clamped`() {
+    fun `a number that is not an int reads as null`() {
         val value = parseJson("""{"half":1.5,"huge":1e30,"whole":7.0}""")
 
         assertNull(value.int("half"))
@@ -65,12 +65,12 @@ class JsonParserTest {
     }
 
     @Test
-    fun `a number past what a float holds reads as absent`() {
+    fun `a number too large for a float reads as null`() {
         assertNull(parseJson("""{"a":1e400}""").float("a"))
     }
 
     @Test
-    fun `truncated, trailing and malformed input is refused`() {
+    fun `broken input is rejected`() {
         assertNull(parseJson("""{"a":1"""))
         assertNull(parseJson("""{"a":1} extra"""))
         assertNull(parseJson("""{"a":}"""))
@@ -78,14 +78,14 @@ class JsonParserTest {
     }
 
     @Test
-    fun `nesting past the limit is refused rather than overflowing the stack`() {
+    fun `too deep nesting is rejected`() {
         val deep = "[".repeat(200) + "]".repeat(200)
 
         assertNull(parseJson(deep))
     }
 
     @Test
-    fun `a root that is not an object still parses`() {
+    fun `the root can be any value`() {
         assertEquals("scroll", assertIs<JsonValue.Str>(parseJson(""""scroll"""")).value)
     }
 }

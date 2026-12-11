@@ -10,11 +10,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 public object JankAssertions {
 
-    /**
-     * Fails when frames collected since [FrameHud.reset] exceed [thresholds], or when no frames were
-     * collected. A threshold whose figure a confidence issue taints is inconclusive rather than
-     * failed. A device with no baseline yet logs and passes.
-     */
     @JvmStatic
     @JvmOverloads
     public fun assertNoJank(

@@ -52,12 +52,14 @@ internal class MetricsEngine(
         onUsableFrame = ::onUsableFrame,
     )
     private val choreographerTickMonitor = ChoreographerTickMonitor(clock)
-    private val memoryMonitor = MemoryStatsMonitor()
-    private val thermalMonitor = ThermalMonitor(clock)
-    private val batteryMonitor = BatteryMonitor(clock)
-    private val processMonitor = ProcessStatsMonitor(clock, PROCESS_SAMPLE_INTERVAL_MS)
-    private val counterRegistry = CounterRegistry()
-    private val flightRecorder = FlightRecorder(clock)
+    private val monitors = Monitors(clock)
+    private val jankWatch = JankWatch(
+        config = config,
+        aggregator = aggregator,
+        eventDispatcher = eventDispatcher,
+        flightRecorder = FlightRecorder(clock),
+        tracer = tracer,
+    )
     private val mainThreadWatchdog = MainThreadWatchdog(
         mainThread = Looper.getMainLooper().thread,
         lastTickMs = choreographerTickMonitor::lastTickUptimeMs,
@@ -81,12 +83,11 @@ internal class MetricsEngine(
         private set
 
     fun setContext(value: Map<String, String>) {
+        reportJankBeforeItsOriginChanges()
         context = value.toMap()
     }
 
     private val _activeMark = MutableStateFlow<String?>(null)
-
-    private val diagnosisReadings = FreezableReading(JankDiagnosis.HEALTHY)
 
     private val metricsThread = MetricsThread(
         listener = collector,
@@ -106,30 +107,27 @@ internal class MetricsEngine(
     val choreographerTicksPerSecond: StateFlow<Int> get() = choreographerTickMonitor.ticksPerSecond
 
     @get:AnyThread
-    val memoryStats: StateFlow<MemoryStats> get() = memoryMonitor.stats
+    val memoryStats: StateFlow<MemoryStats> get() = monitors.memory.stats
 
     @get:AnyThread
-    val thermalStats: StateFlow<ThermalStats> get() = thermalMonitor.stats
+    val thermalStats: StateFlow<ThermalStats> get() = monitors.thermal.stats
 
     @get:AnyThread
-    val processStats: StateFlow<ProcessStats> get() = processMonitor.stats
+    val processStats: StateFlow<ProcessStats> get() = monitors.process.stats
 
     @get:AnyThread
-    val counters: StateFlow<List<CounterReading>> get() = counterRegistry.counters
+    val counters: StateFlow<List<CounterReading>> get() = monitors.counterRegistry.counters
 
     @get:AnyThread
     val activeMark: StateFlow<String?> = _activeMark.asStateFlow()
 
     @get:AnyThread
-    val diagnosis: StateFlow<JankDiagnosis> = diagnosisReadings.published
+    val diagnosis: StateFlow<JankDiagnosis> get() = jankWatch.diagnosis
 
     fun start(context: Context) {
         if (isRunning) return
         isRunning = true
-        metricsThread.require(config().metricsThreadName).post {
-            thermalMonitor.bind(context)
-            batteryMonitor.bind(context)
-        }
+        metricsThread.require(config().metricsThreadName).post { monitors.bind(context) }
     }
 
     fun stop() {
@@ -137,11 +135,7 @@ internal class MetricsEngine(
         unbindWindow()
         forgetAllWindows()
         mainThreadWatchdog.stop()
-        metricsThread.started?.post {
-            thermalMonitor.unbind()
-            batteryMonitor.unbind()
-            processMonitor.stop()
-        }
+        metricsThread.started?.post { monitors.unbind() }
     }
 
     fun bindWindow(window: Window, screen: String?, start: ScreenStart?) {
@@ -154,8 +148,7 @@ internal class MetricsEngine(
         focusedWindow = window
         windows.add(window, label)
         sampler.post {
-            memoryMonitor.startCollecting()
-            processMonitor.startCollecting()
+            monitors.startCollecting()
             sampleMonitors()
             aggregator.startCollecting(label)
         }
@@ -205,6 +198,7 @@ internal class MetricsEngine(
     }
 
     private fun restartScreen(rename: MeasuredScreen.Rename.Renamed) {
+        reportJankBeforeItsOriginChanges()
         endMark(endedScreen = rename.previous)
         val sampler = metricsThread.started ?: return
         val measured = focusedWindow?.let(windows::get) ?: return
@@ -214,6 +208,7 @@ internal class MetricsEngine(
         val endedContext = context
         sampler.post {
             measured.screen = rename.current
+            jankWatch.onScreenEnded()
             eventDispatcher.onScreenEnded(
                 listenersWhenItEnded = listeners,
                 stats = aggregator.restartScreen(rename.current),
@@ -225,6 +220,7 @@ internal class MetricsEngine(
 
     fun setMark(name: String?) {
         if (_activeMark.value == name) return
+        reportJankBeforeItsOriginChanges()
         endMark()
         if (name == null) return
         _activeMark.value = name
@@ -233,7 +229,7 @@ internal class MetricsEngine(
     }
 
     @AnyThread
-    fun counter(name: String): FrameHudCounter = counterRegistry.counter(name)
+    fun counter(name: String): FrameHudCounter = monitors.counterRegistry.counter(name)
 
     @AnyThread
     fun reportUsable(start: ScreenStart? = null) {
@@ -242,10 +238,11 @@ internal class MetricsEngine(
 
     @AnyThread
     fun retainTrace() {
-        onAggregates(::askForTheTrace)
+        onAggregates(jankWatch::retainTrace)
     }
 
     fun unbindWindow() {
+        reportJankBeforeItsOriginChanges()
         val sampler = metricsThread.started ?: return
         if (!unbindFocusedWindow()) return
         sampler.stopTicking()
@@ -256,17 +253,15 @@ internal class MetricsEngine(
         val listeners = config().eventListeners
         val endedContext = context
         sampler.post {
-            diagnosisReadings.update(JankDiagnosis.HEALTHY)
+            jankWatch.onScreenEnded()
             aggregator.stopCollecting()
-            memoryMonitor.stopCollecting()
-            processMonitor.stopCollecting()
+            monitors.stopCollecting()
             eventDispatcher.onScreenEnded(
                 listenersWhenItEnded = listeners,
                 stats = aggregator.screenStats(),
                 screen = endedScreen,
                 context = endedContext,
             )
-            tracer.jankBurstChanged(false)
         }
         choreographerTickMonitor.stop()
         mainThreadWatchdog.stopWatching()
@@ -284,13 +279,10 @@ internal class MetricsEngine(
 
     @AnyThread
     fun setFrozen(frozen: Boolean) {
-        diagnosisReadings.setFrozen(frozen)
+        jankWatch.setFrozen(frozen)
         aggregator.setFrozen(frozen)
-        memoryMonitor.setFrozen(frozen)
         choreographerTickMonitor.setFrozen(frozen)
-        thermalMonitor.setFrozen(frozen)
-        processMonitor.setFrozen(frozen)
-        counterRegistry.setFrozen(frozen)
+        monitors.setFrozen(frozen)
     }
 
     @AnyThread
@@ -299,13 +291,10 @@ internal class MetricsEngine(
             runNumber++
             shownState.runChanged(runId)
             aggregator.reset()
-            memoryMonitor.reset()
-            processMonitor.reset()
+            monitors.reset()
             eventDispatcher.reset()
-            counterRegistry.reset()
-            flightRecorder.reset()
+            jankWatch.reset()
             reportedFailures.clear()
-            diagnosisReadings.reset(JankDiagnosis.HEALTHY)
         }
     }
 
@@ -328,16 +317,16 @@ internal class MetricsEngine(
             screen = aggregator.screenStats(),
             intervals = aggregator.intervals(),
             metrics = aggregator.refreshMetricsIgnoringThrottle(),
-            memory = memoryMonitor.liveStats,
-            thermal = thermalMonitor.liveStats,
-            process = processMonitor.liveStats,
-            counters = counterRegistry.liveCounters,
+            memory = monitors.memory.liveStats,
+            thermal = monitors.thermal.liveStats,
+            process = monitors.process.liveStats,
+            counters = monitors.counterRegistry.liveCounters,
             worstFrames = aggregator.worstFrames(),
             incidents = aggregator.incidents(),
             screenName = aggregator.screenName,
-            mark = _activeMark.value,
+            mark = aggregator.markName,
             context = context,
-            flightRecording = flightRecorder.recordingFor(config().perfettoTrigger),
+            flightRecording = jankWatch.flightRecording,
         )
     }
 
@@ -346,7 +335,7 @@ internal class MetricsEngine(
 
     @AnyThread
     fun postRunStats(onRead: (RunStats) -> Unit) {
-        metricsThread.started?.post { onRead(runStatsHere()) }
+        metricsThread.postIfStarted { onRead(runStatsHere()) }
     }
 
     @WorkerThread
@@ -360,11 +349,9 @@ internal class MetricsEngine(
 
     @AnyThread
     private suspend fun <T : Any> readOnMetricsThread(read: () -> T): T? = suspendCancellableCoroutine { waiting ->
-        val sampler = metricsThread.started
-        val posted = sampler != null &&
-            sampler.post {
-                if (waiting.isActive) waiting.resumeWith(runCatching(read))
-            }
+        val posted = metricsThread.postIfStarted {
+            if (waiting.isActive) waiting.resumeWith(runCatching(read))
+        }
         if (!posted) waiting.resume(null)
     }
 
@@ -395,13 +382,7 @@ internal class MetricsEngine(
     fun onInternalFailure(what: String, error: Throwable) {
         onMetricsThread {
             if (!reportedFailures.add(what)) return@onMetricsThread
-            eventDispatcher.onInternalFailure(
-                what = what,
-                error = error,
-                screen = aggregator.screenName,
-                mark = _activeMark.value,
-                context = context,
-            )
+            eventDispatcher.onInternalFailure(what = what, error = error, origin = eventOrigin(context))
         }
     }
 
@@ -442,18 +423,10 @@ internal class MetricsEngine(
     }
 
     @WorkerThread
-    private fun askForTheTrace() {
-        config().perfettoTrigger?.let(flightRecorder::retainTrace)
-    }
-
-    @WorkerThread
     private fun sampleMonitors() {
-        memoryMonitor.sample()
-        thermalMonitor.sample()
-        batteryMonitor.sample()
-        counterRegistry.sample()
-        aggregator.addThermalLevel(thermalMonitor.liveStats.level)
-        aggregator.addBattery(batteryMonitor.sample)
+        monitors.sample()
+        aggregator.addThermalLevel(monitors.thermal.liveStats.level)
+        aggregator.addBattery(monitors.battery.sample)
     }
 
     @WorkerThread
@@ -462,72 +435,33 @@ internal class MetricsEngine(
         aggregator.onTick()
         sampleMonitors()
         if (focusedWindow == null) return
-        val metrics = aggregator.liveMetrics
-        val memory = memoryMonitor.liveStats
-        val thermal = thermalMonitor.liveStats
-        val counters = counterRegistry.liveCounters
-        val diagnosis = JankDiagnosis.of(
-            metrics = metrics,
-            memory = memory,
-            thermal = thermal,
-            choreographerTicksPerSecond = choreographerTickMonitor.liveTicksPerSecond,
-        )
-        diagnosisReadings.update(diagnosis)
-        val trigger = eventDispatcher.onSample(
-            diagnosis = diagnosis,
-            frozenFrames = metrics.session.frozenFrames,
-            thermalLevel = thermal.level,
-            screen = aggregator.screenName,
-            mark = _activeMark.value,
-            context = context,
-        )
-        if (trigger != null) {
-            aggregator.armIncident(
-                trigger = trigger,
-                readings = IncidentReadings(
-                    memory = memory,
-                    thermal = thermal,
-                    process = processMonitor.liveStats,
-                    battery = batteryMonitor.sample,
-                    counters = counters,
-                    mainThreadBlock = mainThreadWatchdog.latestBlock,
-                ),
-            )
-            askForTheTrace()
-        }
-        tracer.jankBurstChanged(eventDispatcher.isInBurst)
-        tracer.publishCounters(metrics = metrics, memory = memory, counters = counters)
+        reportJank(choreographerTickMonitor.liveTicksPerSecond, eventOrigin(context))
     }
+
+    private fun reportJankBeforeItsOriginChanges() {
+        if (focusedWindow == null) return
+        val ticksPerSecond = choreographerTickMonitor.liveTicksPerSecond
+        val contextBefore = context
+        metricsThread.postIfStarted {
+            aggregator.refreshMetricsIgnoringThrottle()
+            reportJank(ticksPerSecond, eventOrigin(contextBefore))
+        }
+    }
+
+    @WorkerThread
+    private fun reportJank(ticksPerSecond: Int, origin: EventOrigin) = jankWatch.onSample(
+        readings = monitors.readings(mainThreadWatchdog.latestBlock),
+        choreographerTicksPerSecond = ticksPerSecond,
+        origin = origin,
+    )
+
+    @WorkerThread
+    private fun eventOrigin(context: Map<String, String>) =
+        EventOrigin(screen = aggregator.screenName, mark = aggregator.markName, context = context)
 
     private fun tickIntervalMs(): Long = maxOf(config().metricsThrottleIntervalMs, MIN_TICK_INTERVAL_MS)
 
     private companion object {
         const val MIN_TICK_INTERVAL_MS = 250L
-        const val PROCESS_SAMPLE_INTERVAL_MS = 5_000L
     }
-
-    class RunStats(
-        val runNumber: Int,
-        val runId: String,
-        val session: IntervalStats,
-        val environment: BaselineEnvironment,
-        val intervals: List<IntervalReport>,
-    )
-
-    class ExportStats(
-        val session: IntervalStats,
-        val screen: IntervalStats,
-        val intervals: List<IntervalReport>,
-        val metrics: PerformanceMetrics,
-        val memory: MemoryStats,
-        val thermal: ThermalStats,
-        val process: ProcessStats,
-        val counters: List<CounterReading>,
-        val worstFrames: List<WorstFrames.Frame>,
-        val incidents: List<Incident>,
-        val screenName: String?,
-        val mark: String?,
-        val context: Map<String, String>,
-        val flightRecording: FlightRecording?,
-    )
 }

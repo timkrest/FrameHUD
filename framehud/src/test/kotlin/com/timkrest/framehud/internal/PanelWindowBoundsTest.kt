@@ -8,13 +8,13 @@ import kotlin.test.assertEquals
 class PanelWindowBoundsTest {
 
     @Test
-    fun `a panel stops where it meets the edge it is dragged towards`() {
+    fun `a panel stops at the edge`() {
         assertEquals(0, (-4000).insideHost(hostSize = HOST, panelSize = PANEL))
         assertEquals(HOST - PANEL, 4000.insideHost(hostSize = HOST, panelSize = PANEL))
     }
 
     @Test
-    fun `a panel larger than the host has nowhere to travel`() {
+    fun `a panel larger than the screen does not move`() {
         assertEquals(0, 4000.insideHost(hostSize = HOST, panelSize = HOST + 1))
     }
 

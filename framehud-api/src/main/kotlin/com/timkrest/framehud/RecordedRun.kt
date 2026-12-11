@@ -7,15 +7,11 @@ import androidx.compose.runtime.Immutable
 @Immutable
 @ConsistentCopyVisibility
 public data class RecordedRun private constructor(
-    /** When the run was last written, not when it started. */
     val recordedAtEpochMs: Long,
     val environment: BaselineEnvironment,
-    /** Null when the manifest names no version. */
     val appVersionName: String?,
     val appVersionCode: Long,
-    /** The session, every screen and every mark the run measured. */
     val intervals: List<IntervalReport>,
-    /** How the process that ran it ended, on API 30+. Null while it lives, or when the system kept no record. */
     val exit: ProcessExit?,
 ) {
     init {

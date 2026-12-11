@@ -12,7 +12,7 @@ class ProcessStateSummaryTest {
     private val summary = ProcessStateSummary(firstRun = RUN) { published += ShownState.fromSummary(it) }
 
     @Test
-    fun `nothing is left with the system while runs are not kept`() {
+    fun `nothing is published while runs are not kept`() {
         summary.screenChanged("cart")
         summary.markChanged("scroll")
 
@@ -20,7 +20,7 @@ class ProcessStateSummaryTest {
     }
 
     @Test
-    fun `keeping runs leaves what is shown at that moment, and every change after it`() {
+    fun `the current state and every change are published`() {
         summary.screenChanged("cart")
         summary.setPublishing(true)
         summary.markChanged("scroll")
@@ -34,7 +34,7 @@ class ProcessStateSummaryTest {
     }
 
     @Test
-    fun `a reset leaves the next run's id`() {
+    fun `a reset publishes the next run id`() {
         summary.setPublishing(true)
         summary.runChanged("0a1b2c3d:2")
 
@@ -42,7 +42,7 @@ class ProcessStateSummaryTest {
     }
 
     @Test
-    fun `no longer keeping runs takes back what was left`() {
+    fun `turning runs off clears the summary`() {
         summary.screenChanged("cart")
         summary.setPublishing(true)
 

@@ -15,7 +15,7 @@ import kotlin.test.assertIs
 class JankThresholdsTest {
 
     @Test
-    fun `a limit that cannot judge is refused at construction`() {
+    fun `an invalid limit is rejected`() {
         assertFailsWith<IllegalArgumentException> { JankThresholds(maxJankPercent = Float.NaN) }
         assertFailsWith<IllegalArgumentException> { JankThresholds(maxP95FrameMs = -1f) }
     }
@@ -27,7 +27,7 @@ class JankThresholdsTest {
     }
 
     @Test
-    fun `an untainted violation fails`() {
+    fun `a clean violation fails`() {
         val verdict = JankThresholds().verdict(TAG, session(jankPercent = 12f, frozenFrames = 1))
         val failed = assertIs<GateVerdict.Fail>(verdict)
         assertContains(failed.message, "jank")
@@ -35,7 +35,7 @@ class JankThresholdsTest {
     }
 
     @Test
-    fun `p95 is only checked once a limit is set, and a short sample taints it`() {
+    fun `p95 is checked only with a limit, and a short sample taints it`() {
         val stats = session(p95FrameMs = 30f)
         assertIs<GateVerdict.Pass>(JankThresholds().verdict(TAG, stats))
         assertIs<GateVerdict.Fail>(JankThresholds(maxP95FrameMs = 20f).verdict(TAG, stats))
@@ -45,7 +45,7 @@ class JankThresholdsTest {
     }
 
     @Test
-    fun `a violation tainted by a confidence issue is inconclusive, and the message still names it`() {
+    fun `a tainted violation is inconclusive and still named`() {
         val stats = session(jankPercent = 12f, issues = listOf(ConfidenceIssue.DroppedReports.of(3)))
         val verdict = JankThresholds().verdict(TAG, stats)
         val inconclusive = assertIs<GateVerdict.Inconclusive>(verdict)
@@ -54,7 +54,7 @@ class JankThresholdsTest {
     }
 
     @Test
-    fun `lost time is only checked once a limit is set, and a refresh rate change taints it`() {
+    fun `lost time is checked only with a limit, and a rate change taints it`() {
         val stats = session(lostTimeMs = 800f)
         assertIs<GateVerdict.Pass>(JankThresholds().verdict(TAG, stats))
         assertIs<GateVerdict.Fail>(JankThresholds(maxLostTimeMs = 500f).verdict(TAG, stats))
@@ -64,7 +64,7 @@ class JankThresholdsTest {
     }
 
     @Test
-    fun `an issue taints the checks over the metrics it names, and leaves the rest conclusive`() {
+    fun `an issue taints only the metrics it names`() {
         val emulator = listOf(ConfidenceIssue.Emulator)
         assertIs<GateVerdict.Fail>(JankThresholds().verdict(TAG, session(jankPercent = 12f, issues = emulator)))
 
@@ -79,7 +79,7 @@ class JankThresholdsTest {
     }
 
     @Test
-    fun `a check turned off neither fails nor taints the run`() {
+    fun `a check turned off does nothing`() {
         val stats = session(frozenFrames = 3, issues = listOf(ConfidenceIssue.DroppedReports.of(1)))
         val thresholds = JankThresholds(maxJankPercent = Float.POSITIVE_INFINITY, maxFrozenFrames = Int.MAX_VALUE)
 
@@ -87,13 +87,13 @@ class JankThresholdsTest {
     }
 
     @Test
-    fun `a passing but tainted checked threshold is still inconclusive`() {
+    fun `a tainted pass is inconclusive`() {
         val stats = session(jankPercent = 1f, issues = listOf(ConfidenceIssue.DroppedReports.of(1)))
         assertIs<GateVerdict.Inconclusive>(JankThresholds().verdict(TAG, stats))
     }
 
     @Test
-    fun `an untainted violation fails in every mode`() {
+    fun `a clean violation fails in every mode`() {
         val verdict = assertIs<GateVerdict.Fail>(JankThresholds().verdict(TAG, session(jankPercent = 12f)))
         OnInconclusive.entries.forEach { mode ->
             assertFailsWith<AssertionError> { verdict.throwOrWarn(mode) { error("should not warn") } }
@@ -101,7 +101,7 @@ class JankThresholdsTest {
     }
 
     @Test
-    fun `an inconclusive verdict fails in strict mode, logs in warn mode and skips the test in skip mode`() {
+    fun `an inconclusive result fails, warns or skips by mode`() {
         val verdict = GateVerdict.Inconclusive("boom")
 
         assertFailsWith<AssertionError> { verdict.throwOrWarn(OnInconclusive.FAIL) { error("should not warn") } }

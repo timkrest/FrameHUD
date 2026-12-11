@@ -38,7 +38,7 @@ class ExportSessionTest {
     }
 
     @Test
-    fun anExportWritesBothReportsUnderTheAppFiles() {
+    fun anExportWritesBothReports() {
         runOnMain {
             FrameHud.screen = "checkout"
             FrameHud.context = mapOf("scenario" to "smoke")

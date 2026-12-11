@@ -10,13 +10,10 @@ public enum class BaselineMetric {
 
     P99_MS,
 
-    /** 0..100. */
     JANK_PERCENT,
 
-    /** Spread over every frame the interval collected, janky or not. */
     LOST_TIME_MS_PER_FRAME,
 
-    /** Frames over [IntervalStats.FROZEN_FRAME_MS], 0..100. */
     FROZEN_PERCENT,
 
     ;

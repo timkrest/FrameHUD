@@ -34,13 +34,13 @@ class MeasurementConfidenceTest {
     }
 
     @Test
-    fun `an emulator leaves jank percent conclusive`() {
+    fun `an emulator does not taint jank percent`() {
         assertEquals(setOf(IntervalFigure.RENDER_PHASES), ConfidenceIssue.Emulator.affected)
         assertFalse(IntervalFigure.JANK_PERCENT in ConfidenceIssue.Emulator.affected)
     }
 
     @Test
-    fun `a refresh rate change leaves p95 and frozen frames conclusive`() {
+    fun `a refresh rate change does not taint p95 or frozen frames`() {
         val affected = ConfidenceIssue.RefreshRateChanged.of(setOf(60, 120)).affected
         assertEquals(
             setOf(IntervalFigure.JANK_PERCENT, IntervalFigure.LOST_TIME, IntervalFigure.MAX_JANK_STREAK),
@@ -51,7 +51,7 @@ class MeasurementConfidenceTest {
     }
 
     @Test
-    fun `a short sample only taints the percentiles it cannot estimate yet`() {
+    fun `a short sample taints only percentiles`() {
         assertEquals(emptySet(), ConfidenceIssue.ShortSample.of(300).affected)
         assertEquals(setOf(IntervalFigure.P99), ConfidenceIssue.ShortSample.of(299).affected)
 

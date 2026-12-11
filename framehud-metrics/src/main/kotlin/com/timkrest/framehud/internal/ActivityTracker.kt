@@ -12,7 +12,6 @@ import androidx.annotation.RequiresApi
 import java.lang.ref.WeakReference
 import java.util.WeakHashMap
 
-/** Uses window focus because split-screen can keep several activities resumed at once. */
 @MainThread
 internal class ActivityTracker(
     private val onFocused: (activity: Activity, previous: Activity?) -> Unit,
@@ -30,7 +29,7 @@ internal class ActivityTracker(
     fun takeScreenStart(activity: Activity): ScreenStart? = screenStarts.remove(activity)
 
     override fun onActivityResumed(activity: Activity) {
-        watchWindowFocus(activity)
+        watchFocusMoveBetweenResumedActivities(activity)
         if (focusedActivity?.hasWindowFocus() != true) {
             focus(activity)
         } else {
@@ -39,7 +38,7 @@ internal class ActivityTracker(
     }
 
     override fun onActivityPaused(activity: Activity) {
-        stopWatchingWindowFocus(activity)
+        stopWatchingFocus(activity)
         if (focusedActivity !== activity) return
         focusedRef = null
         onLost()
@@ -68,7 +67,7 @@ internal class ActivityTracker(
         onFocused(activity, previous)
     }
 
-    private fun watchWindowFocus(activity: Activity) {
+    private fun watchFocusMoveBetweenResumedActivities(activity: Activity) {
         if (activity in focusWatchers) return
         val observer = activity.window.decorView.viewTreeObserver
         if (!observer.isAlive) return
@@ -77,7 +76,7 @@ internal class ActivityTracker(
         observer.addOnWindowFocusChangeListener(watcher)
     }
 
-    private fun stopWatchingWindowFocus(activity: Activity) {
+    private fun stopWatchingFocus(activity: Activity) {
         val watcher = focusWatchers.remove(activity) ?: return
         val observer = activity.window.decorView.viewTreeObserver
         if (observer.isAlive) observer.removeOnWindowFocusChangeListener(watcher)

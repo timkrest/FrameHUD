@@ -18,26 +18,26 @@ class ScreenNamesTest {
     private val activity = CheckoutActivity()
 
     @Test
-    fun `a screen is named after the fragment on it`() {
+    fun `a screen is named after its fragment`() {
         assertEquals("CartFragment", names.of(activity))
     }
 
     @Test
-    fun `an activity showing no fragment keeps its own name`() {
+    fun `without a fragment the activity name is used`() {
         fragment = null
 
         assertEquals("CheckoutActivity", names.of(activity))
     }
 
     @Test
-    fun `turning fragment names off keeps the activity's name`() {
+    fun `with fragment names off the activity name is used`() {
         config = config.copy(nameScreensByFragment = false)
 
         assertEquals("CheckoutActivity", names.of(activity))
     }
 
     @Test
-    fun `a fragment name a trace could not tell apart falls back to the activity`() {
+    fun `an invalid fragment name falls back to the activity`() {
         fragment = "q".repeat(MAX_TRACE_NAME_LENGTH + 1)
 
         assertEquals("CheckoutActivity", names.of(activity))

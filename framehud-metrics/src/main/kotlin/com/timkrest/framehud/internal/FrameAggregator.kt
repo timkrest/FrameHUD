@@ -48,6 +48,8 @@ internal class FrameAggregator(
 
     val screenName: String? get() = accumulators.screenName
 
+    val markName: String? get() = accumulators.markName
+
     private var lastUpdateTime = 0L
     private var display = DisplayInfo.of(
         refreshRateHz = config.fallbackRefreshRateHz,
@@ -123,7 +125,10 @@ internal class FrameAggregator(
         metricsReadings.setFrozen(frozen)
     }
 
-    fun startCollecting(label: String? = null) = accumulators.startCollecting(label)
+    fun startCollecting(label: String? = null) {
+        accumulators.startCollecting(label)
+        startWindowOver()
+    }
 
     fun stopCollecting() {
         accumulators.stopCollecting()
@@ -132,7 +137,15 @@ internal class FrameAggregator(
 
     fun restartScreen(label: String? = null): IntervalStats {
         incidents.endScreen()
-        return accumulators.restartScreen(label)
+        val ended = accumulators.restartScreen(label)
+        startWindowOver()
+        return ended
+    }
+
+    private fun startWindowOver() {
+        if (frameWindow.isEmpty) return
+        frameWindow.startOverKeepingPeaks()
+        emitMetrics(clock.elapsedRealtimeMs())
     }
 
     fun beginWindow(screen: String) = accumulators.beginWindow(screen)

@@ -7,6 +7,25 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- `MetricValue.current`, `average` and `peak` are now `currentMs`, `averageMs` and `peakMs`, naming
+  their unit like the other timings.
+- The rolling window starts over with each screen, so the diagnosis and the jank events of a screen no
+  longer count the frames of the one before it. A jank burst takes late frames worth 5% of the full
+  window, so a single late frame on a fresh screen is not one.
+
+### Fixed
+
+- A frozen frame or a jank burst right before the screen, the mark or the context changes is reported
+  under the ones it happened in. It used to wait for the next sample and take the new names.
+- `FrameHud.incidents()` and an export show an incident that is still filling without cutting it
+  short: the frames after the read stay in it.
+- Reading statistics while `metricsThreadName` changes no longer answers as if nothing was collecting.
+- Artifacts of different versions no longer end up in one build. Each one now constrains the others
+  to its own version, so adding a newer `framehud-qa` next to `framehud` raises both instead of
+  crashing with `NoSuchMethodError`.
+
 ## [0.20.0] - 2026-10-10
 
 ### Added

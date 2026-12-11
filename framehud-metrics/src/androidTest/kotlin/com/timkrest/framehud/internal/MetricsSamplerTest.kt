@@ -31,7 +31,7 @@ class MetricsSamplerTest {
     }
 
     @Test
-    fun postedWorkRunsOnTheNamedMetricsThread() {
+    fun postedWorkRunsOnTheMetricsThread() {
         val sampler = startSampler()
         val ranOn = ArrayBlockingQueue<String>(1)
 
@@ -41,7 +41,7 @@ class MetricsSamplerTest {
     }
 
     @Test
-    fun aTaskThatThrowsLeavesTheThreadRunning() {
+    fun aFailedTaskDoesNotStopTheThread() {
         val sampler = startSampler()
         sampler.post { error("the metrics thread must survive this") }
 
@@ -52,7 +52,7 @@ class MetricsSamplerTest {
     }
 
     @Test
-    fun stoppingRetiresEveryTickThatWasStarted() {
+    fun stoppingEndsAllTicks() {
         val ticks = AtomicInteger()
         val sampler = startSampler(onTick = ticks::incrementAndGet)
 
@@ -69,7 +69,7 @@ class MetricsSamplerTest {
     }
 
     @Test
-    fun aReplacementWaitsForTheThreadItRetires() {
+    fun aNewThreadWaitsForTheOldOne() {
         val order = Collections.synchronizedList(mutableListOf<String>())
         val retiring = startSampler(threadName = "$uniqueThreadName-old")
         retiring.post {
@@ -90,7 +90,7 @@ class MetricsSamplerTest {
     }
 
     @Test
-    fun quittingRunsWhatIsQueuedAndRetiresTheThread() {
+    fun quittingFinishesQueuedWork() {
         val sampler = startSampler()
         val ran = CountDownLatch(1)
         sampler.post(ran::countDown)

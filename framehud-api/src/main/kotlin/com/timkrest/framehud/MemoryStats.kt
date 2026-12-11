@@ -4,7 +4,6 @@ package com.timkrest.framehud
 
 import androidx.compose.runtime.Immutable
 
-/** Peaks and GC counters run from the last reset. Time in the background does not count. */
 @Immutable
 @ConsistentCopyVisibility
 public data class MemoryStats private constructor(

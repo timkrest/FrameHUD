@@ -9,14 +9,14 @@ import kotlin.test.assertNull
 class ScreenStartTest {
 
     @Test
-    fun `elapsed time spans the start of the screen and the end of the frame`() {
+    fun `elapsed time runs from screen start to frame end`() {
         val start = ScreenStart(startedAtNs = 10_000_000L)
 
         assertEquals(12.5f, start.elapsedMs(frameEndNs = 22_500_000L))
     }
 
     @Test
-    fun `a frame that ended before the screen started is no measurement`() {
+    fun `a frame before the screen start is ignored`() {
         val start = ScreenStart(startedAtNs = 10_000_000L)
 
         assertNull(start.elapsedMs(frameEndNs = 9_000_000L))

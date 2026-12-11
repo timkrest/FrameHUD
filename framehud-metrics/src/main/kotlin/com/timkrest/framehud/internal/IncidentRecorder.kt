@@ -24,7 +24,7 @@ internal class IncidentRecorder(
 
     private val frames = FrameLog(framesBeforeTrigger + framesAfterTrigger)
 
-    private val cases = LinkedHashMap<IncidentKey, Case>()
+    private var cases = emptyMap<IncidentKey, Case>()
 
     private var droppedReportsBeforeNextFrame = 0
 
@@ -71,8 +71,8 @@ internal class IncidentRecorder(
     }
 
     fun incidents(): List<Incident> {
-        pending?.let(::close)
-        return cases.values.map { it.toIncident() }.sortedByDescending { it.worst.stats.lostTimeMs }
+        val casesSoFar = pending?.let { cases.with(windowOf(it)) } ?: cases
+        return casesSoFar.values.map { it.toIncident() }.sortedByDescending { it.worst.stats.lostTimeMs }
     }
 
     fun endScreen() {
@@ -82,68 +82,64 @@ internal class IncidentRecorder(
 
     fun clear() {
         pending = null
-        cases.clear()
+        cases = emptyMap()
         frames.clear()
         droppedReportsBeforeNextFrame = 0
     }
 
     private fun close(pending: PendingIncident) {
         this.pending = null
+        cases = cases.with(windowOf(pending))
+    }
+
+    private fun windowOf(pending: PendingIncident): IncidentWindow {
         val readings = pending.readings
         val measured = SessionAccumulator(clock, isEmulator)
         measured.addThermalLevel(readings.thermal.level)
         measured.addBattery(readings.battery)
         frames.replayInto(measured)
-        record(
-            IncidentWindow.of(
-                trigger = pending.trigger,
-                triggeredAtEpochMs = pending.triggeredAtEpochMs,
-                stats = measured.stats(durationMs = frames.durationMs()),
-                frames = frames.history(),
-                framesBeforeTrigger = frames.size - pending.framesAfterTrigger,
-                memory = readings.memory,
-                thermal = readings.thermal,
-                process = readings.process,
-                counters = readings.counters,
-                mainThreadBlock = readings.mainThreadBlock,
-            ),
+        return IncidentWindow.of(
+            trigger = pending.trigger,
+            triggeredAtEpochMs = pending.triggeredAtEpochMs,
+            stats = measured.stats(durationMs = frames.durationMs()),
+            frames = frames.history(),
+            framesBeforeTrigger = frames.size - pending.framesAfterTrigger,
+            memory = readings.memory,
+            thermal = readings.thermal,
+            process = readings.process,
+            counters = readings.counters,
+            mainThreadBlock = readings.mainThreadBlock,
         )
     }
 
-    private fun record(window: IncidentWindow) {
+    private fun Map<IncidentKey, Case>.with(window: IncidentWindow): Map<IncidentKey, Case> {
         val key = window.trigger.groupKey()
-        val known = cases[key]
-        if (known != null) {
-            known.add(window)
-            return
-        }
-        if (cases.size >= keptIncidents) {
-            val mildest = cases.entries.minByOrNull { it.value.worst.stats.lostTimeMs } ?: return
-            if (window.stats.lostTimeMs <= mildest.value.worst.stats.lostTimeMs) return
-            cases.remove(mildest.key)
-        }
-        cases[key] = Case(window)
+        val known = this[key]
+        if (known != null) return this + (key to known.with(window))
+        if (size < keptIncidents) return this + (key to Case(window))
+        val mildest = entries.minBy { it.value.worst.stats.lostTimeMs }
+        if (window.stats.lostTimeMs <= mildest.value.worst.stats.lostTimeMs) return this
+        return this - mildest.key + (key to Case(window))
     }
 
-    private class Case(private var window: IncidentWindow) {
-
-        private val firstAtEpochMs = window.triggeredAtEpochMs
-        private var lastAtEpochMs = window.triggeredAtEpochMs
-        private var occurrences = 1
-
-        val worst: IncidentWindow get() = window
-
-        fun add(window: IncidentWindow) {
-            occurrences++
-            lastAtEpochMs = window.triggeredAtEpochMs
-            if (window.stats.lostTimeMs > this.window.stats.lostTimeMs) this.window = window
-        }
+    private class Case(
+        val worst: IncidentWindow,
+        private val occurrences: Int = 1,
+        private val firstAtEpochMs: Long = worst.triggeredAtEpochMs,
+        private val lastAtEpochMs: Long = worst.triggeredAtEpochMs,
+    ) {
+        fun with(window: IncidentWindow) = Case(
+            worst = if (window.stats.lostTimeMs > worst.stats.lostTimeMs) window else worst,
+            occurrences = occurrences + 1,
+            firstAtEpochMs = firstAtEpochMs,
+            lastAtEpochMs = window.triggeredAtEpochMs,
+        )
 
         fun toIncident() = Incident.of(
             occurrences = occurrences,
             firstAtEpochMs = firstAtEpochMs,
             lastAtEpochMs = lastAtEpochMs,
-            worst = window,
+            worst = worst,
         )
     }
 

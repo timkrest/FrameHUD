@@ -30,14 +30,14 @@ class MainThreadWatchdogTest {
     }
 
     @Test
-    fun aThreadThatStoppedDrawingIsSampledWhereItStands() {
+    fun aBlockedThreadIsSampled() {
         val block = awaitStackTakenHere()
 
         assertTrue(block.durationMs >= QUIET_FOR_MS, "the block lasted ${block.durationMs} ms")
     }
 
     @Test
-    fun aThreadStillDrawingIsNeverReportedBlocked() {
+    fun aDrawingThreadIsNotBlocked() {
         watchdog.startWatching()
 
         repeat(TICKS_TO_KEEP_DRAWING) {
@@ -49,7 +49,7 @@ class MainThreadWatchdogTest {
     }
 
     @Test
-    fun aStackTakenBeforeTheWatchStoppedNoLongerExplainsJank() {
+    fun anOldBlockExpires() {
         val block = awaitStackTakenHere()
 
         watchdog.stopWatching()
@@ -65,7 +65,7 @@ class MainThreadWatchdogTest {
     }
 
     @Test
-    fun aThreadThatDrewAgainStartsTheNextBlockOver() {
+    fun drawingEndsTheBlock() {
         awaitStackTakenHere()
 
         repeat(TICKS_TO_DRAW_AGAIN) {
@@ -84,7 +84,7 @@ class MainThreadWatchdogTest {
     }
 
     @Test
-    fun aDrawTheWatchSleptThroughStillEndsTheBlockBeforeIt() {
+    fun aDrawBetweenSamplesEndsTheBlock() {
         awaitStackTakenHere()
         SystemClock.sleep(SAMPLING_BACKS_OFF_AFTER_MS)
 
@@ -94,7 +94,7 @@ class MainThreadWatchdogTest {
     }
 
     @Test
-    fun aWatchThatStartsAgainCarriesNothingOfTheStallItLeft() {
+    fun restartingMeasuresANewBlock() {
         val stalled = awaitStackTakenHere()
 
         watchdog.stopWatching()
@@ -110,7 +110,7 @@ class MainThreadWatchdogTest {
     }
 
     @Test
-    fun aWatchThatStartsAgainAnswersWithNoBlockOfTheOneItLeft() {
+    fun restartingForgetsTheOldBlock() {
         awaitStackTakenHere()
 
         watchdog.stopWatching()
@@ -123,7 +123,7 @@ class MainThreadWatchdogTest {
     }
 
     @Test
-    fun aWatchdogThatGaveUpItsThreadTakesStacksAgainOnceItStartsOver() {
+    fun theWatchdogWorksAfterAStop() {
         awaitStackTakenHere()
 
         watchdog.stop()

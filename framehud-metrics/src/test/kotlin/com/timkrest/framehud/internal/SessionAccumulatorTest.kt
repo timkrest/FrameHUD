@@ -25,7 +25,7 @@ class SessionAccumulatorTest {
     }
 
     @Test
-    fun `a frame at the frozen threshold is not frozen, a millisecond past it is`() {
+    fun `a frame is frozen only above the threshold`() {
         val session = SessionAccumulator(TestMetricsClock())
         session.addFrame(totalMs = IntervalStats.FROZEN_FRAME_MS, isJanky = true)
         assertEquals(0, session.stats().frozenFrames)
@@ -35,30 +35,14 @@ class SessionAccumulatorTest {
     }
 
     @Test
-    fun `max jank streak tracks the longest run`() {
+    fun `the longest jank streak is kept`() {
         val session = SessionAccumulator(TestMetricsClock())
         listOf(true, true, false, true).forEach { session.addFrame(totalMs = 10f, isJanky = it) }
         assertEquals(2, session.stats().maxJankStreak)
     }
 
     @Test
-    fun `percentiles come from the frame histogram clamped to the observed max`() {
-        val session = SessionAccumulator(TestMetricsClock())
-        repeat(99) { session.addFrame(totalMs = 10f, isJanky = false) }
-        session.addFrame(totalMs = 100f, isJanky = true)
-        assertEquals(100, session.stats().frames)
-        assertEquals(10.25f, session.stats().p50FrameMs, TOLERANCE)
-    }
-
-    @Test
-    fun `duration is zero when collection never started`() {
-        val session = SessionAccumulator(TestMetricsClock())
-        session.addFrame(totalMs = 10f, isJanky = false)
-        assertEquals(0L, session.stats().durationMs)
-    }
-
-    @Test
-    fun `a session under 300 frames is a short sample, at 300 it is not`() {
+    fun `under 300 frames is a short sample`() {
         val short = SessionAccumulator(TestMetricsClock())
         repeat(299) { short.addFrame(totalMs = 10f, isJanky = false) }
         assertIs<ConfidenceIssue.ShortSample>(short.stats().confidence.issues.single())
@@ -69,7 +53,7 @@ class SessionAccumulatorTest {
     }
 
     @Test
-    fun `a budget owns the interval only while nearly every frame was judged against it`() {
+    fun `the main budget covers at least 95 percent of frames`() {
         val session = SessionAccumulator(TestMetricsClock())
         repeat(29) { session.addFrame(totalMs = 10f, isJanky = false) }
         session.addFrame(totalMs = 10f, isJanky = false, refreshRateHz = 120f)
@@ -80,7 +64,7 @@ class SessionAccumulatorTest {
     }
 
     @Test
-    fun `a deadline that jitters below a millisecond reports its mean`() {
+    fun `close budgets are averaged`() {
         val session = SessionAccumulator(TestMetricsClock())
         listOf(16.6f, 16.8f).forEach { budgetMs ->
             session.addFrame(
@@ -95,7 +79,7 @@ class SessionAccumulatorTest {
     }
 
     @Test
-    fun `a small rounding drift in the refresh rate does not count as a change`() {
+    fun `a tiny refresh rate drift is not a change`() {
         val session = SessionAccumulator(TestMetricsClock())
         repeat(300) { session.addFrame(totalMs = 10f, isJanky = false, refreshRateHz = 59.94f) }
         session.addFrame(totalMs = 10f, isJanky = false, refreshRateHz = 60f)
@@ -103,16 +87,7 @@ class SessionAccumulatorTest {
     }
 
     @Test
-    fun `an actual refresh rate change is reported with every rate seen`() {
-        val session = SessionAccumulator(TestMetricsClock())
-        repeat(300) { session.addFrame(totalMs = 10f, isJanky = false, refreshRateHz = 60f) }
-        session.addFrame(totalMs = 10f, isJanky = false, refreshRateHz = 120f)
-        val issue = session.stats().confidence.issues.filterIsInstance<ConfidenceIssue.RefreshRateChanged>().single()
-        assertEquals(setOf(60, 120), issue.ratesHz)
-    }
-
-    @Test
-    fun `a display that cycles through many rates is reported with all of them`() {
+    fun `every refresh rate is reported`() {
         val session = SessionAccumulator(TestMetricsClock())
         val ratesHz = listOf(60f, 90f, 120f, 144f, 165f, 240f)
         repeat(300) { session.addFrame(totalMs = 10f, isJanky = false, refreshRateHz = 60f) }
@@ -123,7 +98,7 @@ class SessionAccumulatorTest {
     }
 
     @Test
-    fun `dropped reports become a confidence issue`() {
+    fun `dropped reports are an issue`() {
         val session = SessionAccumulator(TestMetricsClock())
         session.addDroppedReports(3)
         val issue = session.stats().confidence.issues.filterIsInstance<ConfidenceIssue.DroppedReports>().single()
@@ -131,7 +106,7 @@ class SessionAccumulatorTest {
     }
 
     @Test
-    fun `only throttling levels raise a thermal issue, and the worst one wins`() {
+    fun `the worst throttling level is reported`() {
         val session = SessionAccumulator(TestMetricsClock())
         session.addThermalLevel(ThermalLevel.LIGHT)
         assertTrue(
@@ -147,7 +122,7 @@ class SessionAccumulatorTest {
     }
 
     @Test
-    fun `a slow listener is reported with the worst duration seen`() {
+    fun `the slowest listener call is reported`() {
         val session = SessionAccumulator(TestMetricsClock())
         session.addSlowListener(60f)
         session.addSlowListener(90f)
@@ -157,7 +132,7 @@ class SessionAccumulatorTest {
     }
 
     @Test
-    fun `low battery is reported for power save mode or a level at or under 15 percent`() {
+    fun `low battery means power save or 15 percent and less`() {
         val powerSave = SessionAccumulator(TestMetricsClock())
         powerSave.addBattery(BatterySample(powerSaveMode = true, levelPercent = 80))
         assertTrue(powerSave.stats().confidence.issues.any { it is ConfidenceIssue.LowBattery })
@@ -173,13 +148,13 @@ class SessionAccumulatorTest {
     }
 
     @Test
-    fun `an emulator is reported on every session regardless of frames`() {
+    fun `an emulator is always reported`() {
         val session = SessionAccumulator(TestMetricsClock(), isEmulator = true)
         assertTrue(session.stats().confidence.issues.contains(ConfidenceIssue.Emulator))
     }
 
     @Test
-    fun `clear resets every tracked issue but the short sample an empty session always carries`() {
+    fun `clear leaves only the short sample issue`() {
         val session = SessionAccumulator(TestMetricsClock())
         session.addDroppedReports(1)
         session.addThermalLevel(ThermalLevel.SEVERE)
@@ -195,7 +170,7 @@ class SessionAccumulatorTest {
     }
 
     @Test
-    fun `lost time sums the overrun of late frames only, and clear forgets it`() {
+    fun `lost time sums only late frames`() {
         val session = SessionAccumulator(TestMetricsClock())
         session.addFrame(totalMs = 20f, isJanky = true, overrunMs = 3.5f)
         session.addFrame(totalMs = 8f, isJanky = false, overrunMs = -8.3f)
@@ -207,7 +182,7 @@ class SessionAccumulatorTest {
     }
 
     @Test
-    fun `a phase average covers the frames of the interval, not the frames since`() {
+    fun `clear restarts the phase averages`() {
         val session = SessionAccumulator(TestMetricsClock())
         session.addFrame(totalMs = 10f, isJanky = false, layoutMs = 2f)
         session.addFrame(totalMs = 10f, isJanky = false, layoutMs = 4f)

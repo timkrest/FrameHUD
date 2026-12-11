@@ -24,7 +24,7 @@ internal fun rejected(reason: String): Parsed<Nothing> = Parsed.Rejected(reason)
 @WorkerThread
 internal fun <T> readJson(file: File, maxBytes: Long, empty: T, parse: (String) -> Parsed<T>): Stored<T> {
     try {
-        restoreInterruptedWrite(file)
+        restoreAtomicFileBackup(file)
     } catch (e: IOException) {
         return Stored.Unreadable("the copy an interrupted write left cannot be moved back", e)
     }
@@ -48,12 +48,7 @@ internal fun <T> readJson(file: File, maxBytes: Long, empty: T, parse: (String) 
     }
 }
 
-internal fun <T : Any> jsonThatFits(value: T, maxBytes: Long, json: (T) -> String, smaller: (T) -> T?): ByteArray? {
-    var kept: T? = value
-    while (kept != null) {
-        val bytes = json(kept).encodeToByteArray()
-        if (bytes.size <= maxBytes) return bytes
-        kept = smaller(kept)
-    }
-    return null
-}
+internal fun <T : Any> jsonThatFits(value: T, maxBytes: Long, json: (T) -> String, smaller: (T) -> T?): ByteArray? =
+    generateSequence(value, smaller)
+        .map { json(it).encodeToByteArray() }
+        .firstOrNull { it.size <= maxBytes }

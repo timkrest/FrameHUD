@@ -94,7 +94,8 @@ send.
 
 - **jank**: a frame that missed the budget in force, the system deadline unless `frameBudgetsMs`
   set one
-- **win**: jank share, p95 and worst frame over the sampling window
+- **win**: jank share, p95 and worst frame over the sampling window, which starts over with each
+  screen
 - **ses**: since the last reset, p50/p95/p99, frame count and collection time (background time
   excluded), jank share, `frz` for frozen frames (TOTAL > 700 ms, as in Play Vitals), `run` for the
   longest streak of consecutive janky frames

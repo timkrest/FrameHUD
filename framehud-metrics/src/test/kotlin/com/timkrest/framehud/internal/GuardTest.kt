@@ -19,7 +19,7 @@ class GuardTest {
     }
 
     @Test
-    fun `a call that fails against a library the app ships another version of is caught, not the app's crash`() {
+    fun `a linkage error is caught`() {
         GuardedFailures.reportTo { what, error -> reported += what to error }
         val missing: Throwable = NoSuchMethodError("androidx.compose.runtime.SnapshotKt.current")
 
@@ -29,7 +29,7 @@ class GuardTest {
     }
 
     @Test
-    fun `an error the process cannot go on after is left to the app`() {
+    fun `a fatal error is not caught`() {
         GuardedFailures.reportTo { what, error -> reported += what to error }
 
         assertFailsWith<OutOfMemoryError> { guarded("reading frame metrics") { throw OutOfMemoryError() } }

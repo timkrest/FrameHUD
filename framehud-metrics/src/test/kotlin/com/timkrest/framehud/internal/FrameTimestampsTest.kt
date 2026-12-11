@@ -8,7 +8,7 @@ import kotlin.test.assertEquals
 class FrameTimestampsTest {
 
     @Test
-    fun `countSince counts timestamps at or after the cutoff`() {
+    fun `frames are counted from the cutoff on`() {
         val timestamps = FrameTimestamps(capacity = 8)
         listOf(100L, 200L, 300L).forEach(timestamps::add)
         assertEquals(2, timestamps.countSince(150L))
@@ -17,7 +17,7 @@ class FrameTimestampsTest {
     }
 
     @Test
-    fun `wrap evicts the oldest timestamps`() {
+    fun `the oldest timestamps are dropped first`() {
         val timestamps = FrameTimestamps(capacity = 3)
         listOf(1L, 2L, 3L, 4L).forEach(timestamps::add)
         assertEquals(3, timestamps.countSince(2L))

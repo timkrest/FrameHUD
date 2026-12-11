@@ -8,11 +8,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
 import com.timkrest.framehud.FrameHud
 
-/**
- * Sets `FrameHud.mark` to [name] while [state] scrolls, and clears it when the scroll stops or this
- * leaves the composition. A mark set elsewhere while the list stands still is left alone. [name]
- * follows the naming rule `FrameHud.mark` states.
- */
 @Composable
 public fun MarkWhileScrolling(state: ScrollableState, name: String) {
     LaunchedEffect(state, name) {

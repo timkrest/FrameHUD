@@ -40,7 +40,7 @@ class PastRunsTest {
     }
 
     @Test
-    fun aRunThatLeftTheForegroundIsHistoryEvenWhenTheNextOneStartsAtOnce() {
+    fun aRunIsInHistoryAfterAReset() {
         ActivityScenario.launch(BlankActivity::class.java).use { scenario ->
             scenario.drawFrames(FRAMES)
         }

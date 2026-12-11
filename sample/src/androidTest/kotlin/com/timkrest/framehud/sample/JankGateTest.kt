@@ -24,13 +24,13 @@ class JankGateTest {
     )
 
     @Test
-    fun theGateSeesTheFramesATestDrew() {
+    fun theGateSeesTestFrames() {
         ActivityScenario.launch(MainActivity::class.java).use { it.drawFrames(FRAMES_THE_GATE_NEEDS) }
     }
 
     @Test
     @SkipJankDetection
-    fun anOptedOutTestIsLeftAlone() = Unit
+    fun aSkippedTestIsNotChecked() = Unit
 
     private companion object {
         val SMOKE_TEST_THRESHOLDS = JankThresholds(maxJankPercent = 100f, maxFrozenFrames = Int.MAX_VALUE)

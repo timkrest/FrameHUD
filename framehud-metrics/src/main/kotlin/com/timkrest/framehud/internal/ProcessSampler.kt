@@ -61,8 +61,4 @@ internal class ProcessSampler(private val clock: MetricsClock, private val probe
     }
 }
 
-private fun <T : Comparable<T>> higher(peak: T?, value: T?): T? = when {
-    value == null -> peak
-    peak == null -> value
-    else -> maxOf(peak, value)
-}
+private fun <T : Comparable<T>> higher(peak: T?, value: T?): T? = listOfNotNull(peak, value).maxOrNull()

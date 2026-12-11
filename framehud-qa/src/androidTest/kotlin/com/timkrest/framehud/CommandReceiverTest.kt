@@ -54,7 +54,7 @@ class CommandReceiverTest {
     }
 
     @Test
-    fun theScreenCommandNamesTheScreen() {
+    fun theScreenCommandSetsTheScreen() {
         val result = broadcast(
             Intent(FrameHudCommandReceiver.ACTION_SCREEN)
                 .putExtra(FrameHudCommandReceiver.EXTRA_NAME, "product/{id}"),
@@ -65,7 +65,7 @@ class CommandReceiverTest {
     }
 
     @Test
-    fun aNameNoTraceCouldTellApartIsReportedBackAndLeavesTheNameAlone() {
+    fun anInvalidNameIsRejected() {
         runOnMain { FrameHud.screen = "cart" }
 
         listOf(" ", "q".repeat(TOO_LONG_FOR_A_TRACE)).forEach { name ->
@@ -83,7 +83,7 @@ class CommandReceiverTest {
     }
 
     @Test
-    fun theContextCommandTakesEveryStringExtra() {
+    fun theContextCommandReadsStringExtras() {
         broadcast(
             Intent(FrameHudCommandReceiver.ACTION_CONTEXT)
                 .putExtra("variant", "b")
@@ -99,7 +99,7 @@ class CommandReceiverTest {
     }
 
     @Test
-    fun theExportCommandAnswersWithThePathOfTheReport() {
+    fun theExportCommandReturnsTheReportPath() {
         ActivityScenario.launch(BlankActivity::class.java).use {
             awaitCollectorStarted()
 
@@ -110,7 +110,7 @@ class CommandReceiverTest {
     }
 
     @Test
-    fun theBaselineCommandAnswersWithThePathOfTheBaseline() {
+    fun theBaselineCommandReturnsTheBaselinePath() {
         ActivityScenario.launch(BlankActivity::class.java).use { scenario ->
             awaitCollectorStarted()
             scenario.drawFrames(FRAMES)
@@ -122,7 +122,7 @@ class CommandReceiverTest {
     }
 
     @Test
-    fun theHistoryCommandSaysSoWhenNoRunsAreKept() {
+    fun theHistoryCommandReportsThatRunsAreNotKept() {
         ActivityScenario.launch(BlankActivity::class.java).use {
             awaitCollectorStarted()
 
@@ -131,7 +131,7 @@ class CommandReceiverTest {
     }
 
     @Test
-    fun theHistoryCommandAnswersWithThePathOfTheHistory() {
+    fun theHistoryCommandReturnsTheHistoryPath() {
         runOnMain { FrameHud.config = FrameHud.config.copy(keptRuns = KEPT_RUNS) }
         ActivityScenario.launch(BlankActivity::class.java).use { scenario ->
             scenario.drawFrames(FRAMES)

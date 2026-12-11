@@ -24,21 +24,21 @@ import kotlin.test.assertTrue
 class SessionHtmlTest {
 
     @Test
-    fun `a clean session says the measurement has no issues`() {
+    fun `a clean session has no issues`() {
         val html = sessionSnapshotFixture().toHtml()
         assertContains(html, "Measurement confidence")
         assertContains(html, "No issues.")
     }
 
     @Test
-    fun `confidence issues list their summaries`() {
+    fun `confidence issues are listed`() {
         val confidence = MeasurementConfidence.of(issues = listOf(ConfidenceIssue.Emulator))
         val html = sessionSnapshotFixture(session = IntervalStats.of(confidence = confidence)).toHtml()
         assertContains(html, "running on an emulator")
     }
 
     @Test
-    fun `the report names the trace it asked to keep itself`() {
+    fun `the report names the perfetto trigger`() {
         val html = sessionSnapshotFixture(
             flightRecording = FlightRecording(trigger = "framehud_incident", timesAsked = 2),
         ).toHtml()
@@ -47,7 +47,7 @@ class SessionHtmlTest {
     }
 
     @Test
-    fun `a trigger nothing ever reached says so rather than reading as a retained trace`() {
+    fun `an unused trigger is shown as never asked`() {
         val html = sessionSnapshotFixture(
             flightRecording = FlightRecording(trigger = "framehud_incident", timesAsked = 0),
         ).toHtml()
@@ -56,7 +56,7 @@ class SessionHtmlTest {
     }
 
     @Test
-    fun `the report is a self-contained page with the session on it`() {
+    fun `the report is one page with the session`() {
         val html = sessionSnapshotFixture(
             screenName = "cart",
             context = mapOf("variant" to "b"),
@@ -80,7 +80,7 @@ class SessionHtmlTest {
     }
 
     @Test
-    fun `the counters section shows what the app kept, peak included`() {
+    fun `counters are shown with their peaks`() {
         val html = sessionSnapshotFixture(
             counters = listOf(CounterReading.of(name = "decode queue", value = 4, peakSinceReset = 31)),
         ).toHtml()
@@ -91,7 +91,7 @@ class SessionHtmlTest {
     }
 
     @Test
-    fun `the screens section ranks what the run measured`() {
+    fun `screens are sorted worst first`() {
         val html = sessionSnapshotFixture(
             intervals = listOf(
                 IntervalReport.of(IntervalId.Screen("cart"), IntervalStats.of(frames = 600)),
@@ -109,7 +109,7 @@ class SessionHtmlTest {
     }
 
     @Test
-    fun `the environment section reports the process next to the heap`() {
+    fun `process readings are shown`() {
         val html = sessionSnapshotFixture(
             process = ProcessStats.of(cpuPercent = 42f, peakCpuPercent = 61f, pssMb = 210, peakPssMb = 228),
         ).toHtml()
@@ -120,7 +120,7 @@ class SessionHtmlTest {
     }
 
     @Test
-    fun `the stylesheet and the markup name the same classes`() {
+    fun `every css class is used and defined`() {
         val html = everyStyledElement().toHtml()
         val styles = html.substringAfter("<style>").substringBefore("</style>")
         val body = html.substringAfter("</head>")
@@ -141,7 +141,7 @@ class SessionHtmlTest {
     )
 
     @Test
-    fun `an incident names its trigger, sizes its window and marks where the trigger fell`() {
+    fun `an incident shows its trigger and window`() {
         val html = sessionSnapshotFixture(
             incidents = listOf(
                 incidentFixture(stats = IntervalStats.of(frames = 2, jankPercent = 50f, p95FrameMs = 40f)),
@@ -155,7 +155,7 @@ class SessionHtmlTest {
     }
 
     @Test
-    fun `an incident carries the process reading it was drawn under`() {
+    fun `an incident shows its process readings`() {
         val html = sessionSnapshotFixture(
             incidents = listOf(incidentFixture(process = ProcessStats.of(cpuPercent = 180f, pssMb = 240))),
         ).toHtml()
@@ -164,7 +164,7 @@ class SessionHtmlTest {
     }
 
     @Test
-    fun `an incident carries the counters the app kept when it fired`() {
+    fun `an incident has its counters`() {
         val html = sessionSnapshotFixture(
             incidents = listOf(
                 incidentFixture(
@@ -177,7 +177,7 @@ class SessionHtmlTest {
     }
 
     @Test
-    fun `an incident carries the stack the main thread stood in`() {
+    fun `an incident has the main thread stack`() {
         val html = sessionSnapshotFixture(
             incidents = listOf(
                 incidentFixture(
@@ -195,7 +195,7 @@ class SessionHtmlTest {
     }
 
     @Test
-    fun `a case that happened more than once says how often and over what stretch`() {
+    fun `a repeated incident shows its count and period`() {
         val html = sessionSnapshotFixture(
             incidents = listOf(
                 incidentFixture(occurrences = 7, lastAtEpochMs = TAKEN_AT_EPOCH_MS + 45_000L),
@@ -206,7 +206,7 @@ class SessionHtmlTest {
     }
 
     @Test
-    fun `screen names, marks and context are escaped`() {
+    fun `names and context are escaped`() {
         val html = sessionSnapshotFixture(
             screenName = "cart/<script>alert(1)</script>",
             mark = "a\"b",
@@ -220,11 +220,11 @@ class SessionHtmlTest {
     }
 
     @Test
-    fun `a phase is reported per interval, with the peak the whole session reached`() {
+    fun `phases are shown for the session and the screen`() {
         val html = sessionSnapshotFixture(
             session = IntervalStats.of(phases = PhaseAverages.of(layout = 9f, total = 12f)),
             screen = IntervalStats.of(phases = PhaseAverages.of(layout = 4f, total = 6f)),
-            phases = FramePhases.of(layout = MetricValue.of(average = 9f, peak = 21f)),
+            phases = FramePhases.of(layout = MetricValue.of(averageMs = 9f, peakMs = 21f)),
         ).toHtml()
 
         assertContains(html, "Session cpu bound at 9.0 ms per frame, screen cpu bound at 4.0 ms per frame.")
@@ -233,7 +233,7 @@ class SessionHtmlTest {
     }
 
     @Test
-    fun `a screen issue the whole session does not share is called out`() {
+    fun `an issue of one screen is marked`() {
         val screen = IntervalStats.of(
             confidence = MeasurementConfidence.of(issues = listOf(ConfidenceIssue.ShortSample.of(12))),
         )
@@ -243,7 +243,7 @@ class SessionHtmlTest {
     }
 
     @Test
-    fun `an empty window says so instead of drawing an empty chart`() {
+    fun `an empty window has no chart`() {
         val html = sessionSnapshotFixture().toHtml()
 
         assertContains(html, "No frames in the window.")
@@ -251,7 +251,7 @@ class SessionHtmlTest {
     }
 
     @Test
-    fun `the report puts the baseline next to this run and names the phase that grew`() {
+    fun `the baseline is shown with the phase that grew most`() {
         val html = sessionSnapshotFixture(baseline = comparisonFixture()).toHtml()
 
         assertContains(html, "Baseline")
@@ -261,7 +261,7 @@ class SessionHtmlTest {
     }
 
     @Test
-    fun `a baseline from another device says so instead of showing deltas`() {
+    fun `a baseline from another device shows no deltas`() {
         val html = sessionSnapshotFixture(
             baseline = BaselineComparison.OtherEnvironment.of(
                 recorded = RECORDED_ENVIRONMENT,
@@ -274,7 +274,7 @@ class SessionHtmlTest {
     }
 
     @Test
-    fun `a run without a baseline shows no baseline section`() {
+    fun `without a baseline there is no baseline section`() {
         assertFalse(sessionSnapshotFixture().toHtml().contains("Baseline"))
     }
 }

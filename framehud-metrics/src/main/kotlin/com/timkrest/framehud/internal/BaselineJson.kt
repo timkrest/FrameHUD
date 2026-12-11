@@ -11,7 +11,6 @@ import com.timkrest.framehud.IntervalId
 
 internal const val BASELINE_SCHEMA_VERSION = 3
 
-/** Schema 2 wrote budgets as whole milliseconds, which still read as they are. */
 private const val OLDEST_READABLE_BASELINE_SCHEMA = 2
 
 internal fun Baseline.toJson(): String = buildJsonObject {

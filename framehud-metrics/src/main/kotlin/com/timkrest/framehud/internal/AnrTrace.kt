@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.timkrest.framehud.internal
 
-/** The main thread's section of an ANR trace: its frames and the locks it waits on, top first. */
 internal fun mainThreadStackOf(trace: Sequence<String>): List<String> {
     val stack = mutableListOf<String>()
     var inMain = false

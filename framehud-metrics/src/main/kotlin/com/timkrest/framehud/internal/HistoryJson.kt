@@ -7,7 +7,6 @@ import com.timkrest.framehud.RecordedRun
 
 internal const val HISTORY_SCHEMA_VERSION = 2
 
-/** Schema 1 wrote budgets as whole milliseconds, which still read as they are. */
 private const val OLDEST_READABLE_HISTORY_SCHEMA = 1
 
 internal data class StoredRun(val runId: String, val run: RecordedRun)

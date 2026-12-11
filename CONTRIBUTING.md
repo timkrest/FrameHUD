@@ -15,8 +15,8 @@ release build with R8. It needs JDK 21 and an Android SDK.
 Thread and window behaviour is covered by instrumentation tests, which need a device or emulator:
 
 ```
-./gradlew :framehud-metrics:connectedDebugAndroidTest :framehud-qa:connectedDebugAndroidTest \
-  :sample:connectedDebugAndroidTest
+./gradlew :framehud:connectedDebugAndroidTest :framehud-metrics:connectedDebugAndroidTest \
+  :framehud-qa:connectedDebugAndroidTest :sample:connectedDebugAndroidTest
 ```
 
 CI runs both on API 24, 31 and 36, the levels where `FrameMetrics` changes what it reports.
@@ -35,6 +35,8 @@ To try a change on a device:
   one run.
   Declarations marked `@InternalFrameHudApi` stay out of the dumps, so nothing checks their
   signatures for you.
+- Write no comments and no KDoc: names, types and test names carry the meaning. What a user has to
+  know goes into `docs/guide.md` and `docs/guide.ru.md`.
 - Keep `framehud-noop` in step with `framehud-metrics`: it mirrors the public API with empty bodies,
   and `checkApiParity` fails when the two drift apart.
 - Add a line under `Unreleased` in [CHANGELOG.md](CHANGELOG.md) for anything a user would notice.

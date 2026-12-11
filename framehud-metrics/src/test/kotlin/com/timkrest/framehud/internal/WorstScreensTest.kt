@@ -12,7 +12,7 @@ import kotlin.test.assertEquals
 class WorstScreensTest {
 
     @Test
-    fun `frozen frames outrank jank, and jank outranks a slow p95`() {
+    fun `screens are sorted by frozen frames, then jank, then p95`() {
         val ranked = listOf(
             screen("slow", p95FrameMs = 90f),
             screen("janky", jankPercent = 30f),
@@ -23,7 +23,7 @@ class WorstScreensTest {
     }
 
     @Test
-    fun `a sample too short to judge comes last however bad it reads`() {
+    fun `a short sample comes last`() {
         val ranked = listOf(
             screen("glimpse", frames = ConfidenceIssue.ShortSample.MIN_FRAMES_P95 - 1, frozenFrames = 9),
             screen("measured", jankPercent = 1f),
@@ -33,7 +33,7 @@ class WorstScreensTest {
     }
 
     @Test
-    fun `the session and the marks are left out`() {
+    fun `only screens are listed`() {
         val ranked = listOf(
             IntervalReport.of(IntervalId.Session, IntervalStats.EMPTY),
             IntervalReport.of(IntervalId.Mark("scroll"), IntervalStats.EMPTY),

@@ -9,7 +9,6 @@ import com.timkrest.framehud.internal.MS_PER_SECOND
 @ConsistentCopyVisibility
 public data class DisplayInfo private constructor(
     val refreshRateHz: Float,
-    /** The system deadline (API 31+), otherwise `1000 / refreshRateHz`. */
     val frameBudgetMs: Float,
 ) {
     init {

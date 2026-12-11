@@ -12,14 +12,14 @@ class MeasuredScreenTest {
     private val screen = MeasuredScreen()
 
     @Test
-    fun `a bound screen is named by its activity until overridden`() {
+    fun `a screen is named after its activity`() {
         assertEquals("Main", screen.bind("Main"))
         assertEquals("Main", screen.active)
         assertNull(screen.screenOverride)
     }
 
     @Test
-    fun `renaming a bound screen ends the previous label and activates the new one`() {
+    fun `a rename replaces the active name`() {
         screen.bind("Main")
 
         val rename = assertIs<MeasuredScreen.Rename.Renamed>(screen.rename("checkout"))
@@ -30,7 +30,7 @@ class MeasuredScreenTest {
     }
 
     @Test
-    fun `assigning the name already in effect changes nothing`() {
+    fun `setting the same name changes nothing`() {
         screen.bind("Main")
         screen.rename("checkout")
 
@@ -39,7 +39,7 @@ class MeasuredScreenTest {
     }
 
     @Test
-    fun `an override equal to the activity name is recorded without a restart`() {
+    fun `a name equal to the activity name does not restart the screen`() {
         screen.bind("Main")
 
         assertIs<MeasuredScreen.Rename.None>(screen.rename("Main"))
@@ -50,7 +50,7 @@ class MeasuredScreenTest {
     }
 
     @Test
-    fun `the override survives a new activity`() {
+    fun `a set name survives a new activity`() {
         screen.bind("Main")
         screen.rename("checkout")
         screen.unbind()
@@ -59,7 +59,7 @@ class MeasuredScreenTest {
     }
 
     @Test
-    fun `clearing the override returns to the activity name`() {
+    fun `clearing the name returns to the activity name`() {
         screen.bind("Main")
         screen.rename("checkout")
 
@@ -70,7 +70,7 @@ class MeasuredScreenTest {
     }
 
     @Test
-    fun `unbinding reports the ended label and deactivates it`() {
+    fun `unbinding returns the last name and clears it`() {
         screen.bind("Main")
         screen.rename("checkout")
 
@@ -79,7 +79,7 @@ class MeasuredScreenTest {
     }
 
     @Test
-    fun `a fragment taking over the activity renames the bound screen`() {
+    fun `a new fragment renames the screen`() {
         screen.bind("Main")
 
         val rename = assertIs<MeasuredScreen.Rename.Renamed>(screen.rebind("Cart"))
@@ -90,7 +90,7 @@ class MeasuredScreenTest {
     }
 
     @Test
-    fun `rebinding to the name in effect changes nothing`() {
+    fun `the same fragment changes nothing`() {
         screen.bind("Cart")
 
         assertIs<MeasuredScreen.Rename.None>(screen.rebind("Cart"))
@@ -98,7 +98,7 @@ class MeasuredScreenTest {
     }
 
     @Test
-    fun `an override holds while the fragment under it changes, and clearing it returns to that fragment`() {
+    fun `a set name hides fragment changes until cleared`() {
         screen.bind("Cart")
         screen.rename("checkout")
 
@@ -111,7 +111,7 @@ class MeasuredScreenTest {
     }
 
     @Test
-    fun `rebinding with no window bound names nothing`() {
+    fun `a fragment without a window changes nothing`() {
         assertIs<MeasuredScreen.Rename.None>(screen.rebind("Cart"))
 
         assertNull(screen.active)
@@ -119,7 +119,7 @@ class MeasuredScreenTest {
     }
 
     @Test
-    fun `a rename with no window bound names the next screen without activating one`() {
+    fun `a name set without a window applies to the next screen`() {
         assertIs<MeasuredScreen.Rename.WhileUnbound>(screen.rename("checkout"))
 
         assertNull(screen.active)

@@ -4,17 +4,13 @@ package com.timkrest.framehud
 
 import androidx.compose.runtime.Immutable
 
-/** The rolling window of recent frames, sized by [FrameHudConfig.metricsSampleWindowFrames]. */
 @Immutable
 @ConsistentCopyVisibility
 public data class FrameWindowStats private constructor(
-    /** Frames completed in the last second. Zero while the screen is idle. */
     val fps: Int,
-    /** Share of janky frames in the window, 0..100. */
     val jankPercent: Float,
     val p95FrameMs: Float,
     val worstFrameMs: Float,
-    /** What judged the latest frame in the window, or what is in force while it holds none. */
     val frameBudgetMs: Float,
     val frames: FrameHistory,
 ) {

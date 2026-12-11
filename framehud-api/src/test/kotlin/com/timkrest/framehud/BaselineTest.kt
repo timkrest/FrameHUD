@@ -11,7 +11,7 @@ import kotlin.test.assertTrue
 class BaselineTest {
 
     @Test
-    fun `an entry spreads lost time and frozen frames over every frame`() {
+    fun `lost time and frozen frames are counted per frame`() {
         val entry = BaselineEntry.of(
             IntervalStats.of(frames = 200, lostTimeMs = 50f, frozenFrames = 2),
         )
@@ -21,7 +21,7 @@ class BaselineTest {
     }
 
     @Test
-    fun `an interval with no frames reports zero rather than dividing by them`() {
+    fun `an interval with no frames reports zero`() {
         val entry = BaselineEntry.of(IntervalStats.of(lostTimeMs = 4f, frozenFrames = 1))
 
         assertEquals(0f, entry.lostTimeMsPerFrame)
@@ -29,7 +29,7 @@ class BaselineTest {
     }
 
     @Test
-    fun `a second run moves the baseline halfway`() {
+    fun `the second run counts for half`() {
         val baseline = baselineOf(p95FrameMs = 10f)
 
         val updated = baseline.updatedWith(ENVIRONMENT, listOf(sessionOf(p95FrameMs = 20f)))
@@ -40,7 +40,7 @@ class BaselineTest {
     }
 
     @Test
-    fun `a long-lived baseline still follows the app`() {
+    fun `an old baseline still moves with new runs`() {
         val baseline = baselineOf(p95FrameMs = 10f, runs = 50)
 
         val updated = baseline.updatedWith(ENVIRONMENT, listOf(sessionOf(p95FrameMs = 20f)))
@@ -49,7 +49,7 @@ class BaselineTest {
     }
 
     @Test
-    fun `another environment records the baseline from scratch`() {
+    fun `another environment starts a new baseline`() {
         val baseline = baselineOf(p95FrameMs = 10f, runs = 4)
 
         val updated = baseline.updatedWith(OTHER_ENVIRONMENT, listOf(sessionOf(p95FrameMs = 20f)))
@@ -61,7 +61,7 @@ class BaselineTest {
     }
 
     @Test
-    fun `an interval this run never reached keeps its baseline`() {
+    fun `an interval missing from the run keeps its baseline`() {
         val baseline = Baseline(
             environment = ENVIRONMENT,
             entries = mapOf(IntervalId.Screen("Checkout") to BaselineEntry.of(statsOf(p95FrameMs = 30f))),
@@ -74,7 +74,7 @@ class BaselineTest {
     }
 
     @Test
-    fun `a baseline from another device compares nothing`() {
+    fun `a baseline from another device is not compared`() {
         val comparison = baselineOf(p95FrameMs = 10f).compare(OTHER_ENVIRONMENT, listOf(sessionOf(p95FrameMs = 20f)))
 
         val other = assertIs<BaselineComparison.OtherEnvironment>(comparison)
@@ -93,7 +93,7 @@ class BaselineTest {
     }
 
     @Test
-    fun `a delta reports the change against the baseline`() {
+    fun `a delta is the change from the baseline`() {
         val comparison = baselineOf(p95FrameMs = 10f).compare(ENVIRONMENT, listOf(sessionOf(p95FrameMs = 12f)))
 
         val delta = assertIs<BaselineComparison.Compared>(comparison)
@@ -104,7 +104,7 @@ class BaselineTest {
     }
 
     @Test
-    fun `a metric the baseline reports as zero has no percentage to give`() {
+    fun `a zero baseline gives no percentage`() {
         val comparison = baselineOf(p95FrameMs = 0f).compare(ENVIRONMENT, listOf(sessionOf(p95FrameMs = 5f)))
 
         val delta = assertIs<BaselineComparison.Compared>(comparison)
@@ -115,7 +115,7 @@ class BaselineTest {
     }
 
     @Test
-    fun `phases rank by how much they grew`() {
+    fun `phases are sorted by growth`() {
         val baseline = Baseline(
             environment = ENVIRONMENT,
             entries = mapOf(
@@ -136,7 +136,7 @@ class BaselineTest {
     }
 
     @Test
-    fun `a run that changed nothing grew no phase`() {
+    fun `an unchanged run has no grown phases`() {
         val comparison = baselineOf(p95FrameMs = 10f).compare(ENVIRONMENT, listOf(sessionOf(p95FrameMs = 10f)))
 
         val interval = assertIs<BaselineComparison.Compared>(comparison).interval(IntervalId.Session)
@@ -151,7 +151,7 @@ class BaselineTest {
     }
 
     @Test
-    fun `an interval that drew nothing neither enters a baseline nor compares against one`() {
+    fun `an interval with no frames is neither saved nor compared`() {
         val empty = listOf(IntervalReport.of(IntervalId.Session, IntervalStats.EMPTY))
 
         assertEquals(emptyMap(), Baseline(ENVIRONMENT, emptyMap()).updatedWith(ENVIRONMENT, empty).entries)
@@ -162,7 +162,7 @@ class BaselineTest {
     }
 
     @Test
-    fun `a metric this run measured tainted is not compared`() {
+    fun `a tainted metric is not compared`() {
         val comparison = baselineOf(p95FrameMs = 10f)
             .compare(ENVIRONMENT, listOf(taintedSessionOf(p95FrameMs = 30f)))
 
@@ -171,7 +171,7 @@ class BaselineTest {
     }
 
     @Test
-    fun `a delta counts the runs that measured the metric cleanly, not every run recorded`() {
+    fun `a delta counts only clean runs`() {
         val baseline = Baseline(ENVIRONMENT, emptyMap())
             .updatedWith(ENVIRONMENT, listOf(sessionOf(p95FrameMs = 10f)))
             .updatedWith(ENVIRONMENT, listOf(taintedSessionOf(p95FrameMs = 90f)))
@@ -185,7 +185,7 @@ class BaselineTest {
     }
 
     @Test
-    fun `a tainted run cannot move a clean baseline metric`() {
+    fun `a tainted run does not change a clean metric`() {
         val baseline = baselineOf(p95FrameMs = 10f)
 
         val updated = baseline.updatedWith(ENVIRONMENT, listOf(taintedSessionOf(p95FrameMs = 30f)))
@@ -194,7 +194,7 @@ class BaselineTest {
     }
 
     @Test
-    fun `a metric first recorded tainted is not compared until a clean run replaces it`() {
+    fun `a tainted baseline metric waits for a clean run`() {
         val seeded = Baseline(ENVIRONMENT, emptyMap())
             .updatedWith(ENVIRONMENT, listOf(taintedSessionOf(p95FrameMs = 30f)))
 
@@ -223,7 +223,7 @@ class BaselineTest {
     }
 
     @Test
-    fun `runs that only ever measured a metric tainted keep it out of comparisons`() {
+    fun `a metric with only tainted runs is never compared`() {
         val baseline = Baseline(ENVIRONMENT, emptyMap())
             .updatedWith(ENVIRONMENT, listOf(taintedSessionOf(p95FrameMs = 30f)))
             .updatedWith(ENVIRONMENT, listOf(taintedSessionOf(p95FrameMs = 20f)))
@@ -236,7 +236,7 @@ class BaselineTest {
     }
 
     @Test
-    fun `budget metrics neither move nor compare across frame budgets`() {
+    fun `another frame budget does not change or compare budget metrics`() {
         val baseline = Baseline(ENVIRONMENT, emptyMap())
             .updatedWith(ENVIRONMENT, listOf(sessionUnderBudget(budgetMs = 17f, jankPercent = 10f, p95FrameMs = 10f)))
 
@@ -253,7 +253,7 @@ class BaselineTest {
     }
 
     @Test
-    fun `three runs in a row under a new budget restart the budget metrics from it`() {
+    fun `three runs under a new budget restart budget metrics`() {
         var baseline = Baseline(ENVIRONMENT, emptyMap())
             .updatedWith(ENVIRONMENT, listOf(sessionUnderBudget(budgetMs = 17f, jankPercent = 10f)))
 
@@ -271,7 +271,7 @@ class BaselineTest {
     }
 
     @Test
-    fun `budgets that round to the same millisecond judge alike`() {
+    fun `budgets equal to the millisecond are the same`() {
         val baseline = Baseline(ENVIRONMENT, emptyMap())
             .updatedWith(ENVIRONMENT, listOf(sessionUnderBudget(budgetMs = 16.67f, jankPercent = 10f)))
 
@@ -282,7 +282,7 @@ class BaselineTest {
     }
 
     @Test
-    fun `runs under different replacement budgets do not add up to a migration`() {
+    fun `runs under different new budgets do not add up`() {
         var baseline = Baseline(ENVIRONMENT, emptyMap())
             .updatedWith(ENVIRONMENT, listOf(sessionUnderBudget(budgetMs = 17f, jankPercent = 10f)))
 
@@ -296,7 +296,7 @@ class BaselineTest {
     }
 
     @Test
-    fun `a run under the recorded budget resets the migration streak`() {
+    fun `a run under the old budget resets the count`() {
         var baseline = Baseline(ENVIRONMENT, emptyMap())
             .updatedWith(ENVIRONMENT, listOf(sessionUnderBudget(budgetMs = 17f, jankPercent = 10f)))
 
@@ -311,7 +311,7 @@ class BaselineTest {
     }
 
     @Test
-    fun `a clean run under any budget replaces budget metrics no run measured cleanly`() {
+    fun `a clean run replaces tainted budget metrics under any budget`() {
         val mixed = IntervalReport.of(
             id = IntervalId.Session,
             stats = IntervalStats.of(
@@ -331,7 +331,7 @@ class BaselineTest {
     }
 
     @Test
-    fun `a mixed run neither breaks nor advances the migration streak`() {
+    fun `a run with mixed budgets does not change the count`() {
         var baseline = Baseline(ENVIRONMENT, emptyMap())
             .updatedWith(ENVIRONMENT, listOf(sessionUnderBudget(budgetMs = 17f, jankPercent = 10f)))
 
@@ -347,7 +347,7 @@ class BaselineTest {
     }
 
     @Test
-    fun `a mixed run does not seed the budget metrics even when otherwise clean`() {
+    fun `a run with mixed budgets does not set budget metrics`() {
         val seeded = Baseline(ENVIRONMENT, emptyMap())
             .updatedWith(ENVIRONMENT, listOf(mixedSession(jankPercent = 50f)))
 
@@ -376,7 +376,7 @@ class BaselineTest {
     }
 
     @Test
-    fun `a tainted phase a clean run cannot measure is dropped, not laundered`() {
+    fun `a tainted phase is dropped when a clean run has no value`() {
         val seeded = Baseline(ENVIRONMENT, emptyMap())
             .updatedWith(ENVIRONMENT, listOf(droppedReportsSessionOf(PhaseAverages.of(gpu = 40f))))
 
@@ -386,7 +386,7 @@ class BaselineTest {
     }
 
     @Test
-    fun `phases the current run cannot trust are not compared`() {
+    fun `tainted phases are not compared`() {
         val baseline = Baseline(
             environment = ENVIRONMENT,
             entries = mapOf(
@@ -411,7 +411,7 @@ class BaselineTest {
     }
 
     @Test
-    fun `phases first recorded tainted are not compared until a clean run replaces them`() {
+    fun `tainted baseline phases wait for a clean run`() {
         val seeded = Baseline(ENVIRONMENT, emptyMap())
             .updatedWith(ENVIRONMENT, listOf(droppedReportsSessionOf(PhaseAverages.of(layout = 100f))))
 
@@ -424,7 +424,7 @@ class BaselineTest {
     }
 
     @Test
-    fun `a phase averages over the runs that reported it, not over every run`() {
+    fun `a phase is averaged over the runs that have it`() {
         val seeded = Baseline(ENVIRONMENT, emptyMap())
             .updatedWith(ENVIRONMENT, listOf(sessionOf(p95FrameMs = 10f)))
             .updatedWith(ENVIRONMENT, listOf(gpuSessionOf(gpuMs = 10f)))
@@ -435,7 +435,7 @@ class BaselineTest {
     }
 
     @Test
-    fun `a run that measured a phase under an issue of its own does not weigh in on the average`() {
+    fun `a tainted run does not count in a phase average`() {
         val seeded = Baseline(ENVIRONMENT, emptyMap())
             .updatedWith(ENVIRONMENT, listOf(gpuSessionOf(gpuMs = 10f)))
             .updatedWith(ENVIRONMENT, listOf(emulatorGpuSessionOf(gpuMs = 100f)))

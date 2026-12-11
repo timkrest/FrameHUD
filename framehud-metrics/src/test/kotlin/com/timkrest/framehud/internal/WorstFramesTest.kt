@@ -8,7 +8,7 @@ import kotlin.test.assertEquals
 class WorstFramesTest {
 
     @Test
-    fun `keeps only the slowest frames, worst first`() {
+    fun `only the slowest frames are kept, worst first`() {
         val frames = WorstFrames(capacity = 3)
         frames.add(totalMs = 10f, endNs = 1L)
         frames.add(totalMs = 40f, endNs = 2L)
@@ -21,7 +21,7 @@ class WorstFramesTest {
     }
 
     @Test
-    fun `clearing forgets every frame`() {
+    fun `clear drops every frame`() {
         val frames = WorstFrames(capacity = 3)
         frames.add(totalMs = 10f, endNs = 1L)
 

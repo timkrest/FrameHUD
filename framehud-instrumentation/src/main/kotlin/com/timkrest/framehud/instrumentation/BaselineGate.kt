@@ -22,7 +22,7 @@ internal fun BaselineThresholds.verdict(
     )
 
     BaselineComparison.NoBaseline ->
-        GateVerdict.Skipped("$tag: no baseline on this device yet, nothing to compare against")
+        GateVerdict.NothingToCompare("$tag: no baseline on this device yet, nothing to compare against")
 
     is BaselineComparison.Compared -> comparison.interval(IntervalId.Session)
         ?.let { session -> sessionVerdict(tag, session, stats) }

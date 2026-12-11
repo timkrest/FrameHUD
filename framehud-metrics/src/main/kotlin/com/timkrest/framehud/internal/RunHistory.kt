@@ -65,7 +65,7 @@ internal fun oneAtATime(onFailure: (Throwable) -> Unit): CoroutineScope = Corout
 )
 
 @WorkerThread
-internal fun measuredRun(application: Application, stats: MetricsEngine.RunStats): RecordedRun {
+internal fun measuredRun(application: Application, stats: RunStats): RecordedRun {
     val version = appVersion(application)
     return RecordedRun.of(
         recordedAtEpochMs = System.currentTimeMillis(),

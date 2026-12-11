@@ -14,6 +14,8 @@ internal class FrameWindow(size: Int) {
     private val overruns = RingBuffer(size)
     private val timestamps = FrameTimestamps(capacity = MAX_TRACKED_REFRESH_RATE_HZ)
 
+    val isEmpty: Boolean get() = overruns.size == 0
+
     fun add(durationsMs: FloatArray, overrunMs: Float, frameEndNs: Long) {
         phaseRings.add(durationsMs)
         jankFlags.add(if (overrunMs > 0f) 1f else 0f)
@@ -54,6 +56,12 @@ internal class FrameWindow(size: Int) {
         jankFlags.resizeTo(size)
         overruns.resizeTo(size)
         timestamps.clear()
+    }
+
+    fun startOverKeepingPeaks() {
+        phaseRings.clearKeepingPeaks()
+        jankFlags.clearKeepingPeak()
+        overruns.clearKeepingPeak()
     }
 
     fun clear() {

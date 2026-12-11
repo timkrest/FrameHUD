@@ -12,7 +12,7 @@ import kotlin.test.assertTrue
 class HistoryStoreTest {
 
     @Test
-    fun `a run history drops its oldest runs rather than growing past what it can read back`() {
+    fun `a history over the size limit drops its oldest runs`() {
         val runs = List(RUNS) { index ->
             storedRun(runId = "run:$index", recordedAtEpochMs = index + 1L, intervals = crowdedIntervals())
         }

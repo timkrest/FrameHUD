@@ -4,7 +4,6 @@ package com.timkrest.framehud
 
 import androidx.compose.runtime.Immutable
 
-/** Recent frames in chronological order. */
 @Immutable
 public class FrameHistory private constructor(
     private val totalsMs: FloatArray,

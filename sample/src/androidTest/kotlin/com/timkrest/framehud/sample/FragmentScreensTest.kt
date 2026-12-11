@@ -29,7 +29,7 @@ class FragmentScreensTest {
         .around(FrameHudConfigRule { it.copy(eventListeners = it.eventListeners + listener) })
 
     @Test
-    fun eachFragmentShownIsAScreenOfItsOwn() {
+    fun eachFragmentIsAScreen() {
         ActivityScenario.launch(FragmentProbeActivity::class.java).use { scenario ->
             scenario.renderCollectedFrames()
             scenario.onActivity { it.show(CheckoutProbeFragment()) }
@@ -42,7 +42,7 @@ class FragmentScreensTest {
     }
 
     @Test
-    fun aHostIsNamedAfterTheDestinationItShows() {
+    fun aNavHostIsNamedAfterItsDestination() {
         ActivityScenario.launch(FragmentProbeActivity::class.java).use { scenario ->
             scenario.renderCollectedFrames()
             scenario.onActivity { it.show(HostProbeFragment()) }
@@ -54,7 +54,7 @@ class FragmentScreensTest {
     }
 
     @Test
-    fun aNamedScreenHoldsWhileFragmentsChangeUnderIt() {
+    fun aSetScreenNameHidesFragments() {
         runOnMain { FrameHud.screen = "cart" }
         ActivityScenario.launch(FragmentProbeActivity::class.java).use { scenario ->
             scenario.renderCollectedFrames()
@@ -69,7 +69,7 @@ class FragmentScreensTest {
     }
 
     @Test
-    fun turningFragmentNamesOffLeavesTheActivityName() {
+    fun withFragmentNamesOffTheActivityNameIsUsed() {
         runOnMain { FrameHud.config = FrameHud.config.copy(nameScreensByFragment = false) }
         ActivityScenario.launch(FragmentProbeActivity::class.java).use { scenario ->
             scenario.renderCollectedFrames()

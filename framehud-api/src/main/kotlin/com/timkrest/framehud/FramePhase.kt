@@ -13,6 +13,5 @@ public enum class FramePhase {
     SWAP_BUFFERS,
     GPU,
 
-    /** The frame as a whole. The stages overlap, so it is not their sum. */
     TOTAL,
 }

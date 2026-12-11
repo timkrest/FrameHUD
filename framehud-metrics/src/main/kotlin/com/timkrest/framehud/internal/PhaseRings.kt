@@ -21,13 +21,17 @@ internal class PhaseRings(capacity: Int) {
         rings.forEach { it.resizeTo(capacity) }
     }
 
+    fun clearKeepingPeaks() {
+        rings.forEach(RingBuffer::clearKeepingPeak)
+    }
+
     fun clear() {
         rings.forEach(RingBuffer::clear)
     }
 }
 
 internal fun RingBuffer.toMetricValue(): MetricValue = MetricValue.of(
-    current = last(),
-    average = average(),
-    peak = peakSinceClear,
+    currentMs = last(),
+    averageMs = average(),
+    peakMs = peakSinceClear,
 )

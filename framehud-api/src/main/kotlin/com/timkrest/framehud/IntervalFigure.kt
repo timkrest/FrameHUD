@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.timkrest.framehud
 
-/** A figure of [IntervalStats] that a [ConfidenceIssue] can taint. */
 public enum class IntervalFigure {
     P50,
     P95,

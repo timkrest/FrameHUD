@@ -6,7 +6,6 @@ import androidx.compose.runtime.Immutable
 
 public sealed interface IntervalId {
 
-    /** The screen or the mark this covers, or `session`. */
     public val name: String
 
     public val label: String
@@ -16,7 +15,6 @@ public sealed interface IntervalId {
         override val label: String get() = name
     }
 
-    /** Every visit to the screen, added up. */
     public data class Screen(override val name: String) : IntervalId {
         init {
             require(name.isNotBlank()) { "A screen name must not be blank" }
@@ -25,7 +23,6 @@ public sealed interface IntervalId {
         override val label: String get() = "screen $name"
     }
 
-    /** Every stretch the mark covered, added up. */
     public data class Mark(override val name: String) : IntervalId {
         init {
             require(name.isNotBlank()) { "A mark name must not be blank" }
@@ -40,10 +37,6 @@ public sealed interface IntervalId {
 public data class IntervalReport private constructor(
     val id: IntervalId,
     val stats: IntervalStats,
-    /**
-     * The mean of the budgets that judged the frames, or null when no budget, to the millisecond,
-     * judged 95% of them.
-     */
     val frameBudgetMs: Float?,
 ) {
     init {

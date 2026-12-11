@@ -11,7 +11,7 @@ import kotlin.test.assertIs
 class PanelVerdictTest {
 
     @Test
-    fun `a healthy window has nothing to point at`() {
+    fun `without jank nothing is blamed`() {
         assertEquals(PanelVerdict.Ok, verdict(jankPercent = 4.9f, drawMs = 20f))
     }
 
@@ -23,7 +23,7 @@ class PanelVerdictTest {
     }
 
     @Test
-    fun `delay is blamed too, though it belongs to no stage`() {
+    fun `delay can be blamed`() {
         val attention = assertIs<PanelVerdict.Attention>(
             verdict(jankPercent = 10f, drawMs = 4f, unknownDelayMs = 11f),
         )
@@ -31,13 +31,13 @@ class PanelVerdictTest {
     }
 
     @Test
-    fun `the render thread is blamed when it is the slowest`() {
+    fun `the render thread can be blamed`() {
         val attention = assertIs<PanelVerdict.Attention>(verdict(jankPercent = 10f, drawMs = 4f, swapMs = 12f))
         assertEquals(LABEL_SWAP, attention.phaseLabel)
     }
 
     @Test
-    fun `on an emulator the host-rendered phases are left out of the blame`() {
+    fun `on an emulator render phases are not blamed`() {
         val attention = assertIs<PanelVerdict.Attention>(
             verdict(jankPercent = 10f, drawMs = 4f, swapMs = 12f, isEmulator = true),
         )
@@ -52,9 +52,9 @@ class PanelVerdictTest {
         isEmulator: Boolean = false,
     ): PanelVerdict = panelVerdict(
         phases = FramePhases.of(
-            unknownDelay = MetricValue.of(average = unknownDelayMs),
-            draw = MetricValue.of(average = drawMs),
-            swapBuffers = MetricValue.of(average = swapMs),
+            unknownDelay = MetricValue.of(averageMs = unknownDelayMs),
+            draw = MetricValue.of(averageMs = drawMs),
+            swapBuffers = MetricValue.of(averageMs = swapMs),
         ),
         jankPercent = jankPercent,
         isEmulator = isEmulator,

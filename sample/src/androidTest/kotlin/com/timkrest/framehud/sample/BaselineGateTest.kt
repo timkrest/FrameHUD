@@ -40,7 +40,7 @@ class BaselineGateTest {
     }
 
     @Test
-    fun aRunSlowerThanItsBaselineFailsTheGate() {
+    fun aSlowerRunFailsTheGate() {
         FrameHud.baselineOverride = baselineOf(p95FrameMs = UNREACHABLE_P95_MS)
 
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
@@ -52,7 +52,7 @@ class BaselineGateTest {
     }
 
     @Test
-    fun aRunWithinItsBaselinePassesTheGate() {
+    fun aNormalRunPassesTheGate() {
         FrameHud.baselineOverride = baselineOf(p95FrameMs = FORGIVING_P95_MS)
 
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->

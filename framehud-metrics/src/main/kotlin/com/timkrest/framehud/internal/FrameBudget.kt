@@ -11,7 +11,6 @@ internal const val UNKNOWN_REFRESH_RATE_HZ: Float = 0f
 internal fun overrunAgainst(budgetMs: Float?, totalMs: Float, displayOverrunMs: Float): Float =
     if (budgetMs == null) displayOverrunMs else totalMs - budgetMs
 
-/** Each frame's budget is what is left of it once its overrun is taken away. */
 internal fun frameHistoryOf(totalsMs: FloatArray, overrunsMs: FloatArray): FrameHistory =
     FrameHistory.of(totalsMs = totalsMs, budgetsMs = FloatArray(totalsMs.size) { totalsMs[it] - overrunsMs[it] })
 

@@ -14,7 +14,7 @@ class UsableFrameWatchTest {
     private val window = Any()
 
     @Test
-    fun `the frame after the report ends the measurement with time from the screen start`() {
+    fun `the first frame after the report is measured`() {
         val start = ScreenStart(startedAtNs = ms(0))
         watch.expectScreen(window, screen = "home", start = start)
         clock.nanos = ms(100)
@@ -24,7 +24,7 @@ class UsableFrameWatchTest {
     }
 
     @Test
-    fun `a frame displayed before the report does not end the measurement`() {
+    fun `a frame before the report is ignored`() {
         val start = ScreenStart(startedAtNs = ms(0))
         watch.expectScreen(window, screen = "home", start = start)
         clock.nanos = ms(100)
@@ -35,14 +35,14 @@ class UsableFrameWatchTest {
     }
 
     @Test
-    fun `a frame without a report does not end the measurement`() {
+    fun `a frame without a report is ignored`() {
         watch.expectScreen(window, screen = "home", start = ScreenStart(startedAtNs = ms(0)))
 
         assertNull(watch.onFrame(window, frameEndNs = ms(50)))
     }
 
     @Test
-    fun `a screen measures usable once`() {
+    fun `a screen is measured once`() {
         watch.expectScreen(window, screen = "home", start = ScreenStart(startedAtNs = ms(0)))
         watch.reportUsable()
         watch.onFrame(window, frameEndNs = ms(10))
@@ -52,7 +52,7 @@ class UsableFrameWatchTest {
     }
 
     @Test
-    fun `a report naming the start of a restarted screen is ignored`() {
+    fun `a report for a restarted screen is ignored`() {
         val launch = ScreenStart(startedAtNs = ms(0))
         watch.expectScreen(window, screen = "home", start = launch)
         watch.restartScreen("checkout")
@@ -62,7 +62,7 @@ class UsableFrameWatchTest {
     }
 
     @Test
-    fun `a rename between the report and the frame cancels the measurement`() {
+    fun `a rename after the report cancels it`() {
         watch.expectScreen(window, screen = "home", start = ScreenStart(startedAtNs = ms(0)))
         watch.reportUsable()
         watch.restartScreen("checkout")
@@ -71,7 +71,7 @@ class UsableFrameWatchTest {
     }
 
     @Test
-    fun `a report naming the start of a replaced screen is ignored`() {
+    fun `a report for a replaced screen is ignored`() {
         val previous = ScreenStart(startedAtNs = ms(0))
         watch.expectScreen(window, screen = "home", start = previous)
         val nextWindow = Any()
@@ -82,7 +82,7 @@ class UsableFrameWatchTest {
     }
 
     @Test
-    fun `a report naming no start applies to the measured screen`() {
+    fun `a report without a start applies to the current screen`() {
         watch.expectScreen(window, screen = "home", start = ScreenStart(startedAtNs = ms(0)))
         watch.reportUsable()
 
@@ -90,7 +90,7 @@ class UsableFrameWatchTest {
     }
 
     @Test
-    fun `a restarted screen measures again, from the restart and under the new name`() {
+    fun `a restarted screen is measured again`() {
         watch.expectScreen(window, screen = "home", start = ScreenStart(startedAtNs = ms(0)))
         watch.reportUsable()
         watch.onFrame(window, frameEndNs = ms(10))
@@ -103,7 +103,7 @@ class UsableFrameWatchTest {
     }
 
     @Test
-    fun `a frame from a window no longer measured does not end the measurement`() {
+    fun `a frame from an old window is ignored`() {
         watch.expectScreen(window, screen = "home", start = ScreenStart(startedAtNs = ms(0)))
         watch.reportUsable()
 

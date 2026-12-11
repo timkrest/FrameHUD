@@ -40,7 +40,7 @@ class BaselineFileTest {
     }
 
     @Test
-    fun aSavedBaselineIsReadBackByTheNextRunAndReachesTheReport() {
+    fun aSavedBaselineReachesTheNextReport() {
         ActivityScenario.launch(BlankActivity::class.java).use { scenario ->
             scenario.drawFrames(FRAMES)
             val saved = assertNotNull(await { FrameHud.saveBaseline() }, "nothing was collecting")
@@ -60,7 +60,7 @@ class BaselineFileTest {
     }
 
     @Test
-    fun savingTwiceWithoutAResetWeighsTheRunOnce() {
+    fun savingTwiceCountsTheRunOnce() {
         ActivityScenario.launch(BlankActivity::class.java).use { scenario ->
             scenario.drawFrames(FRAMES)
             assertNotNull(await { FrameHud.saveBaseline() }, "nothing was collecting")

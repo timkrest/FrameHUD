@@ -13,14 +13,14 @@ class ProcessSamplerTest {
     private val sampler = ProcessSampler(clock, probe)
 
     @Test
-    fun `the first sample has nothing to measure the cpu against`() {
+    fun `the first sample has no cpu value`() {
         probe.cpuTimeMs = 100L
 
         assertNull(sampler.sample().cpuPercent)
     }
 
     @Test
-    fun `cpu reads as the share of one core used since the previous sample`() {
+    fun `cpu is the share of one core since the last sample`() {
         sampler.sample()
         clock.elapsedMs += 1_000L
         probe.cpuTimeMs = 420L
@@ -29,7 +29,7 @@ class ProcessSamplerTest {
     }
 
     @Test
-    fun `peaks hold the highest reading so far`() {
+    fun `peaks keep the highest values`() {
         probe.pssMb = 210
         sampler.sample()
         probe.pssMb = 180
@@ -40,7 +40,7 @@ class ProcessSamplerTest {
     }
 
     @Test
-    fun `a figure the platform will not report stays null, peak included`() {
+    fun `a missing value stays null with its peak`() {
         val stats = sampler.sample()
 
         assertNull(stats.openFiles)
@@ -48,7 +48,7 @@ class ProcessSamplerTest {
     }
 
     @Test
-    fun `resetting forgets the peaks and what the cpu was measured against`() {
+    fun `a reset clears the peaks and the cpu start`() {
         probe.pssMb = 210
         sampler.sample()
         clock.elapsedMs += 1_000L

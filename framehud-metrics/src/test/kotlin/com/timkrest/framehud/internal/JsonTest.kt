@@ -32,7 +32,7 @@ class JsonTest {
     }
 
     @Test
-    fun `nulls and non-finite floats export as null`() {
+    fun `nulls and non-finite floats are written as null`() {
         val json = buildJsonObject {
             put("missing", null as String?)
             put("nan", Float.NaN)
@@ -43,7 +43,7 @@ class JsonTest {
     }
 
     @Test
-    fun `an empty object and an empty array stay valid`() {
+    fun `an empty object and an empty array are valid`() {
         val json = buildJsonObject {
             putObject("o") {}
             putArray("a") {}

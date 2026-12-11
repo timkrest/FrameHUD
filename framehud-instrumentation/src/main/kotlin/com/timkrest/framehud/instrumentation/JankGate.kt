@@ -11,8 +11,6 @@ import org.junit.AssumptionViolatedException
 public enum class OnInconclusive {
     FAIL,
     WARN,
-
-    /** Throws [AssumptionViolatedException], which a JUnit runner reports as a skipped test. */
     SKIP,
 }
 
@@ -20,15 +18,13 @@ internal sealed interface GateVerdict {
     data object Pass : GateVerdict
     data class Fail(val message: String) : GateVerdict
     data class Inconclusive(val message: String) : GateVerdict
-
-    /** Nothing was checked, and no run can be blamed for it. */
-    data class Skipped(val message: String) : GateVerdict
+    data class NothingToCompare(val message: String) : GateVerdict
 }
 
 internal fun GateVerdict.throwOrWarn(onInconclusive: OnInconclusive, warn: (String) -> Unit) {
     when (this) {
         GateVerdict.Pass -> Unit
-        is GateVerdict.Skipped -> warn(message)
+        is GateVerdict.NothingToCompare -> warn(message)
         is GateVerdict.Fail -> throw AssertionError(message)
         is GateVerdict.Inconclusive -> when (onInconclusive) {
             OnInconclusive.FAIL -> throw AssertionError(message)

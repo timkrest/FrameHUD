@@ -22,7 +22,7 @@ class ScrollMarkTest {
     }
 
     @Test
-    fun `a list standing still leaves a mark set elsewhere alone`() {
+    fun `a still list does not touch another mark`() {
         marks.current = "checkout"
 
         feed.scrolling(false)
@@ -33,7 +33,7 @@ class ScrollMarkTest {
     }
 
     @Test
-    fun `a scroll replaces the mark before it, and stopping leaves none`() {
+    fun `a scroll replaces the mark and clears it at the end`() {
         marks.current = "checkout"
 
         feed.scrolling(true)
@@ -43,7 +43,7 @@ class ScrollMarkTest {
     }
 
     @Test
-    fun `a mark set during the scroll outlives it`() {
+    fun `a mark set during a scroll stays`() {
         feed.scrolling(true)
         marks.current = "checkout"
 
@@ -54,7 +54,7 @@ class ScrollMarkTest {
     }
 
     @Test
-    fun `leaving the composition mid-scroll lets go of the mark`() {
+    fun `leaving the composition clears the mark`() {
         feed.scrolling(true)
 
         feed.release()

@@ -1000,9 +1000,9 @@ public final class com/timkrest/framehud/MetricValue {
 	public final fun component2 ()F
 	public final fun component3 ()Ljava/lang/Float;
 	public fun equals (Ljava/lang/Object;)Z
-	public final fun getAverage ()F
-	public final fun getCurrent ()F
-	public final fun getPeak ()Ljava/lang/Float;
+	public final fun getAverageMs ()F
+	public final fun getCurrentMs ()F
+	public final fun getPeakMs ()Ljava/lang/Float;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }

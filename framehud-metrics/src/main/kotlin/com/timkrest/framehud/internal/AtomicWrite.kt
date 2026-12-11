@@ -24,9 +24,8 @@ internal fun writeAtomically(file: File, bytes: ByteArray) {
     }
 }
 
-// Builds through 0.14 wrote with AtomicFile: an interrupted write left the last copy in <name>.bak.
 @WorkerThread
-internal fun restoreInterruptedWrite(file: File) {
+internal fun restoreAtomicFileBackup(file: File) {
     val copy = File("${file.path}.bak")
     if (copy.exists() && !copy.renameTo(file)) {
         throw IOException("Cannot move ${copy.path} onto ${file.path}")

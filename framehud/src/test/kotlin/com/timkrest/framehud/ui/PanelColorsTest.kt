@@ -9,7 +9,7 @@ import kotlin.test.assertEquals
 class PanelColorsTest {
 
     @Test
-    fun `fps is judged against the refresh rate, not a fixed sixty`() {
+    fun `fps color depends on the refresh rate`() {
         assertEquals(TextGood, fpsColor(fps = 60, refreshRateHz = 60f))
         assertEquals(TextWarning, fpsColor(fps = 60, refreshRateHz = 120f))
         assertEquals(TextNormal, fpsColor(fps = 100, refreshRateHz = 120f))
@@ -18,7 +18,7 @@ class PanelColorsTest {
     }
 
     @Test
-    fun `overrun reacts to any missed deadline, not only to a whole budget lost`() {
+    fun `any overrun changes the color`() {
         assertEquals(TextGood, overrunColor(overrunMs = -4f))
         assertEquals(TextGood, overrunColor(overrunMs = 0f))
         assertEquals(TextCaution, overrunColor(overrunMs = 4f))
@@ -26,14 +26,14 @@ class PanelColorsTest {
     }
 
     @Test
-    fun `a phase row only turns amber when it is the one to look at`() {
+    fun `only the blamed phase turns amber`() {
         assertEquals(TextNormal, phaseColor(valueMs = 4f, isAttention = false))
         assertEquals(TextCaution, phaseColor(valueMs = 4f, isAttention = true))
         assertEquals(TextWarning, phaseColor(valueMs = 20f, isAttention = true))
     }
 
     @Test
-    fun `a bar is judged against the budget that frame had, not the one in force now`() {
+    fun `a bar uses the budget of its frame`() {
         assertEquals(TextGood, sparklineBarColor(totalMs = 8f, budgetMs = FRAME_BUDGET_MS))
         assertEquals(TextCaution, sparklineBarColor(totalMs = 20f, budgetMs = FRAME_BUDGET_MS))
         assertEquals(TextWarning, sparklineBarColor(totalMs = 20f, budgetMs = 8.3f))

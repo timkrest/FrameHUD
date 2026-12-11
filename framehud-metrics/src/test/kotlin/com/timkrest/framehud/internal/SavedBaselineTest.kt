@@ -26,7 +26,7 @@ class SavedBaselineTest {
     )
 
     @Test
-    fun `a baseline this build cannot read is left alone rather than replaced`() {
+    fun `an unreadable baseline is not overwritten`() {
         val unreadable: Stored<Baseline?> = Stored.Unreadable("it holds a schema this build does not read")
         stored = unreadable
 
@@ -36,7 +36,7 @@ class SavedBaselineTest {
     }
 
     @Test
-    fun `a run the write dropped joins the baseline once the file takes it`() {
+    fun `a run can be saved again after a failed write`() {
         baseline.updated(FILE, statsOf(runNumber = 1))
         writesFail = true
         assertFailsWith<IOException> { baseline.updated(FILE, statsOf(runNumber = 2)) }
@@ -47,7 +47,7 @@ class SavedBaselineTest {
         assertEquals(2, saved.entries.getValue(IntervalId.Session).runs)
     }
 
-    private fun statsOf(runNumber: Int) = MetricsEngine.RunStats(
+    private fun statsOf(runNumber: Int) = RunStats(
         runNumber = runNumber,
         runId = "0a1b2c3d:$runNumber",
         session = recordedStats(),

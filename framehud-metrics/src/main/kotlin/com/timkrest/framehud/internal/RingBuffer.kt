@@ -9,7 +9,7 @@ internal class RingBuffer(capacity: Int) {
 
     private var buffer = FloatArray(capacity)
     private var writePos = 0
-    private var runningSum = 0f
+    private var runningSum = 0.0
 
     private var sortScratch: FloatArray? = null
 
@@ -40,7 +40,7 @@ internal class RingBuffer(capacity: Int) {
 
     fun average(): Float {
         if (size == 0) return 0f
-        return runningSum / size
+        return (runningSum / size).toFloat()
     }
 
     fun last(): Float {
@@ -67,19 +67,19 @@ internal class RingBuffer(capacity: Int) {
         if (capacity == buffer.size) return
         buffer = FloatArray(capacity)
         sortScratch = null
-        forgetSamples()
+        clearKeepingPeak()
     }
 
     fun clear() {
-        forgetSamples()
+        clearKeepingPeak()
         peakValue = 0f
         hasPeak = false
     }
 
-    private fun forgetSamples() {
+    fun clearKeepingPeak() {
         writePos = 0
         size = 0
-        runningSum = 0f
+        runningSum = 0.0
     }
 
     private fun windowMin(): Float = reduceWindow { best, sample -> min(best, sample) }

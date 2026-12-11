@@ -2,18 +2,17 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.timkrest.framehud.internal
 
-/** What the user had in front of them, in the few bytes the system keeps past a process's death. */
 internal data class ShownState(val run: String?, val screen: String?, val mark: String?) {
 
     fun toSummary(): ByteArray = sequenceOf(this, copy(mark = null), copy(screen = null, mark = null))
         .map { it.encoded() }
-        .first { it.size <= MAX_SUMMARY_BYTES }
+        .first { it.size <= SYSTEM_SUMMARY_LIMIT_BYTES }
 
     private fun encoded(): ByteArray =
         listOf(run, screen, mark).joinToString(SEPARATOR) { it.orEmpty() }.toByteArray(Charsets.UTF_8)
 
     companion object {
-        const val MAX_SUMMARY_BYTES = 128
+        const val SYSTEM_SUMMARY_LIMIT_BYTES = 128
 
         val NOTHING = ShownState(run = null, screen = null, mark = null)
 

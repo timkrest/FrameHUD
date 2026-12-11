@@ -10,7 +10,7 @@ class FreezableReadingTest {
     private val reading = FreezableReading("first")
 
     @Test
-    fun `freezing holds the published value while the live one follows the measurement`() {
+    fun `freezing holds only the published value`() {
         reading.setFrozen(true)
 
         reading.update("second")
@@ -20,7 +20,7 @@ class FreezableReadingTest {
     }
 
     @Test
-    fun `thawing publishes the value measured while frozen`() {
+    fun `unfreezing publishes the latest value`() {
         reading.setFrozen(true)
         reading.update("second")
 
@@ -30,7 +30,7 @@ class FreezableReadingTest {
     }
 
     @Test
-    fun `a reset clears both readings even while frozen`() {
+    fun `a reset clears both values while frozen`() {
         reading.setFrozen(true)
         reading.update("second")
 

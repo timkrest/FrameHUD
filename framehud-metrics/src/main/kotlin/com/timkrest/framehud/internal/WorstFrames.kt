@@ -29,13 +29,7 @@ internal class WorstFrames(private val capacity: Int) {
         entryBarMs = Float.MAX_VALUE
     }
 
-    private fun weakestIndex(): Int {
-        var weakest = 0
-        for (index in 1 until frames.size) {
-            if (frames[index].totalMs < frames[weakest].totalMs) weakest = index
-        }
-        return weakest
-    }
+    private fun weakestIndex(): Int = frames.indices.minBy { frames[it].totalMs }
 
     private fun weakestMs(): Float = frames[weakestIndex()].totalMs
 

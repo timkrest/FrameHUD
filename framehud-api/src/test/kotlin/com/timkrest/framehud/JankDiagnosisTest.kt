@@ -15,21 +15,21 @@ class JankDiagnosisTest {
     }
 
     @Test
-    fun `the thresholds themselves already count`() {
+    fun `the thresholds are inclusive`() {
         assertEquals(JankSeverity.NONE, JankSeverity.of(JankSeverity.WARNING_JANK_PERCENT - 0.1f))
         assertEquals(JankSeverity.WARNING, JankSeverity.of(JankSeverity.WARNING_JANK_PERCENT))
         assertEquals(JankSeverity.SEVERE, JankSeverity.of(JankSeverity.SEVERE_JANK_PERCENT))
     }
 
     @Test
-    fun `the diagnosis quotes the budget the window was judged by, not the display's`() {
+    fun `the diagnosis uses the window's budget`() {
         val diagnosis = diagnose(metrics = metrics(jankPercent = 30f, frameBudgetMs = 8f))
 
         assertEquals(8f, diagnosis.frameBudgetMs, TOLERANCE)
     }
 
     @Test
-    fun `throttling outranks every other cause`() {
+    fun `throttling comes before other causes`() {
         val diagnosis = diagnose(
             metrics = metrics(jankPercent = 30f, unknownDelayMs = 20f),
             memory = MemoryStats.of(gcTimeMs = 5_000L),
@@ -40,7 +40,7 @@ class JankDiagnosisTest {
     }
 
     @Test
-    fun `gc pauses win over vsync starvation`() {
+    fun `gc comes before vsync starvation`() {
         val diagnosis = diagnose(
             metrics = metrics(jankPercent = 30f, sessionDurationMs = 10_000L),
             memory = MemoryStats.of(gcTimeMs = 300L),
@@ -51,7 +51,7 @@ class JankDiagnosisTest {
     }
 
     @Test
-    fun `gc is blamed once it takes the share that counts, and not a millisecond before`() {
+    fun `gc is blamed from two percent of the time`() {
         fun causeFor(gcTimeMs: Long) = diagnose(
             metrics = metrics(jankPercent = 30f, sessionDurationMs = 10_000L, busiestStageMs = 12f),
             memory = MemoryStats.of(gcTimeMs = gcTimeMs),
@@ -62,7 +62,7 @@ class JankDiagnosisTest {
     }
 
     @Test
-    fun `starved vsync is reported before frame phases`() {
+    fun `vsync starvation comes before phases`() {
         val diagnosis = diagnose(
             metrics = metrics(jankPercent = 30f, busiestStageMs = 12f),
             choreographerTicksPerSecond = 30,
@@ -71,13 +71,13 @@ class JankDiagnosisTest {
     }
 
     @Test
-    fun `late start beats the busiest stage`() {
+    fun `late start comes before the slowest stage`() {
         val diagnosis = diagnose(metrics = metrics(jankPercent = 30f, unknownDelayMs = 14f, busiestStageMs = 9f))
         assertEquals(JankCause.LateStart.of(delayMs = 14f), diagnosis.cause)
     }
 
     @Test
-    fun `otherwise the busiest stage is the cause`() {
+    fun `otherwise the slowest stage is the cause`() {
         val diagnosis = diagnose(
             metrics = metrics(
                 jankPercent = 30f,
@@ -109,8 +109,8 @@ class JankDiagnosisTest {
         sessionDurationMs: Long = 1_000L,
         frameBudgetMs: Float = 16.7f,
     ): PerformanceMetrics {
-        val busiestStage = MetricValue.of(average = busiestStageMs)
-        val unknownDelay = MetricValue.of(average = unknownDelayMs)
+        val busiestStage = MetricValue.of(averageMs = busiestStageMs)
+        val unknownDelay = MetricValue.of(averageMs = unknownDelayMs)
         return PerformanceMetrics.of(
             phases = when (bottleneckStage) {
                 PipelineStage.CPU -> FramePhases.of(unknownDelay = unknownDelay, draw = busiestStage)

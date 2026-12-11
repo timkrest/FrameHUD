@@ -33,8 +33,8 @@ internal val CPU_COLUMNS_HEADER_LINE: String =
 internal val GPU_UNAVAILABLE_LINE: String = formatInvariant(HEADER_LAYOUT, LABEL_GPU, LABEL_GPU_NA, LABEL_GPU_NA, "")
 
 internal fun formatMetricLine(label: String, value: MetricValue): String {
-    val row = formatInvariant("%-${LABEL_WIDTH}s %s %s", label, formatColumn(value.current), formatColumn(value.average))
-    val peak = value.peak ?: return row
+    val row = formatInvariant("%-${LABEL_WIDTH}s %s %s", label, formatColumn(value.currentMs), formatColumn(value.averageMs))
+    val peak = value.peakMs ?: return row
     return "$row ${formatColumn(peak)}"
 }
 

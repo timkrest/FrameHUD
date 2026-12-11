@@ -20,10 +20,17 @@ class RingBufferTest {
     }
 
     @Test
-    fun `average uses only the current window after wrap`() {
+    fun `the average covers only the current window`() {
         val buffer = RingBuffer(capacity = 4)
         listOf(1f, 2f, 3f, 4f, 5f, 6f).forEach(buffer::add)
         assertEquals((3f + 4f + 5f + 6f) / 4f, buffer.average(), TOLERANCE)
+    }
+
+    @Test
+    fun `a huge old value does not skew the average`() {
+        val buffer = RingBuffer(capacity = 3)
+        listOf(200_000f, 8.3f, 8.3f, 8.3f).forEach(buffer::add)
+        assertEquals(8.3f, buffer.average(), TOLERANCE)
     }
 
     @Test
@@ -34,7 +41,7 @@ class RingBufferTest {
     }
 
     @Test
-    fun `the window max is bounded by the window while the peak survives eviction`() {
+    fun `the peak outlives the window max`() {
         val buffer = RingBuffer(capacity = 2)
         buffer.add(10f)
         buffer.add(1f)
@@ -44,7 +51,7 @@ class RingBufferTest {
     }
 
     @Test
-    fun `a peak stays the highest sample even when every sample is negative`() {
+    fun `the peak works with negative values`() {
         val buffer = RingBuffer(capacity = 4)
         listOf(-8f, -2f, -5f).forEach(buffer::add)
         assertEquals(-2f, buffer.peakSinceClear)
@@ -53,7 +60,7 @@ class RingBufferTest {
     }
 
     @Test
-    fun `the window is read from the oldest sample after wrapping`() {
+    fun `a snapshot starts with the oldest value`() {
         val buffer = RingBuffer(capacity = 3)
         listOf(5f, 4f, 3f, 2f, 1f).forEach(buffer::add)
         assertEquals(listOf(3f, 2f, 1f), buffer.snapshot().toList())
@@ -73,7 +80,7 @@ class RingBufferTest {
     }
 
     @Test
-    fun `percentile ignores values the window has evicted`() {
+    fun `a percentile ignores old values`() {
         val buffer = RingBuffer(capacity = 4)
         listOf(100f, 200f, 300f, 400f).forEach(buffer::add)
         assertEquals(200f, buffer.percentile(50f), TOLERANCE)
@@ -83,7 +90,7 @@ class RingBufferTest {
     }
 
     @Test
-    fun `clear resets the window and the peak`() {
+    fun `clear drops the values and the peak`() {
         val buffer = RingBuffer(capacity = 3)
         buffer.add(10f)
         buffer.clear()

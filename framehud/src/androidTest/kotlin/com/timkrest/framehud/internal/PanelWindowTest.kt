@@ -38,7 +38,7 @@ class PanelWindowTest {
     private val shownView = AtomicReference<View>()
 
     @Test
-    fun aPanelFollowsTheFingerOnceTheDragBegan() {
+    fun thePanelFollowsTheFinger() {
         onShownPanel { window, panel ->
             val dragging = panel.dragFrom(window)
 
@@ -52,7 +52,7 @@ class PanelWindowTest {
     }
 
     @Test
-    fun aFingerThatStoppedLeavesThePanelWhereItIs() {
+    fun thePanelStopsWithTheFinger() {
         onShownPanel { window, panel ->
             val dragging = panel.dragFrom(window)
 
@@ -63,7 +63,7 @@ class PanelWindowTest {
     }
 
     @Test
-    fun everyMoveWithinOneFrameCostsASingleRelayout() {
+    fun movesInOneFrameRelayoutOnce() {
         onShownPanel { window, panel ->
             panel.dragFrom(window)
             repeat(MOVES) { step ->

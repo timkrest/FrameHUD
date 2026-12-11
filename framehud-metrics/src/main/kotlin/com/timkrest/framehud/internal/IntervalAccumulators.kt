@@ -37,7 +37,9 @@ internal class IntervalAccumulators(
     var screenName: String? = null
         private set
 
-    val activeBudgetMs: Float? get() = budgetMsUnder(screenName, activeMark?.name)
+    val markName: String? get() = activeMark?.name
+
+    val activeBudgetMs: Float? get() = budgetMsUnder(screenName, markName)
 
     private var latestThermalLevel: ThermalLevel? = null
 

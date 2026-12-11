@@ -11,10 +11,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/**
- * No-op replacement for `FrameHud`. It keeps release calls compiling without collecting metrics,
- * adding a window, or merging the overlay permission.
- */
 @MainThread
 public object FrameHud {
 

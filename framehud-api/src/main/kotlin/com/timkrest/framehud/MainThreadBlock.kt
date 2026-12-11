@@ -4,7 +4,6 @@ package com.timkrest.framehud
 
 import androidx.compose.runtime.Immutable
 
-/** [calls] come most sampled first. */
 @Immutable
 @ConsistentCopyVisibility
 public data class MainThreadBlock private constructor(

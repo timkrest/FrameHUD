@@ -9,7 +9,7 @@ import kotlin.test.assertEquals
 class SparklineLayoutTest {
 
     @Test
-    fun `a chart narrower than the window keeps the worst frame of every slice`() {
+    fun `a narrow chart keeps the worst frames`() {
         val history = historyOf(
             totalsMs = floatArrayOf(10f, 50f, 10f, 10f, 10f, 10f, 10f, 10f),
             budgetsMs = FloatArray(8) { 16f },
@@ -19,7 +19,7 @@ class SparklineLayoutTest {
     }
 
     @Test
-    fun `the frame a bar keeps is the one that missed its own deadline by the most`() {
+    fun `a bar shows the frame with the largest overrun`() {
         val history = historyOf(totalsMs = floatArrayOf(40f, 30f), budgetsMs = floatArrayOf(39f, 10f))
         val frames = worstFramePerSlot(history = history, slotCount = 1)
         assertEquals(30f, frames.totalMsAt(0), TOLERANCE)
@@ -27,7 +27,7 @@ class SparklineLayoutTest {
     }
 
     @Test
-    fun `the scale doubles in steps so the budget line holds still between readings`() {
+    fun `the scale grows by doubling`() {
         assertEquals(20f, fullHeightFor(peakMs = 12f), TOLERANCE)
         assertEquals(20f, fullHeightFor(peakMs = 20f), TOLERANCE)
         assertEquals(40f, fullHeightFor(peakMs = 21f), TOLERANCE)
@@ -35,7 +35,7 @@ class SparklineLayoutTest {
     }
 
     @Test
-    fun `the scale stops growing so one stall cannot flatten the rest`() {
+    fun `the scale has a limit`() {
         assertEquals(160f, fullHeightFor(peakMs = 5_000f), TOLERANCE)
     }
 

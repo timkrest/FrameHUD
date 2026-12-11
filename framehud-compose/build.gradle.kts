@@ -14,7 +14,6 @@ dependencies {
     implementation(libs.androidx.compose.foundation.minimum)
     implementation(libs.coroutines.core)
 
-    // The app brings framehud or framehud-noop; noop is the API both of them have.
     compileOnly(project(":framehud-noop"))
 
     testImplementation(libs.junit4)

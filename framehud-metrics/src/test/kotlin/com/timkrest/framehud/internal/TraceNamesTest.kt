@@ -11,20 +11,20 @@ import kotlin.test.assertTrue
 class TraceNamesTest {
 
     @Test
-    fun `a name reaches the trace as the app wrote it, on a row of its own kind`() {
+    fun `a trace name has a prefix for its kind`() {
         assertEquals("framehud:screen:cart", screenSectionName("cart"))
         assertEquals("framehud:mark:cart", markSectionName("cart"))
         assertEquals("framehud:counter:cart", counterTrackName("cart"))
     }
 
     @Test
-    fun `the longest name FrameHud takes still reaches the trace whole`() {
+    fun `the longest name fits the trace`() {
         assertEquals(110, MAX_TRACE_NAME_LENGTH, "the length FrameHud documents to callers moved")
         assertEquals(127, counterTrackName("q".repeat(MAX_TRACE_NAME_LENGTH)).length)
     }
 
     @Test
-    fun `a name a trace would cut down to one another name could share is rejected`() {
+    fun `a name that is too long is rejected`() {
         requireNameStandsApart(WHAT, "q".repeat(MAX_TRACE_NAME_LENGTH))
 
         assertFailsWith<IllegalArgumentException> {
@@ -33,19 +33,19 @@ class TraceNamesTest {
     }
 
     @Test
-    fun `a name that would cut a trace record short is rejected, however short the name`() {
+    fun `a name with a control character or a pipe is rejected`() {
         listOf("decode|queue", "decode\nqueue", "decode\u0000queue", "decode\tqueue").forEach { name ->
             assertFailsWith<IllegalArgumentException>("accepted $name") { requireNameStandsApart(WHAT, name) }
         }
     }
 
     @Test
-    fun `a name no report could tell apart is rejected where it is written`() {
+    fun `a blank name is rejected`() {
         assertFailsWith<IllegalArgumentException> { requireNameStandsApart(WHAT, " ") }
     }
 
     @Test
-    fun `a name FrameHud picks itself is passed over where an app's would be rejected`() {
+    fun `an invalid automatic name is skipped`() {
         assertTrue(nameStandsApart("CartFragment"))
         listOf("", " ", "decode|queue", "q".repeat(MAX_TRACE_NAME_LENGTH + 1)).forEach { name ->
             assertFalse(nameStandsApart(name), "took \"$name\"")

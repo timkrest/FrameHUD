@@ -146,19 +146,19 @@ private fun HtmlScope.phases(snapshot: SessionSnapshot) = with(snapshot) {
         meta("Session ${session.phases.boundBy()}, screen ${screen.phases.boundBy()}.")
         table {
             headings("", "Session", "Screen", "Peak since reset")
-            phaseRow(snapshot, FramePhase.UNKNOWN_DELAY.label(), phases.unknownDelay.peak) { it.unknownDelay }
-            phaseRow(snapshot, FramePhase.INPUT.label(), phases.input.peak) { it.input }
-            phaseRow(snapshot, FramePhase.ANIMATION.label(), phases.animation.peak) { it.animation }
-            phaseRow(snapshot, FramePhase.LAYOUT.label(), phases.layout.peak) { it.layout }
-            phaseRow(snapshot, FramePhase.DRAW.label(), phases.draw.peak) { it.draw }
+            phaseRow(snapshot, FramePhase.UNKNOWN_DELAY.label(), phases.unknownDelay.peakMs) { it.unknownDelay }
+            phaseRow(snapshot, FramePhase.INPUT.label(), phases.input.peakMs) { it.input }
+            phaseRow(snapshot, FramePhase.ANIMATION.label(), phases.animation.peakMs) { it.animation }
+            phaseRow(snapshot, FramePhase.LAYOUT.label(), phases.layout.peakMs) { it.layout }
+            phaseRow(snapshot, FramePhase.DRAW.label(), phases.draw.peakMs) { it.draw }
             phaseRow(snapshot, "UI thread", peakMs = null) { it.cpu }
-            phaseRow(snapshot, FramePhase.SYNC.label(), phases.sync.peak) { it.sync }
-            phaseRow(snapshot, FramePhase.COMMAND_ISSUE.label(), phases.commandIssue.peak) { it.commandIssue }
-            phaseRow(snapshot, FramePhase.SWAP_BUFFERS.label(), phases.swapBuffers.peak) { it.swapBuffers }
+            phaseRow(snapshot, FramePhase.SYNC.label(), phases.sync.peakMs) { it.sync }
+            phaseRow(snapshot, FramePhase.COMMAND_ISSUE.label(), phases.commandIssue.peakMs) { it.commandIssue }
+            phaseRow(snapshot, FramePhase.SWAP_BUFFERS.label(), phases.swapBuffers.peakMs) { it.swapBuffers }
             phaseRow(snapshot, "Render thread", peakMs = null) { it.render }
-            if (session.phases.gpu != null) phaseRow(snapshot, FramePhase.GPU.label(), phases.gpu?.peak) { it.gpu }
+            if (session.phases.gpu != null) phaseRow(snapshot, FramePhase.GPU.label(), phases.gpu?.peakMs) { it.gpu }
             phaseRow(snapshot, "Unattributed", peakMs = null) { it.unattributed }
-            phaseRow(snapshot, FramePhase.TOTAL.label(), phases.total.peak) { it.total }
+            phaseRow(snapshot, FramePhase.TOTAL.label(), phases.total.peakMs) { it.total }
         }
     }
 }

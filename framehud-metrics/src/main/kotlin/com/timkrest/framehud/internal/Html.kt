@@ -11,32 +11,35 @@ internal fun buildHtmlBody(build: HtmlScope.() -> Unit): String {
 internal class HtmlScope(private val out: StringBuilder) {
 
     fun header(title: String, meta: String) {
-        out.append("<header>\n<h1>").append(escapeHtml(title)).append("</h1>\n")
-        out.append("<p class=\"meta\">").append(escapeHtml(meta)).append("</p>\n</header>\n")
+        out.appendLine("<header>")
+        out.appendLine("<h1>${escapeHtml(title)}</h1>")
+        paragraph("meta", meta)
+        out.appendLine("</header>")
     }
 
     fun section(heading: String, build: HtmlScope.() -> Unit) {
-        out.append("<section>\n<h2>").append(escapeHtml(heading)).append("</h2>\n")
+        out.appendLine("<section>")
+        out.appendLine("<h2>${escapeHtml(heading)}</h2>")
         build()
-        out.append("</section>\n")
+        out.appendLine("</section>")
     }
 
     fun tiles(build: TileScope.() -> Unit) {
-        out.append("<section class=\"tiles\">\n")
+        out.appendLine("""<section class="tiles">""")
         TileScope(out).build()
-        out.append("</section>\n")
+        out.appendLine("</section>")
     }
 
     fun table(build: TableScope.() -> Unit) {
-        out.append("<table>\n")
+        out.appendLine("<table>")
         TableScope(out).build()
-        out.append("</table>\n")
+        out.appendLine("</table>")
     }
 
     fun list(build: ListScope.() -> Unit) {
-        out.append("<ul>\n")
+        out.appendLine("<ul>")
         ListScope(out).build()
-        out.append("</ul>\n")
+        out.appendLine("</ul>")
     }
 
     fun meta(text: String) = paragraph("meta", text)
@@ -44,7 +47,7 @@ internal class HtmlScope(private val out: StringBuilder) {
     fun caution(text: String) = paragraph("caution", text)
 
     fun footer(text: String) {
-        out.append("<footer>").append(escapeHtml(text)).append("</footer>\n")
+        out.appendLine("<footer>${escapeHtml(text)}</footer>")
     }
 
     fun markup(value: String) {
@@ -52,28 +55,27 @@ internal class HtmlScope(private val out: StringBuilder) {
     }
 
     private fun paragraph(cssClass: String, text: String) {
-        out.append("<p class=\"").append(cssClass).append("\">").append(escapeHtml(text)).append("</p>\n")
+        out.appendLine("""<p class="$cssClass">${escapeHtml(text)}</p>""")
     }
 }
 
 internal class TileScope(private val out: StringBuilder) {
 
     fun tile(value: String, label: String) {
-        out.append("<div class=\"tile\"><strong>").append(escapeHtml(value))
-        out.append("</strong><span>").append(escapeHtml(label)).append("</span></div>\n")
+        out.appendLine(
+            """<div class="tile"><strong>${escapeHtml(value)}</strong><span>${escapeHtml(label)}</span></div>""",
+        )
     }
 }
 
 internal class TableScope(private val out: StringBuilder) {
 
     fun headings(vararg cells: String) {
-        out.append("<tr>")
-        for (cell in cells) out.append("<th>").append(escapeHtml(cell)).append("</th>")
-        out.append("</tr>\n")
+        out.appendLine(cells.joinToString(separator = "", prefix = "<tr>", postfix = "</tr>") { "<th>${escapeHtml(it)}</th>" })
     }
 
     fun row(label: String, vararg values: String) {
-        out.append("<tr><th>").append(escapeHtml(label)).append("</th>")
+        out.append("<tr><th>${escapeHtml(label)}</th>")
         appendCells(values)
     }
 
@@ -83,24 +85,19 @@ internal class TableScope(private val out: StringBuilder) {
     }
 
     fun chipRow(label: String, chips: List<String>) {
-        out.append("<tr><th>").append(escapeHtml(label)).append("</th><td>")
-        chips.forEachIndexed { index, chip ->
-            if (index > 0) out.append(' ')
-            out.append("<code>").append(escapeHtml(chip)).append("</code>")
-        }
-        out.append("</td></tr>\n")
+        val codes = chips.joinToString(separator = " ") { "<code>${escapeHtml(it)}</code>" }
+        out.appendLine("<tr><th>${escapeHtml(label)}</th><td>$codes</td></tr>")
     }
 
     private fun appendCells(values: Array<out String>) {
-        for (value in values) out.append("<td>").append(escapeHtml(value)).append("</td>")
-        out.append("</tr>\n")
+        out.appendLine(values.joinToString(separator = "", postfix = "</tr>") { "<td>${escapeHtml(it)}</td>" })
     }
 }
 
 internal class ListScope(private val out: StringBuilder) {
 
     fun item(text: String) {
-        out.append("<li>").append(escapeHtml(text)).append("</li>\n")
+        out.appendLine("<li>${escapeHtml(text)}</li>")
     }
 }
 

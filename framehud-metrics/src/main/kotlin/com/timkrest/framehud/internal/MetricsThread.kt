@@ -29,6 +29,8 @@ internal class MetricsThread(
         synchronized(lock) { postOrWarn(sampler ?: start(threadName, replacing = null), action) }
     }
 
+    fun postIfStarted(action: () -> Unit): Boolean = synchronized(lock) { sampler?.post(action) ?: false }
+
     fun postOrRunHere(action: () -> Unit) {
         synchronized(lock) {
             val running = sampler ?: return action()

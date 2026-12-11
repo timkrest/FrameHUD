@@ -69,10 +69,7 @@ private fun JsonValue.issue(): ConfidenceIssue? = readOrNull {
 
 private fun JsonValue.ratesHz(): Set<Int>? {
     val listed = member(RATES_HZ) as? JsonValue.Arr ?: return null
-    return listed.items.mapTo(LinkedHashSet(listed.items.size)) { item ->
-        val number = (item as? JsonValue.Num)?.value ?: return null
-        number.toInt().takeIf { it.toDouble() == number } ?: return null
-    }
+    return listed.items.mapTo(LinkedHashSet()) { it.wholeNumber() ?: return null }
 }
 
 private const val SUSPECT = "suspect"

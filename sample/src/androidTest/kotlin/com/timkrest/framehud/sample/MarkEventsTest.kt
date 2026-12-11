@@ -35,7 +35,7 @@ class MarkEventsTest {
         .around(FrameHudConfigRule { it.copy(eventListeners = it.eventListeners + listener) })
 
     @Test
-    fun aMarkLeftOpenEndsWithTheScreenItRanOn() {
+    fun aMarkEndsWithItsScreen() {
         ActivityScenario.launch(ReportingProbeActivity::class.java).use { scenario ->
             scenario.drawFrames(FRAMES_FOR_AN_EVENT)
             runOnMain { FrameHud.mark = MARK }

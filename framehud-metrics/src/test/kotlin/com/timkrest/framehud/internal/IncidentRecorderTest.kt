@@ -33,7 +33,7 @@ class IncidentRecorderTest {
     )
 
     @Test
-    fun `an incident keeps the frames around the trigger and where the trigger fell`() {
+    fun `an incident keeps the frames around its trigger`() {
         clock.epoch = 1_700_000_000_000L
         addFrames(10f, 12f)
         arm()
@@ -46,7 +46,7 @@ class IncidentRecorderTest {
     }
 
     @Test
-    fun `only the frames the window holds survive`() {
+    fun `an incident keeps only the latest frames`() {
         addFrames(1f, 2f, 3f, 4f, 5f, 6f)
         arm()
         addFrames(7f, 8f)
@@ -57,7 +57,7 @@ class IncidentRecorderTest {
     }
 
     @Test
-    fun `a trigger while a window is open does not start a second incident`() {
+    fun `a second trigger does not open another incident`() {
         addFrames(10f)
         arm(screen = "Home")
         arm(screen = "Cart")
@@ -67,7 +67,7 @@ class IncidentRecorderTest {
     }
 
     @Test
-    fun `a window closes once its trailing frames arrive`() {
+    fun `an incident closes after its last frames`() {
         arm(screen = "Home")
         addFrames(10f, 10f)
         arm(screen = "Cart")
@@ -77,7 +77,7 @@ class IncidentRecorderTest {
     }
 
     @Test
-    fun `a window whose app stopped drawing closes on a tick`() {
+    fun `an incident closes by time when drawing stops`() {
         addFrames(900f)
         arm(screen = "Home")
 
@@ -89,15 +89,20 @@ class IncidentRecorderTest {
     }
 
     @Test
-    fun `a window still filling closes with the frames it has`() {
+    fun `reading an open incident does not close it`() {
         addFrames(10f)
         arm()
 
-        assertEquals(1, recorder.incidents().single().worst.frames.size)
+        assertContentEquals(listOf(10f), recorder.incidents().single().worst.frames.totals())
+        addFrames(800f, 14f)
+
+        val incident = recorder.incidents().single()
+        assertContentEquals(listOf(10f, 800f, 14f), incident.worst.frames.totals())
+        assertEquals(1, incident.occurrences)
     }
 
     @Test
-    fun `frames from the screen that ended stay out of the next incident`() {
+    fun `frames from the previous screen stay out`() {
         addFrames(10f, 12f)
         recorder.endScreen()
         addFrames(14f)
@@ -107,7 +112,7 @@ class IncidentRecorderTest {
     }
 
     @Test
-    fun `the stats measure the window alone`() {
+    fun `incident stats cover only its frames`() {
         addFrames(10f)
         arm()
         addFrame(totalMs = 800f)
@@ -123,7 +128,7 @@ class IncidentRecorderTest {
     }
 
     @Test
-    fun `the same case on the same screen is counted once and spans its occurrences`() {
+    fun `repeated incidents are grouped`() {
         clock.epoch = 1_000L
         record(screen = "Home", worstFrameMs = 40f)
         clock.epoch = 5_000L
@@ -136,7 +141,7 @@ class IncidentRecorderTest {
     }
 
     @Test
-    fun `the occurrence that lost the most time is the one kept`() {
+    fun `the worst occurrence is kept`() {
         record(screen = "Home", worstFrameMs = 40f)
         record(screen = "Home", worstFrameMs = 300f)
         record(screen = "Home", worstFrameMs = 60f)
@@ -146,7 +151,7 @@ class IncidentRecorderTest {
     }
 
     @Test
-    fun `the same screen blamed for something else is a case of its own`() {
+    fun `another cause is another incident`() {
         armBurst(JankCause.Stage.of(PipelineStage.CPU, averageMs = 12f))
         addFrames(10f, 10f)
         armBurst(JankCause.Thermal.of(ThermalLevel.SEVERE))
@@ -156,7 +161,7 @@ class IncidentRecorderTest {
     }
 
     @Test
-    fun `readings apart, the same diagnosis is the same case`() {
+    fun `different readings do not split an incident`() {
         armBurst(JankCause.Stage.of(PipelineStage.CPU, averageMs = 12f))
         addFrames(10f, 10f)
         armBurst(JankCause.Stage.of(PipelineStage.CPU, averageMs = 31f))
@@ -166,7 +171,7 @@ class IncidentRecorderTest {
     }
 
     @Test
-    fun `a new case has to be worse than the mildest one kept`() {
+    fun `over the limit the mildest incident is dropped`() {
         record(screen = "A", worstFrameMs = 100f)
         record(screen = "B", worstFrameMs = 200f)
         record(screen = "C", worstFrameMs = 300f)
@@ -179,7 +184,7 @@ class IncidentRecorderTest {
     }
 
     @Test
-    fun `clearing forgets the incidents and the frames behind them`() {
+    fun `clear drops all incidents`() {
         addFrames(10f)
         arm()
         addFrames(10f, 10f)
@@ -214,7 +219,7 @@ class IncidentRecorderTest {
         arm(FrameHudEvent.FrozenFrames.of(count = 1, screen = screen, mark = null), battery)
 
     @Test
-    fun `a screen change keeps the window an incident was still filling`() {
+    fun `a screen change keeps the open incident`() {
         addFrames(10f)
         arm()
         addFrames(800f)
@@ -226,7 +231,7 @@ class IncidentRecorderTest {
     }
 
     @Test
-    fun `an incident drawn in power save says so`() {
+    fun `an incident reports power save mode`() {
         addFrames(10f)
         arm(battery = BatterySample(powerSaveMode = true, levelPercent = 80))
         addFrames(10f, 10f)

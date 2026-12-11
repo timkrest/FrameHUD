@@ -30,7 +30,7 @@ class HistoryJsonTest {
     }
 
     @Test
-    fun `how a process ended survives a round trip`() {
+    fun `a process exit survives a round trip`() {
         val runs = listOf(
             storedRun(runId = "a:1", exit = processExit(mainThreadStack = listOf("Cart.load(Cart.kt:42)", "- waiting to lock <0x1>"))),
             storedRun(runId = "a:2", exit = processExit(reason = ExitReason.LOW_MEMORY, screen = null, mark = null)),
@@ -40,7 +40,7 @@ class HistoryJsonTest {
     }
 
     @Test
-    fun `an exit reason this build does not know reads as unknown`() {
+    fun `an unknown exit reason reads as unknown`() {
         val json = listOf(storedRun(exit = processExit())).toHistoryJson().replace(""""reason":"ANR"""", """"reason":"HIBERNATED"""")
 
         assertEquals(ExitReason.UNKNOWN, parsedRuns(json)?.single()?.run?.exit?.reason)
@@ -64,7 +64,7 @@ class HistoryJsonTest {
     }
 
     @Test
-    fun `a file from the schema before, with whole millisecond budgets, still reads`() {
+    fun `a file with the previous schema still reads`() {
         val runs = listOf(storedRun(intervals = listOf(recordedInterval(IntervalId.Session, frameBudgetMs = 17f))))
         val json = runs.toHistoryJson()
             .replace(""""schema":$HISTORY_SCHEMA_VERSION""", """"schema":${HISTORY_SCHEMA_VERSION - 1}""")
@@ -74,7 +74,7 @@ class HistoryJsonTest {
     }
 
     @Test
-    fun `a file written by another schema is kept for the build that reads it`() {
+    fun `a file with a newer schema is kept`() {
         val json = listOf(storedRun()).toHistoryJson()
             .replace(""""schema":$HISTORY_SCHEMA_VERSION""", """"schema":${HISTORY_SCHEMA_VERSION + 1}""")
 
@@ -82,19 +82,19 @@ class HistoryJsonTest {
     }
 
     @Test
-    fun `a file naming no schema is refused`() {
+    fun `a file without a schema is rejected`() {
         assertIs<Parsed.Rejected>(parseHistory("""{"runs":[]}"""))
     }
 
     @Test
-    fun `a run missing a figure rejects the file rather than reading zeros`() {
+    fun `a missing value rejects the file`() {
         val json = listOf(storedRun()).toHistoryJson().replace(""""jankPercent":""", """"wasJankPercent":""")
 
         assertIs<Parsed.Rejected>(parseHistory(json))
     }
 
     @Test
-    fun `a run naming an interval this build cannot read rejects the file`() {
+    fun `an unknown interval rejects the file`() {
         val marked = listOf(recordedInterval(IntervalId.Session), recordedInterval(IntervalId.Mark("fling")))
         val json = listOf(storedRun(intervals = marked))
             .toHistoryJson()

@@ -22,7 +22,7 @@ import kotlin.test.assertTrue
 class PanelLinesTest {
 
     @Test
-    fun `the gpu row reads n a until the phase reports data`() {
+    fun `the gpu row is n a without data`() {
         val withoutGpu = lines(metrics(gpuMs = null)).gpuRow()
         assertTrue(withoutGpu.contains("n/a"), withoutGpu)
 
@@ -31,7 +31,7 @@ class PanelLinesTest {
     }
 
     @Test
-    fun `the process rows wait for a reading and leave out what the platform withheld`() {
+    fun `process rows show only known values`() {
         assertFalse(lines(metrics()).any { it.startsWith(LABEL_PROCESS_CPU) || it.startsWith(LABEL_THREADS) })
 
         val sampled = lines(metrics(), process = ProcessStats.of(cpuPercent = 42f, peakCpuPercent = 61f, threads = 38))
@@ -40,7 +40,7 @@ class PanelLinesTest {
     }
 
     @Test
-    fun `a counter row marks a peak only once it stands above the value`() {
+    fun `a counter shows its peak only above the value`() {
         val rows = lines(
             metrics(),
             counters = listOf(
@@ -54,7 +54,7 @@ class PanelLinesTest {
     }
 
     @Test
-    fun `a divider sets the counters the app keeps apart from what FrameHud measured`() {
+    fun `counters have a divider`() {
         val divided = buildPanelLines(
             metrics = metrics(),
             memory = MemoryStats.EMPTY,
@@ -69,7 +69,7 @@ class PanelLinesTest {
     }
 
     @Test
-    fun `counters past the listed rows are counted instead of shown`() {
+    fun `extra counters are shown as a number`() {
         val rows = lines(
             metrics(),
             counters = List(6) { CounterReading.of(name = "counter-$it", value = it, peakSinceReset = it) },
@@ -80,13 +80,13 @@ class PanelLinesTest {
     }
 
     @Test
-    fun `dropped reports are called out only when the system dropped some`() {
+    fun `dropped reports are shown only when there are some`() {
         assertFalse(lines(metrics()).any { it.startsWith(LABEL_DROPPED) })
         assertTrue(lines(metrics(droppedReports = 3)).any { it == "$LABEL_DROPPED x3" })
     }
 
     @Test
-    fun `the thermal row waits for a level the platform knows`() {
+    fun `an unknown thermal level is not shown`() {
         assertFalse(lines(metrics(), thermal = ThermalStats.EMPTY).any { it.startsWith(LABEL_THERMAL) })
 
         val throttled = ThermalStats.of(level = ThermalLevel.LIGHT, headroom = null)
@@ -94,14 +94,14 @@ class PanelLinesTest {
     }
 
     @Test
-    fun `the blamed phase is the only marked row`() {
+    fun `only the blamed phase is marked`() {
         val marked = lines(metrics(jankPercent = 30f, layoutMs = 12f)).filter { it.endsWith(ATTENTION_MARKER) }
         assertEquals(1, marked.size, marked.toString())
         assertTrue(marked.single().startsWith("layout"), marked.single())
     }
 
     @Test
-    fun `on an emulator the marked row is one the app can do something about`() {
+    fun `on an emulator only app phases are marked`() {
         val lines = buildPanelLines(
             metrics = metrics(jankPercent = 30f, layoutMs = 4f, swapMs = 12f),
             memory = MemoryStats.EMPTY,
@@ -114,12 +114,12 @@ class PanelLinesTest {
     }
 
     @Test
-    fun `nothing is marked while the window is healthy`() {
+    fun `nothing is marked without jank`() {
         assertFalse(lines(metrics(jankPercent = 1f, layoutMs = 12f)).any { it.endsWith(ATTENTION_MARKER) })
     }
 
     @Test
-    fun `one rendered line per panel line, so the decorations stay aligned`() {
+    fun `every panel line is one text line`() {
         val panelLines = buildPanelLines(
             metrics = metrics(jankPercent = 30f, layoutMs = 12f, droppedReports = 2),
             memory = MemoryStats.EMPTY,
@@ -129,7 +129,7 @@ class PanelLinesTest {
     }
 
     @Test
-    fun `a divider opens the unstaged rows and the summaries, and nothing else`() {
+    fun `only the delay and the window rows have dividers`() {
         val divided = panelLines(isEmulator = false).values.filter { it.hasSeparatorAbove }.map { it.text }
 
         assertEquals(2, divided.size, divided.toString())
@@ -140,15 +140,15 @@ class PanelLinesTest {
     @Test
     fun `the load bar is a share of the frame budget`() {
         val row = MetricRowContext(frameBudgetMs = 16f, attentionLabel = null)
-        assertEquals(0.5f, row.loadFractionOf(MetricValue.of(average = 8f)), TOLERANCE)
-        assertEquals(1f, row.loadFractionOf(MetricValue.of(average = 40f)), TOLERANCE)
+        assertEquals(0.5f, row.loadFractionOf(MetricValue.of(averageMs = 8f)), TOLERANCE)
+        assertEquals(1f, row.loadFractionOf(MetricValue.of(averageMs = 40f)), TOLERANCE)
 
         val noBudget = MetricRowContext(frameBudgetMs = 0f, attentionLabel = null)
-        assertEquals(0f, noBudget.loadFractionOf(MetricValue.of(average = 8f)), TOLERANCE)
+        assertEquals(0f, noBudget.loadFractionOf(MetricValue.of(averageMs = 8f)), TOLERANCE)
     }
 
     @Test
-    fun `on an emulator only the host-rendered rows are dimmed`() {
+    fun `on an emulator the render rows are dimmed`() {
         val onDevice = panelLines(isEmulator = false)
         val onEmulator = panelLines(isEmulator = true)
 
@@ -158,7 +158,7 @@ class PanelLinesTest {
     }
 
     @Test
-    fun `the dimmed sections say they were measured on the host`() {
+    fun `on an emulator the render section names the host`() {
         assertEquals(
             LABEL_RENDER_SECTION + LABEL_HOST_SECTION,
             panelLines(isEmulator = true).textOf(LABEL_RENDER_SECTION),
@@ -198,7 +198,7 @@ class PanelLinesTest {
     private fun List<String>.gpuRow(): String = single { it.startsWith(LABEL_GPU) }
 
     @Test
-    fun `the frames view keeps the phases the app owns and leaves the rest to the full one`() {
+    fun `the frames view shows only app phases`() {
         val frames = lines(metrics(gpuMs = 4f), detail = PanelDetail.FRAMES)
 
         assertEquals(
@@ -210,7 +210,7 @@ class PanelLinesTest {
     }
 
     @Test
-    fun `the widest reading a verdict can add still fits the width the panel reserves`() {
+    fun `the widest mini line fits the panel`() {
         val readings = listOf(
             metrics(fps = 0),
             metrics(fps = 60),
@@ -232,9 +232,9 @@ class PanelLinesTest {
         droppedReports: Int = 0,
     ) = PerformanceMetrics.of(
         phases = FramePhases.of(
-            layout = MetricValue.of(current = layoutMs, average = layoutMs),
-            swapBuffers = MetricValue.of(current = swapMs, average = swapMs),
-            gpu = gpuMs?.let { MetricValue.of(current = it, average = it) },
+            layout = MetricValue.of(currentMs = layoutMs, averageMs = layoutMs),
+            swapBuffers = MetricValue.of(currentMs = swapMs, averageMs = swapMs),
+            gpu = gpuMs?.let { MetricValue.of(currentMs = it, averageMs = it) },
         ),
         window = FrameWindowStats.of(fps = fps, jankPercent = jankPercent),
         session = IntervalStats.of(droppedReports = droppedReports),

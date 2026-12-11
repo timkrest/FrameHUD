@@ -9,7 +9,6 @@ import com.timkrest.framehud.FrameHudEvent
 import com.timkrest.framehud.FrameHudEventListener
 import com.timkrest.framehud.IntervalStats
 import com.timkrest.framehud.JankDiagnosis
-import com.timkrest.framehud.JankSeverity
 import com.timkrest.framehud.ThermalLevel
 
 @WorkerThread
@@ -35,54 +34,60 @@ internal class EventDispatcher(
 
     fun onSample(
         diagnosis: JankDiagnosis,
+        isJankBurst: Boolean,
         frozenFrames: Int,
         thermalLevel: ThermalLevel,
-        screen: String?,
-        mark: String?,
-        context: Map<String, String>,
+        origin: EventOrigin,
     ): FrameHudEvent.IncidentTrigger? {
-        val burst = takeBurst(diagnosis, screen, mark, context)?.also(::emit)
-        val frozen = takeFrozenFrames(frozenFrames, screen, mark, context)?.also(::emit)
-        takeThermalChange(thermalLevel, screen, mark, context)?.also(::emit)
+        val burst = takeBurst(diagnosis, isJankBurst, origin)?.also(::emit)
+        val frozen = takeFrozenFrames(frozenFrames, origin)?.also(::emit)
+        takeThermalChange(thermalLevel, origin)?.also(::emit)
         return burst ?: frozen
     }
 
     private fun takeBurst(
         diagnosis: JankDiagnosis,
-        screen: String?,
-        mark: String?,
-        context: Map<String, String>,
+        isJankBurst: Boolean,
+        origin: EventOrigin,
     ): FrameHudEvent.JankBurst? {
-        val burst = diagnosis.severity != JankSeverity.NONE
-        val started = burst && !isInBurst
-        isInBurst = burst
-        if (!started) return null
-        return FrameHudEvent.JankBurst.of(diagnosis = diagnosis, screen = screen, mark = mark, context = context)
+        val wasInBurst = isInBurst
+        isInBurst = isJankBurst
+        if (wasInBurst || !isInBurst) return null
+        return FrameHudEvent.JankBurst.of(
+            diagnosis = diagnosis,
+            screen = origin.screen,
+            mark = origin.mark,
+            context = origin.context,
+        )
     }
 
-    private fun takeFrozenFrames(
-        frozenFrames: Int,
-        screen: String?,
-        mark: String?,
-        context: Map<String, String>,
-    ): FrameHudEvent.FrozenFrames? {
+    private fun takeFrozenFrames(frozenFrames: Int, origin: EventOrigin): FrameHudEvent.FrozenFrames? {
         val added = frozenFrames - lastFrozenFrames
         lastFrozenFrames = frozenFrames
         if (added <= 0) return null
-        return FrameHudEvent.FrozenFrames.of(count = added, screen = screen, mark = mark, context = context)
+        return FrameHudEvent.FrozenFrames.of(
+            count = added,
+            screen = origin.screen,
+            mark = origin.mark,
+            context = origin.context,
+        )
     }
 
-    private fun takeThermalChange(
-        thermalLevel: ThermalLevel,
-        screen: String?,
-        mark: String?,
-        context: Map<String, String>,
-    ): FrameHudEvent.ThermalChanged? {
+    private fun takeThermalChange(thermalLevel: ThermalLevel, origin: EventOrigin): FrameHudEvent.ThermalChanged? {
         if (thermalLevel == lastThermalLevel) return null
         val isFirstReading = lastThermalLevel == ThermalLevel.UNKNOWN
         lastThermalLevel = thermalLevel
         if (isFirstReading && !thermalLevel.isThrottling) return null
-        return FrameHudEvent.ThermalChanged.of(level = thermalLevel, screen = screen, mark = mark, context = context)
+        return FrameHudEvent.ThermalChanged.of(
+            level = thermalLevel,
+            screen = origin.screen,
+            mark = origin.mark,
+            context = origin.context,
+        )
+    }
+
+    fun endBurst() {
+        isInBurst = false
     }
 
     fun onScreenEnded(
@@ -110,20 +115,14 @@ internal class EventDispatcher(
         )
     }
 
-    fun onInternalFailure(
-        what: String,
-        error: Throwable,
-        screen: String?,
-        mark: String?,
-        context: Map<String, String>,
-    ) {
+    fun onInternalFailure(what: String, error: Throwable, origin: EventOrigin) {
         emit(
             FrameHudEvent.InternalFailure.of(
                 what = what,
                 error = error,
-                screen = screen,
-                mark = mark,
-                context = context,
+                screen = origin.screen,
+                mark = origin.mark,
+                context = origin.context,
             ),
         )
     }

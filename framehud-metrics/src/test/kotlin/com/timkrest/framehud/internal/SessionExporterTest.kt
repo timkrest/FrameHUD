@@ -14,7 +14,7 @@ class SessionExporterTest {
     val directory = TemporaryFolder()
 
     @Test
-    fun `two exports taken in the same millisecond both keep their reports`() {
+    fun `two exports in one millisecond do not collide`() {
         val first = sessionSnapshotFixture(screenName = "cart").writeTo(directory.root)
         val second = sessionSnapshotFixture(screenName = "checkout").writeTo(directory.root)
 

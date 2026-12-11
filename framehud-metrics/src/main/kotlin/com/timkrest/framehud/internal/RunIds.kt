@@ -4,7 +4,6 @@ package com.timkrest.framehud.internal
 
 import java.util.UUID
 
-/** Short enough to leave with the system beside the screen and mark. */
 internal class RunIds(private val process: String = newProcessToken()) {
 
     fun of(runNumber: Int): String = "$process:$runNumber"

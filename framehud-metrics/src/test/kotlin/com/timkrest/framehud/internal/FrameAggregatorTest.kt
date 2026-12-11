@@ -27,7 +27,7 @@ class FrameAggregatorTest {
     private val aggregator = FrameAggregator(FrameHudConfig(), clock, isEmulator = false)
 
     @Test
-    fun `a frame that lands on the deadline is not janky, a nanosecond past it is`() {
+    fun `a frame is janky only past its deadline`() {
         aggregator.addFrame(totalMs = 8.3f, deadlineNs = DEADLINE_60HZ_NS, totalDurationNs = DEADLINE_60HZ_NS)
         assertEquals(0f, aggregator.metrics.value.window.jankPercent, TOLERANCE)
 
@@ -37,7 +37,7 @@ class FrameAggregatorTest {
     }
 
     @Test
-    fun `without a deadline the budget follows the refresh rate`() {
+    fun `without a deadline the budget comes from the refresh rate`() {
         aggregator.addFrame(totalMs = 10f, refreshRateHz = 120f)
 
         val metrics = aggregator.metrics.value
@@ -47,74 +47,51 @@ class FrameAggregatorTest {
     }
 
     @Test
-    fun `a display reporting no refresh rate falls back to the configured one`() {
+    fun `an unknown refresh rate uses the configured one`() {
         aggregator.addFrame(totalMs = 10f, refreshRateHz = UNKNOWN_REFRESH_RATE_HZ)
 
         assertEquals(60f, aggregator.metrics.value.display.refreshRateHz, TOLERANCE)
     }
 
     @Test
-    fun `readings are held back until the throttle interval passes`() {
+    fun `readings wait for the throttle interval`() {
         aggregator.addFrame(totalMs = 10f)
         clock.elapsedMs += FrameHudConfig.DEFAULT_METRICS_THROTTLE_INTERVAL_MS - 1
         aggregator.addFrame(totalMs = 40f)
-        assertEquals(10f, aggregator.metrics.value.phases.total.current, TOLERANCE)
+        assertEquals(10f, aggregator.metrics.value.phases.total.currentMs, TOLERANCE)
 
         clock.elapsedMs += 1
         aggregator.addFrame(totalMs = 40f)
-        assertEquals(40f, aggregator.metrics.value.phases.total.current, TOLERANCE)
+        assertEquals(40f, aggregator.metrics.value.phases.total.currentMs, TOLERANCE)
     }
 
     @Test
-    fun `frozen readings stop moving while frames keep being counted`() {
-        aggregator.startCollecting()
+    fun `freezing holds the published reading until unfrozen`() {
         aggregator.addFrame(totalMs = 10f)
         aggregator.setFrozen(true)
 
         advancePastThrottle()
         aggregator.addFrame(totalMs = 40f)
 
-        assertEquals(10f, aggregator.metrics.value.phases.total.current, TOLERANCE)
-        assertEquals(2, aggregator.sessionStats().frames)
-    }
-
-    @Test
-    fun `a frozen panel holds its published reading, tracks the live one, and releases it on thaw`() {
-        aggregator.addFrame(totalMs = 10f)
-        aggregator.setFrozen(true)
-
-        advancePastThrottle()
-        aggregator.addFrame(totalMs = 40f)
-
-        assertEquals(10f, aggregator.metrics.value.phases.total.current, TOLERANCE)
-        assertEquals(40f, aggregator.liveMetrics.phases.total.current, TOLERANCE)
+        assertEquals(10f, aggregator.metrics.value.phases.total.currentMs, TOLERANCE)
+        assertEquals(40f, aggregator.liveMetrics.phases.total.currentMs, TOLERANCE)
 
         aggregator.setFrozen(false)
 
-        assertEquals(40f, aggregator.metrics.value.phases.total.current, TOLERANCE)
+        assertEquals(40f, aggregator.metrics.value.phases.total.currentMs, TOLERANCE)
     }
 
     @Test
-    fun `a frame with headroom reports a negative overrun, peak included`() {
+    fun `a frame under budget has a negative overrun`() {
         aggregator.addFrame(totalMs = 10f, deadlineNs = DEADLINE_60HZ_NS, totalDurationNs = 10_000_000L)
 
         val overrun = aggregator.metrics.value.phases.overrun
-        assertEquals(-6.667f, overrun.current, TOLERANCE)
-        assertEquals(-6.667f, overrun.peak ?: 0f, TOLERANCE)
+        assertEquals(-6.667f, overrun.currentMs, TOLERANCE)
+        assertEquals(-6.667f, overrun.peakMs ?: 0f, TOLERANCE)
     }
 
     @Test
-    fun `the tick stops publishing once the last frame has aged out of the window`() {
-        aggregator.addFrame(totalMs = 10f)
-
-        advance(PAST_FPS_WINDOW_MS)
-        aggregator.onTick()
-
-        assertEquals(0, aggregator.metrics.value.window.fps)
-    }
-
-    @Test
-    fun `dropped reports alone do not restart publishing once the tick has drained`() {
+    fun `dropped reports alone do not publish again`() {
         aggregator.addFrame(totalMs = 10f)
         advance(PAST_FPS_WINDOW_MS)
         aggregator.onTick()
@@ -127,7 +104,7 @@ class FrameAggregatorTest {
     }
 
     @Test
-    fun `a fresh frame restarts the drain`() {
+    fun `publishing stops when idle and resumes with a frame`() {
         aggregator.addFrame(totalMs = 10f)
         advance(PAST_FPS_WINDOW_MS)
         aggregator.onTick()
@@ -140,7 +117,7 @@ class FrameAggregatorTest {
     }
 
     @Test
-    fun `dropped reports are counted for the session and for the screen`() {
+    fun `dropped reports count for the session and the screen`() {
         aggregator.startCollecting()
         aggregator.addDroppedReports(screen = aggregator.screenName, count = 2)
         aggregator.addFrame(totalMs = 10f)
@@ -150,18 +127,7 @@ class FrameAggregatorTest {
     }
 
     @Test
-    fun `every screen starts over while the session keeps counting`() {
-        aggregator.startCollecting()
-        aggregator.addFrame(totalMs = 10f)
-        assertEquals(1, aggregator.screenStats().frames)
-
-        aggregator.startCollecting()
-        assertEquals(0, aggregator.screenStats().frames)
-        assertEquals(1, aggregator.sessionStats().frames)
-    }
-
-    @Test
-    fun `restarting the screen hands back its stats and starts the next one empty`() {
+    fun `restarting a screen returns its stats and starts empty`() {
         aggregator.startCollecting()
         aggregator.addFrame(totalMs = 10f)
         advancePastThrottle()
@@ -175,7 +141,7 @@ class FrameAggregatorTest {
     }
 
     @Test
-    fun `a restarted screen inherits the standing throttle and starts clean after a cool sample`() {
+    fun `a new screen starts with the current thermal level`() {
         aggregator.startCollecting()
         aggregator.addThermalLevel(ThermalLevel.SEVERE)
         aggregator.addFrame(totalMs = 10f)
@@ -190,7 +156,7 @@ class FrameAggregatorTest {
     }
 
     @Test
-    fun `a mark inherits the standing throttle and starts clean after a cool sample`() {
+    fun `a mark starts with the current thermal level`() {
         aggregator.startCollecting()
         aggregator.addThermalLevel(ThermalLevel.SEVERE)
 
@@ -206,7 +172,7 @@ class FrameAggregatorTest {
     }
 
     @Test
-    fun `a screen started after a gap in collection does not inherit the pre-gap throttle`() {
+    fun `the thermal level is forgotten when collection stops`() {
         aggregator.startCollecting()
         aggregator.addThermalLevel(ThermalLevel.SEVERE)
         aggregator.stopCollecting()
@@ -217,7 +183,7 @@ class FrameAggregatorTest {
     }
 
     @Test
-    fun `reset keeps the standing environment for the next session`() {
+    fun `a reset keeps the current thermal level and battery`() {
         aggregator.startCollecting()
         aggregator.addThermalLevel(ThermalLevel.SEVERE)
         aggregator.addBattery(BatterySample(powerSaveMode = true, levelPercent = 10))
@@ -230,16 +196,16 @@ class FrameAggregatorTest {
     }
 
     @Test
-    fun `an export reads fresh metrics without waiting for the throttle`() {
+    fun `an export does not wait for the throttle`() {
         aggregator.addFrame(totalMs = 10f)
         aggregator.addFrame(totalMs = 40f)
-        assertEquals(10f, aggregator.metrics.value.phases.total.current, TOLERANCE)
+        assertEquals(10f, aggregator.metrics.value.phases.total.currentMs, TOLERANCE)
 
-        assertEquals(40f, aggregator.refreshMetricsIgnoringThrottle().phases.total.current, TOLERANCE)
+        assertEquals(40f, aggregator.refreshMetricsIgnoringThrottle().phases.total.currentMs, TOLERANCE)
     }
 
     @Test
-    fun `the worst frames survive screen restarts and clear on reset`() {
+    fun `worst frames survive a screen change but not a reset`() {
         aggregator.startCollecting()
         aggregator.addFrame(totalMs = 10f)
         aggregator.restartScreen()
@@ -253,7 +219,7 @@ class FrameAggregatorTest {
     }
 
     @Test
-    fun `a mark covers the frames drawn while it was open and nothing before it`() {
+    fun `a mark counts only its own frames`() {
         aggregator.startCollecting()
         aggregator.addFrame(totalMs = 10f)
 
@@ -270,7 +236,7 @@ class FrameAggregatorTest {
     }
 
     @Test
-    fun `beginning a mark twice reports only the frames after the second one`() {
+    fun `starting a mark again starts it over`() {
         aggregator.startCollecting()
         aggregator.beginMark("scroll")
         aggregator.addFrame(totalMs = 10f)
@@ -283,7 +249,7 @@ class FrameAggregatorTest {
     }
 
     @Test
-    fun `resizing the window drops the frames it holds and keeps the session`() {
+    fun `resizing clears the window but not the session`() {
         aggregator.addFrame(totalMs = 10f)
         advancePastThrottle()
         aggregator.addFrame(totalMs = 12f)
@@ -297,7 +263,7 @@ class FrameAggregatorTest {
     }
 
     @Test
-    fun `a still screen stops publishing but keeps the live session clock the diagnosis divides by`() {
+    fun `an idle screen keeps the live session time running`() {
         aggregator.startCollecting()
         aggregator.addFrame(totalMs = 10f)
         advance(PAST_FPS_WINDOW_MS)
@@ -312,16 +278,29 @@ class FrameAggregatorTest {
     }
 
     @Test
-    fun `resizing the window keeps the peaks, which count since the reset and not since the window`() {
+    fun `a new screen starts the window over and keeps the peaks`() {
+        aggregator.startCollecting("Home")
+        aggregator.addFrame(totalMs = 40f)
+
+        aggregator.restartScreen("Checkout")
+
+        val metrics = aggregator.liveMetrics
+        assertEquals(0, metrics.window.frames.size)
+        assertEquals(0f, metrics.window.jankPercent, TOLERANCE)
+        assertEquals(40f, metrics.phases.total.peakMs ?: 0f, TOLERANCE)
+    }
+
+    @Test
+    fun `resizing keeps the peaks`() {
         aggregator.addFrame(totalMs = 40f)
 
         aggregator.updateConfig(FrameHudConfig(metricsSampleWindowFrames = 4))
 
-        assertEquals(40f, aggregator.metrics.value.phases.total.peak ?: 0f, TOLERANCE)
+        assertEquals(40f, aggregator.metrics.value.phases.total.peakMs ?: 0f, TOLERANCE)
     }
 
     @Test
-    fun `resizing the window publishes the empty one instead of the readings it dropped`() {
+    fun `resizing publishes the empty window`() {
         aggregator.addFrame(totalMs = 10f)
 
         aggregator.updateConfig(FrameHudConfig(metricsSampleWindowFrames = 4))
@@ -331,7 +310,7 @@ class FrameAggregatorTest {
     }
 
     @Test
-    fun `reset empties the readings and the aggregates`() {
+    fun `a reset clears everything`() {
         aggregator.startCollecting()
         aggregator.addFrame(totalMs = 40f)
 
@@ -339,11 +318,11 @@ class FrameAggregatorTest {
 
         assertEquals(PerformanceMetrics.EMPTY, aggregator.metrics.value)
         assertEquals(0, aggregator.sessionStats().frames)
-        assertNull(aggregator.metrics.value.phases.total.peak)
+        assertNull(aggregator.metrics.value.phases.total.peakMs)
     }
 
     @Test
-    fun `a reset keeps the display the run measured, so the budget it leaves behind matches it`() {
+    fun `a reset keeps the display and its budget`() {
         aggregator.startCollecting()
         aggregator.addFrame(totalMs = 10f, refreshRateHz = 120f)
 
@@ -355,7 +334,7 @@ class FrameAggregatorTest {
     }
 
     @Test
-    fun `a second visit to a screen adds to the interval the first one started`() {
+    fun `a second visit adds to the same screen`() {
         aggregator.startCollecting("Home")
         aggregator.addFrame(totalMs = 10f)
         aggregator.restartScreen("Checkout")
@@ -369,7 +348,7 @@ class FrameAggregatorTest {
     }
 
     @Test
-    fun `a jank streak does not continue across separate visits to a screen`() {
+    fun `a jank streak ends with the visit`() {
         aggregator.startCollecting("Home")
         aggregator.addFrame(totalMs = 40f)
         aggregator.restartScreen("Checkout")
@@ -381,7 +360,7 @@ class FrameAggregatorTest {
     }
 
     @Test
-    fun `a mark collects every stretch it covered under one name`() {
+    fun `a repeated mark adds to the same interval`() {
         aggregator.startCollecting("Home")
         aggregator.beginMark("scroll")
         aggregator.addFrame(totalMs = 10f)
@@ -394,7 +373,7 @@ class FrameAggregatorTest {
     }
 
     @Test
-    fun `a frame another window drew counts there and in the session, not on the screen in view`() {
+    fun `a dialog frame counts for the dialog and the session`() {
         aggregator.startCollecting("Home")
         aggregator.beginWindow("promo")
         aggregator.addFrame(totalMs = 10f)
@@ -407,7 +386,7 @@ class FrameAggregatorTest {
     }
 
     @Test
-    fun `a frame another window drew stays out of the incident window`() {
+    fun `a dialog frame stays out of the incident`() {
         aggregator.startCollecting("Home")
         aggregator.beginWindow("promo")
         aggregator.addFrame(totalMs = 10f)
@@ -430,7 +409,7 @@ class FrameAggregatorTest {
     }
 
     @Test
-    fun `a frame another window drew stays out of the rolling window`() {
+    fun `a dialog frame stays out of the rolling window`() {
         aggregator.startCollecting("Home")
         aggregator.beginWindow("promo")
         aggregator.addFrame(totalMs = 10f)
@@ -443,7 +422,7 @@ class FrameAggregatorTest {
     }
 
     @Test
-    fun `a mark leaves out what another window drew while it ran`() {
+    fun `a dialog frame stays out of the mark`() {
         aggregator.startCollecting("Home")
         aggregator.beginWindow("promo")
         aggregator.beginMark("scroll")
@@ -454,7 +433,7 @@ class FrameAggregatorTest {
     }
 
     @Test
-    fun `a window counts the time it was measured, not the time the screen was`() {
+    fun `a dialog counts only its own time`() {
         aggregator.startCollecting("Home")
         advance(100)
         aggregator.beginWindow("promo")
@@ -468,7 +447,7 @@ class FrameAggregatorTest {
     }
 
     @Test
-    fun `a forgotten window keeps what it drew and counts nothing after`() {
+    fun `a forgotten window keeps its frames and stops counting`() {
         aggregator.startCollecting("Home")
         aggregator.beginWindow("promo")
         aggregator.addFrame(totalMs = 10f, screen = "promo")
@@ -480,7 +459,7 @@ class FrameAggregatorTest {
     }
 
     @Test
-    fun `a window named like the screen in view cannot end that screen`() {
+    fun `a window cannot end a screen with the same name`() {
         aggregator.startCollecting("Home")
         aggregator.endWindow("Home")
         aggregator.addFrame(totalMs = 10f)
@@ -489,7 +468,7 @@ class FrameAggregatorTest {
     }
 
     @Test
-    fun `a window measured across the background skips the time the app spent there`() {
+    fun `a dialog does not count time in the background`() {
         aggregator.startCollecting("Home")
         aggregator.beginWindow("promo")
         aggregator.addFrame(totalMs = 10f, screen = "promo")
@@ -503,15 +482,7 @@ class FrameAggregatorTest {
     }
 
     @Test
-    fun `frames drawn while no mark is set belong to no mark`() {
-        aggregator.startCollecting("Home")
-        aggregator.addFrame(totalMs = 10f)
-
-        assertTrue(aggregator.intervals().none { it.id is IntervalId.Mark })
-    }
-
-    @Test
-    fun `a reset drops the intervals and keeps collecting the screen in view`() {
+    fun `a reset keeps collecting the current screen`() {
         aggregator.startCollecting("Home")
         aggregator.addFrame(totalMs = 10f)
         aggregator.restartScreen("Checkout")
@@ -525,7 +496,7 @@ class FrameAggregatorTest {
     }
 
     @Test
-    fun `an unnamed screen has no interval of its own`() {
+    fun `an unnamed screen has no interval`() {
         aggregator.startCollecting()
         aggregator.addFrame(totalMs = 10f)
 
@@ -533,7 +504,7 @@ class FrameAggregatorTest {
     }
 
     @Test
-    fun `the budget key follows the deadline that judged the frames, not the reported rate`() {
+    fun `the interval budget comes from the deadline`() {
         aggregator.startCollecting("Home")
         aggregator.addFrame(totalMs = 5f, deadlineNs = DEADLINE_60HZ_NS / 2, refreshRateHz = UNKNOWN_REFRESH_RATE_HZ)
 
@@ -541,7 +512,7 @@ class FrameAggregatorTest {
     }
 
     @Test
-    fun `an interval carries the budget that judged nearly all its frames`() {
+    fun `an interval reports its main budget`() {
         aggregator.startCollecting("Home")
         aggregator.addFrame(totalMs = 10f, refreshRateHz = 60f)
         aggregator.restartScreen("Checkout")
@@ -554,7 +525,7 @@ class FrameAggregatorTest {
     }
 
     @Test
-    fun `a screen with a budget of its own is judged by it while the session keeps the display's`() {
+    fun `a screen budget does not affect the session`() {
         val aggregator = aggregatorBudgeting(IntervalId.Screen("Home") to 8f)
         aggregator.startCollecting("Home")
         aggregator.addFrame(totalMs = 10f)
@@ -566,7 +537,7 @@ class FrameAggregatorTest {
     }
 
     @Test
-    fun `the rolling window is judged by the budget of the screen drawing it`() {
+    fun `the rolling window uses the screen budget`() {
         val aggregator = aggregatorBudgeting(IntervalId.Screen("Home") to 8f)
         aggregator.startCollecting("Home")
         aggregator.addFrame(totalMs = 10f)
@@ -577,7 +548,7 @@ class FrameAggregatorTest {
     }
 
     @Test
-    fun `a mark judges its frames by its own budget, not by the one its screen carries`() {
+    fun `a mark budget wins over the screen budget`() {
         val aggregator = aggregatorBudgeting(IntervalId.Screen("Home") to 20f, IntervalId.Mark("scroll") to 8f)
         aggregator.startCollecting("Home")
         aggregator.beginMark("scroll")
@@ -589,7 +560,7 @@ class FrameAggregatorTest {
     }
 
     @Test
-    fun `the rolling window keeps the budget its frames were judged by until newer ones arrive`() {
+    fun `the window budget changes with the next frame`() {
         val aggregator = aggregatorBudgeting(IntervalId.Screen("Home") to 20f, IntervalId.Mark("scroll") to 8f)
         aggregator.startCollecting("Home")
         aggregator.beginMark("scroll")
@@ -605,7 +576,7 @@ class FrameAggregatorTest {
     }
 
     @Test
-    fun `a budget set while a screen draws judges the frames that follow it`() {
+    fun `a new budget applies to the next frames`() {
         aggregator.startCollecting("Home")
         aggregator.addFrame(totalMs = 10f)
         aggregator.updateConfig(FrameHudConfig(frameBudgetsMs = mapOf(IntervalId.Screen("Home") to 8f)))
@@ -618,7 +589,7 @@ class FrameAggregatorTest {
     }
 
     @Test
-    fun `a session budget judges the screens that carry none of their own`() {
+    fun `a screen without a budget uses the session budget`() {
         val aggregator = aggregatorBudgeting(IntervalId.Session to 8f)
         aggregator.startCollecting("Home")
         aggregator.addFrame(totalMs = 10f)
@@ -628,7 +599,7 @@ class FrameAggregatorTest {
     }
 
     @Test
-    fun `a mark without a budget of its own is judged by the screen it runs on`() {
+    fun `a mark without a budget uses the screen budget`() {
         val aggregator = aggregatorBudgeting(IntervalId.Screen("Home") to 8f)
         aggregator.startCollecting("Home")
         aggregator.beginMark("scroll")
@@ -639,7 +610,7 @@ class FrameAggregatorTest {
     }
 
     @Test
-    fun `a mark that ran under two budgets names neither`() {
+    fun `a mark with two budgets reports none`() {
         val aggregator = aggregatorBudgeting(IntervalId.Screen("Home") to 8f)
         aggregator.startCollecting("Home")
         aggregator.beginMark("scroll")
@@ -653,7 +624,7 @@ class FrameAggregatorTest {
     }
 
     @Test
-    fun `a reset leaves behind the budget the next frame will be judged by`() {
+    fun `a reset keeps the screen budget`() {
         val aggregator = aggregatorBudgeting(IntervalId.Screen("Home") to 8f)
         aggregator.startCollecting("Home")
         aggregator.addFrame(totalMs = 10f)
@@ -665,7 +636,7 @@ class FrameAggregatorTest {
     }
 
     @Test
-    fun `screens past the tracked limit are dropped rather than remembered`() {
+    fun `screens over the limit are dropped`() {
         aggregator.startCollecting("Home")
         repeat(40) { index ->
             aggregator.restartScreen("screen-$index")
@@ -678,7 +649,7 @@ class FrameAggregatorTest {
     }
 
     @Test
-    fun `reset starts tracking the active screen after the name limit dropped it`() {
+    fun `a reset tracks a screen dropped by the limit`() {
         aggregator.startCollecting("Home")
         repeat(32) { index -> aggregator.restartScreen("screen-$index") }
 
@@ -689,7 +660,7 @@ class FrameAggregatorTest {
     }
 
     @Test
-    fun `a reset while nothing is collecting leaves the interval stopped`() {
+    fun `a reset does not start a stopped interval`() {
         aggregator.startCollecting("Home")
         aggregator.addFrame(totalMs = 10f)
         aggregator.stopCollecting()

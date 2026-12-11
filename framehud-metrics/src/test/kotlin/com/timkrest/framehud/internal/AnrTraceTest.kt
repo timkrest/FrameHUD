@@ -8,7 +8,7 @@ import kotlin.test.assertEquals
 class AnrTraceTest {
 
     @Test
-    fun `the main thread's frames and the lock it waits on come back top first`() {
+    fun `the main thread stack is read top first`() {
         assertEquals(
             listOf(
                 "com.example.cart.CartRepository.load(CartRepository.kt:42)",
@@ -21,7 +21,7 @@ class AnrTraceTest {
     }
 
     @Test
-    fun `a trace with no main thread gives no stack`() {
+    fun `no main thread means no stack`() {
         assertEquals(emptyList(), mainThreadStackOf(TRACE.replace("\"main\"", "\"worker\"").lineSequence()))
     }
 

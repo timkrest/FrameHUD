@@ -2,10 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.timkrest.framehud
 
-/**
- * Occurrences that blamed the same thing on the same screen under the same mark and context, and the
- * [worst] of them by lost time.
- */
 @ConsistentCopyVisibility
 public data class Incident private constructor(
     val occurrences: Int,
@@ -33,10 +29,6 @@ public data class Incident private constructor(
     }
 }
 
-/**
- * [memory], [thermal], [process], [counters] and [mainThreadBlock] are readings of the moment
- * [trigger] fired, not averages over [frames].
- */
 @ConsistentCopyVisibility
 public data class IncidentWindow private constructor(
     val trigger: FrameHudEvent.IncidentTrigger,

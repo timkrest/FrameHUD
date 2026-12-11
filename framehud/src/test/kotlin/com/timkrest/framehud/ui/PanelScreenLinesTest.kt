@@ -13,7 +13,7 @@ import kotlin.test.assertTrue
 class PanelScreenLinesTest {
 
     @Test
-    fun `a screen reads as its name and the numbers that ranked it`() {
+    fun `a screen row has its name and numbers`() {
         val line = rows(screen("cart", frames = 640, jankPercent = 18.4f, p95FrameMs = 31.2f, frozenFrames = 2))
             .single()
 
@@ -25,21 +25,21 @@ class PanelScreenLinesTest {
     }
 
     @Test
-    fun `a name too long for the column is cut short`() {
+    fun `a long screen name is cut`() {
         val line = rows(screen("settings/notifications/email")).single()
 
         assertTrue(line.startsWith("settings/n$ELLIPSIS "), line)
     }
 
     @Test
-    fun `the screens left out of the list are counted`() {
+    fun `hidden screens are shown as a number`() {
         val screens = List(12) { screen("screen$it") }
 
         assertEquals(formatMoreScreens(4), rows(*screens.toTypedArray()).last())
     }
 
     @Test
-    fun `an empty run says nothing was measured`() {
+    fun `an empty run says so`() {
         assertEquals(listOf(LABEL_NO_SCREENS), rows())
     }
 

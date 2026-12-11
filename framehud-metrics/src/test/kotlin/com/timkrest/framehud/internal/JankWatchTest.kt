@@ -1,0 +1,134 @@
+// Copyright 2026 Timofey Krestyanov
+// SPDX-License-Identifier: Apache-2.0
+package com.timkrest.framehud.internal
+
+import com.timkrest.framehud.FrameHudConfig
+import com.timkrest.framehud.FrameHudEvent
+import com.timkrest.framehud.FrameHudEventListener
+import com.timkrest.framehud.JankDiagnosis
+import com.timkrest.framehud.JankSeverity
+import com.timkrest.framehud.MainThreadBlock
+import com.timkrest.framehud.MemoryStats
+import com.timkrest.framehud.ProcessStats
+import com.timkrest.framehud.ThermalLevel
+import com.timkrest.framehud.ThermalStats
+import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
+
+class JankWatchTest {
+
+    private val clock = TestMetricsClock().apply { elapsedMs = FrameHudConfig.DEFAULT_METRICS_THROTTLE_INTERVAL_MS }
+
+    private val events = mutableListOf<FrameHudEvent>()
+
+    private val askedTraces = mutableListOf<String>()
+
+    private var config = FrameHudConfig(
+        eventListeners = listOf(FrameHudEventListener { events += it }),
+        perfettoTrigger = TRIGGER,
+    )
+
+    private val aggregator = FrameAggregator(config, clock, isEmulator = false).apply { startCollecting(SCREEN) }
+
+    private val watch = JankWatch(
+        config = { config },
+        aggregator = aggregator,
+        eventDispatcher = EventDispatcher(clock = clock, config = { config }, onSlowListener = {}),
+        flightRecorder = FlightRecorder(clock) { askedTraces += it },
+        tracer = FrameHudTracer(),
+    )
+
+    @Test
+    fun `an incident keeps its first readings and asks for a trace`() {
+        drawFrame(FROZEN_MS)
+
+        sample(memory = MemoryStats.of(usedHeapMb = 48))
+        sample(memory = MemoryStats.of(usedHeapMb = 96))
+
+        val incident = aggregator.incidents().single()
+        assertEquals(48, incident.worst.memory.usedHeapMb)
+        assertEquals(SCREEN, incident.worst.trigger.screen)
+        assertEquals(listOf(TRIGGER), askedTraces)
+    }
+
+    @Test
+    fun `throttling alone is an event, not an incident`() {
+        drawFrame(SMOOTH_MS)
+
+        sample(thermal = ThermalStats.of(level = ThermalLevel.SEVERE, headroom = null))
+
+        assertIs<FrameHudEvent.ThermalChanged>(events.single())
+        assertTrue(aggregator.incidents().isEmpty())
+        assertTrue(askedTraces.isEmpty())
+    }
+
+    @Test
+    fun `without a trigger no trace is asked for`() {
+        config = config.copy(perfettoTrigger = null)
+        drawFrame(FROZEN_MS)
+
+        sample()
+
+        assertEquals(1, aggregator.incidents().size)
+        assertTrue(askedTraces.isEmpty())
+    }
+
+    @Test
+    fun `the diagnosis clears when the screen goes away`() {
+        drawFrame(FROZEN_MS)
+        sample()
+        assertEquals(JankSeverity.SEVERE, watch.diagnosis.value.severity)
+
+        watch.onScreenEnded()
+
+        assertEquals(JankDiagnosis.HEALTHY, watch.diagnosis.value)
+    }
+
+    @Test
+    fun `a few late frames on a new screen are not a burst`() {
+        repeat(FRAMES_OF_A_BURST - 1) { drawFrame(LATE_MS) }
+        sample()
+        assertTrue(events.isEmpty(), "$events")
+
+        drawFrame(LATE_MS)
+        sample()
+        assertIs<FrameHudEvent.JankBurst>(events.single())
+    }
+
+    private fun drawFrame(totalMs: Float) {
+        clock.elapsedMs += FrameHudConfig.DEFAULT_METRICS_THROTTLE_INTERVAL_MS
+        aggregator.addFrame(
+            screen = SCREEN,
+            durationsMs = phaseDurationsMs(totalMs),
+            totalDurationNs = (totalMs * NS_PER_MS).toLong(),
+            deadlineNs = NO_DEADLINE_NS,
+            frameEndNs = clock.nanos,
+            refreshRateHz = 60f,
+        )
+    }
+
+    private fun sample(memory: MemoryStats = MemoryStats.EMPTY, thermal: ThermalStats = ThermalStats.EMPTY) =
+        watch.onSample(
+            readings = IncidentReadings(
+                memory = memory,
+                thermal = thermal,
+                process = ProcessStats.EMPTY,
+                battery = BatterySample.UNKNOWN,
+                counters = emptyList(),
+                mainThreadBlock = MainThreadBlock.NONE,
+            ),
+            choreographerTicksPerSecond = 60,
+            origin = EventOrigin(screen = SCREEN, mark = null, context = emptyMap()),
+        )
+
+    private companion object {
+        const val SCREEN = "Home"
+        const val TRIGGER = "framehud_incident"
+        const val SMOOTH_MS = 8f
+        const val LATE_MS = 40f
+        const val FROZEN_MS = 800f
+        const val FRAMES_OF_A_BURST = 6
+    }
+}

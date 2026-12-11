@@ -20,7 +20,7 @@ internal class SavedBaseline(
     private var savedRunNumber: Int? = null
 
     @WorkerThread
-    fun updated(file: File, stats: MetricsEngine.RunStats): Baseline = synchronized(lock) {
+    fun updated(file: File, stats: RunStats): Baseline = synchronized(lock) {
         val kept = baselineIn(file)
         if (stats.runNumber == savedRunNumber && kept != null) {
             Log.w(LOG_TAG, "This session is already in the baseline; reset before measuring the next run")

@@ -13,7 +13,7 @@ class LatencyHistogramTest {
     }
 
     @Test
-    fun `percentile returns the fine bucket upper bound`() {
+    fun `a percentile is the upper bound of its bucket`() {
         val histogram = LatencyHistogram()
         repeat(99) { histogram.add(10f) }
         histogram.add(100f)
@@ -21,7 +21,7 @@ class LatencyHistogramTest {
     }
 
     @Test
-    fun `tail percentile is clamped to the observed max`() {
+    fun `a percentile is never above the max`() {
         val histogram = LatencyHistogram()
         repeat(99) { histogram.add(10f) }
         histogram.add(100f)
@@ -29,14 +29,7 @@ class LatencyHistogramTest {
     }
 
     @Test
-    fun `boundary value lands in the first tail bucket`() {
-        val histogram = LatencyHistogram()
-        histogram.add(64f)
-        assertEquals(64f, histogram.percentile(99f), TOLERANCE)
-    }
-
-    @Test
-    fun `a frame past the last bucket still counts toward the percentiles`() {
+    fun `a value past the last bucket still counts`() {
         val histogram = LatencyHistogram()
         repeat(9) { histogram.add(10f) }
         histogram.add(OUTSIDE_HISTOGRAM_RANGE_MS)

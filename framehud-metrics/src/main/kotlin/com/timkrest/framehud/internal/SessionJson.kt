@@ -311,7 +311,7 @@ private fun JsonObjectScope.putPhase(name: String, value: MetricValue?) {
         return
     }
     putObject(name) {
-        put("averageMs", value.average)
-        put("peakSinceResetMs", value.peak)
+        put("averageMs", value.averageMs)
+        put("peakSinceResetMs", value.peakMs)
     }
 }

@@ -20,7 +20,7 @@ internal const val EXPORT_DIRECTORY = "framehud"
 @WorkerThread
 internal fun sessionSnapshot(
     application: Application,
-    stats: MetricsEngine.ExportStats,
+    stats: ExportStats,
     isEnabled: Boolean,
     isFrozen: Boolean,
     baseline: Baseline?,

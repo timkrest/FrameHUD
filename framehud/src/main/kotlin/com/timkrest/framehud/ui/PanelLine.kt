@@ -33,7 +33,7 @@ internal data class MetricRowContext(
     val attentionLabel: String?,
 ) {
     fun loadFractionOf(value: MetricValue): Float =
-        if (frameBudgetMs > 0f) (value.average / frameBudgetMs).coerceIn(0f, 1f) else 0f
+        if (frameBudgetMs > 0f) (value.averageMs / frameBudgetMs).coerceIn(0f, 1f) else 0f
 }
 
 internal fun textRow(text: String, color: Color): PanelLine =
@@ -54,7 +54,7 @@ internal fun metricRow(
             TextDimmed
         } else {
             metricRowColor(
-                valueMs = value.average,
+                valueMs = value.averageMs,
                 frameBudgetMs = rowContext.frameBudgetMs,
                 kind = kind,
                 isAttention = isAttention,

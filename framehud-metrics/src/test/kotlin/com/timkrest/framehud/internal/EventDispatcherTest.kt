@@ -34,7 +34,7 @@ class EventDispatcherTest {
     )
 
     @Test
-    fun `a listener that fails against its own libraries does not cost the listeners after it`() {
+    fun `a failing listener does not stop the others`() {
         val failing = FrameHudEventListener { throw NoSuchMethodError("com.example.Analytics.log") }
 
         dispatcher.onMarkEnded(
@@ -68,7 +68,7 @@ class EventDispatcherTest {
     }
 
     @Test
-    fun `the first thermal reading stays quiet unless it throttles`() {
+    fun `a normal first thermal reading is not reported`() {
         sample(thermal = ThermalStats.of(level = ThermalLevel.NONE, headroom = null))
         assertTrue(events.isEmpty())
 
@@ -84,14 +84,14 @@ class EventDispatcherTest {
     }
 
     @Test
-    fun `the sample that starts a burst or freezes frames opens an incident`() {
+    fun `a new burst or frozen frame opens an incident`() {
         assertIs<FrameHudEvent.JankBurst>(sample(jankPercent = 30f, frozenFrames = 1))
         assertNull(sample(jankPercent = 30f))
         assertIs<FrameHudEvent.FrozenFrames>(sample(frozenFrames = 2))
     }
 
     @Test
-    fun `a screen without frames ends without a summary`() {
+    fun `a screen without frames is not reported`() {
         dispatcher.onScreenEnded(listenersWhenItEnded = listeners, stats = IntervalStats.EMPTY, screen = SCREEN, context = emptyMap())
         assertTrue(events.isEmpty())
 
@@ -100,17 +100,16 @@ class EventDispatcherTest {
     }
 
     @Test
-    fun `a finished screen does not restart burst tracking`() {
-        sample(jankPercent = 30f, frozenFrames = 4)
-        dispatcher.onScreenEnded(listeners, IntervalStats.of(frames = 4), SCREEN, context = emptyMap())
-        events.clear()
+    fun `a burst on the next screen is reported again`() {
+        sample(jankPercent = 30f)
+        dispatcher.endBurst()
+        sample(jankPercent = 30f)
 
-        sample(jankPercent = 30f, frozenFrames = 4)
-        assertTrue(events.isEmpty())
+        assertEquals(2, events.count { it is FrameHudEvent.JankBurst })
     }
 
     @Test
-    fun `a listener at exactly 50 ms is not reported, a millisecond past it is`() {
+    fun `a listener is slow only above 50 ms`() {
         val onTimeListener = listOf(FrameHudEventListener { clock.nanos += SLOW_LISTENER_THRESHOLD_NS })
         dispatcher.onScreenEnded(onTimeListener, IntervalStats.of(frames = 1), SCREEN, context = emptyMap())
         assertTrue(slowListenerReports.isEmpty())
@@ -121,7 +120,7 @@ class EventDispatcherTest {
     }
 
     @Test
-    fun `an interaction is reported even when nothing was drawn while it was open`() {
+    fun `a mark without frames is still reported`() {
         dispatcher.onMarkEnded(listeners, IntervalStats.EMPTY, mark = MARK, screen = SCREEN, context = emptyMap())
 
         val event = assertIs<FrameHudEvent.MarkEnded>(events.single())
@@ -137,7 +136,7 @@ class EventDispatcherTest {
         mark: String? = null,
     ): FrameHudEvent.IncidentTrigger? {
         val metrics = PerformanceMetrics.of(
-            phases = FramePhases.of(draw = MetricValue.of(average = 12f)),
+            phases = FramePhases.of(draw = MetricValue.of(averageMs = 12f)),
             window = FrameWindowStats.of(jankPercent = jankPercent),
             session = IntervalStats.of(frames = 100, durationMs = 1_000L, frozenFrames = frozenFrames),
             display = DisplayInfo.of(refreshRateHz = 60f),
@@ -149,11 +148,10 @@ class EventDispatcherTest {
                 thermal = thermal,
                 choreographerTicksPerSecond = choreographerTicksPerSecond,
             ),
+            isJankBurst = jankPercent > 0f,
             frozenFrames = frozenFrames,
             thermalLevel = thermal.level,
-            screen = SCREEN,
-            mark = mark,
-            context = emptyMap(),
+            origin = EventOrigin(screen = SCREEN, mark = mark, context = emptyMap()),
         )
     }
 

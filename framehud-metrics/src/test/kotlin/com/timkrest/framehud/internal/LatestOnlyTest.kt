@@ -19,7 +19,7 @@ class LatestOnlyTest {
     )
 
     @Test
-    fun `values offered while one waits arrive as the newest alone`() {
+    fun `only the newest waiting value is delivered`() {
         latest.offer("cart")
         latest.offer("checkout")
         latest.offer("payment")
@@ -29,7 +29,7 @@ class LatestOnlyTest {
     }
 
     @Test
-    fun `a value offered after the last delivery waits its own turn`() {
+    fun `a value after a delivery is delivered too`() {
         latest.offer("cart")
         runWaiting()
         latest.offer("checkout")
@@ -39,7 +39,7 @@ class LatestOnlyTest {
     }
 
     @Test
-    fun `a value nothing would take does not hold up the next`() {
+    fun `a refused value does not block the next one`() {
         accepts = false
         latest.offer("cart")
         accepts = true

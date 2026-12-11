@@ -28,7 +28,7 @@ class RunHistoryTest {
     private val history = runHistory(Dispatchers.Unconfined)
 
     @Test
-    fun `a second write for the run in progress replaces its record rather than adding one`() {
+    fun `writing the same run again replaces it`() {
         history.record(runNumber = 1, recordedAtEpochMs = 100L)
         history.record(runNumber = 1, recordedAtEpochMs = 200L)
 
@@ -36,7 +36,7 @@ class RunHistoryTest {
     }
 
     @Test
-    fun `a reset keeps the run it ended and records the next one beside it`() {
+    fun `a new run is added before the old one`() {
         history.record(runNumber = 1, recordedAtEpochMs = 100L)
         history.record(runNumber = 2, recordedAtEpochMs = 200L)
 
@@ -44,14 +44,14 @@ class RunHistoryTest {
     }
 
     @Test
-    fun `the oldest run goes once the file holds as many as it keeps`() {
+    fun `the oldest run is dropped over the limit`() {
         repeat(4) { history.record(runNumber = it, recordedAtEpochMs = it + 1L, keptRuns = 2) }
 
         assertEquals(listOf(4L, 3L), recordedAt())
     }
 
     @Test
-    fun `a write reads the file as it stands when it runs, not when it was asked for`() {
+    fun `queued writes do not lose runs`() {
         val queued = Queued()
         val history = runHistory(queued)
 
@@ -63,7 +63,7 @@ class RunHistoryTest {
     }
 
     @Test
-    fun `a history this run cannot read is left alone and the run it dropped is reported`() {
+    fun `an unreadable history is not overwritten`() {
         val unreadable = Stored.Unreadable("it cannot be opened", IOException("the file is busy"))
         stored = unreadable
 
@@ -74,21 +74,21 @@ class RunHistoryTest {
     }
 
     @Test
-    fun `a history this run cannot read is not answered as no history`() {
+    fun `reading an unreadable history fails`() {
         stored = Stored.Unreadable("it cannot be opened", IOException("the file is busy"))
 
         assertFailsWith<IOException> { runBlocking { history.recorded(FILE, runId = runId(1)) } }
     }
 
     @Test
-    fun `the run in progress is not history`() {
+    fun `the current run is not in the history`() {
         history.record(runNumber = 1, recordedAtEpochMs = 100L)
 
         assertEquals(emptyList(), runBlocking { history.recorded(FILE, runId = runId(1)) })
     }
 
     @Test
-    fun `a run the process before numbered the same is history`() {
+    fun `a run from another process with the same number is in the history`() {
         history.record(runNumber = 1, recordedAtEpochMs = 100L)
         val nextProcess = runHistory(Dispatchers.Unconfined)
 
@@ -98,7 +98,7 @@ class RunHistoryTest {
     }
 
     @Test
-    fun `reading the history gives an ended run its exit and keeps it in the file`() {
+    fun `reading the history adds and saves exits`() {
         stored = Stored.Read(listOf(storedRun(runId = "before:1", recordedAtEpochMs = 100L)))
         val exit = processExit(endedAtEpochMs = 300L)
         ended = { listOf(RunExit(runId = "before:1", exit = exit)) }
@@ -110,7 +110,7 @@ class RunHistoryTest {
     }
 
     @Test
-    fun `the first write of a process keeps the exits it found beside its own run`() {
+    fun `the first write saves exits of earlier runs`() {
         stored = Stored.Read(listOf(storedRun(runId = "before:1", recordedAtEpochMs = 100L)))
         ended = { listOf(RunExit(runId = "before:1", exit = processExit(endedAtEpochMs = 300L))) }
 
@@ -120,7 +120,7 @@ class RunHistoryTest {
     }
 
     @Test
-    fun `a system that will not say how processes ended costs no run`() {
+    fun `a run is saved when exits cannot be read`() {
         ended = { throw SecurityException("not this package") }
 
         history.record(runNumber = 1, recordedAtEpochMs = 100L)

@@ -18,7 +18,7 @@ internal fun stagePhases(stage: PipelineStage): List<PhaseDescriptor> = when (st
 }
 
 internal fun worstPhase(phases: FramePhases, isEmulator: Boolean = false): PhaseDescriptor =
-    (if (isEmulator) APP_OWNED_PHASES else ALL_PHASES).maxBy { it.select(phases).average }
+    (if (isEmulator) APP_OWNED_PHASES else ALL_PHASES).maxBy { it.select(phases).averageMs }
 
 private val CPU_PHASES = listOf(
     PhaseDescriptor(LABEL_INPUT) { it.input },

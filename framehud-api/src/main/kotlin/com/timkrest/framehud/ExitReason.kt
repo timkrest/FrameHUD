@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.timkrest.framehud
 
-/** Why a process ended, in the terms of `ApplicationExitInfo`. */
 public enum class ExitReason {
     ANR,
     CRASH,

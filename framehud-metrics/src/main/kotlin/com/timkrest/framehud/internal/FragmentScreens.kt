@@ -13,10 +13,9 @@ import java.util.Collections
 import java.util.WeakHashMap
 
 internal fun fragmentScreensOrNull(onShown: (Activity) -> Unit): FragmentScreens? =
-    if (linksFragments()) FragmentScreens(onShown) else null
+    if (linksFragmentsEvenIfR8RenamedThem()) FragmentScreens(onShown) else null
 
-/** By reference, not by name: R8 may have renamed the class. */
-private fun linksFragments(): Boolean = try {
+private fun linksFragmentsEvenIfR8RenamedThem(): Boolean = try {
     FragmentActivity::class.java.name.isNotEmpty()
 } catch (_: NoClassDefFoundError) {
     false

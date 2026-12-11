@@ -25,7 +25,6 @@ public sealed interface JankCause {
         }
     }
 
-    /** [timePercent] is the share of the session spent in GC pauses, 0..100. */
     @ConsistentCopyVisibility
     public data class Gc private constructor(val timePercent: Float) : JankCause {
         override val summary: String get() = formatInvariant("GC pauses take %.1f%% of the session", timePercent)
@@ -36,7 +35,6 @@ public sealed interface JankCause {
         }
     }
 
-    /** Ticks keep arriving on a still screen, so a low count means a blocked main thread, not an idle one. */
     @ConsistentCopyVisibility
     public data class VsyncStarvation private constructor(val ticksPerSecond: Int, val refreshRateHz: Float) : JankCause {
         override val summary: String
@@ -49,7 +47,6 @@ public sealed interface JankCause {
         }
     }
 
-    /** Frames start late: work queued before rendering is holding the main thread. */
     @ConsistentCopyVisibility
     public data class LateStart private constructor(val delayMs: Float) : JankCause {
         override val summary: String get() = formatInvariant("frames start %.1f ms late", delayMs)
@@ -90,7 +87,6 @@ public enum class JankSeverity {
     }
 }
 
-/** Diagnosis for the current rolling window. */
 @Immutable
 @ConsistentCopyVisibility
 public data class JankDiagnosis private constructor(
@@ -156,10 +152,10 @@ public data class JankDiagnosis private constructor(
                 isVsyncStarved(choreographerTicksPerSecond, refreshRateHz) ->
                     JankCause.VsyncStarvation.of(choreographerTicksPerSecond, refreshRateHz)
 
-                phases.unknownDelay.average > phases.bottleneck.average ->
-                    JankCause.LateStart.of(phases.unknownDelay.average)
+                phases.unknownDelay.averageMs > phases.bottleneck.averageMs ->
+                    JankCause.LateStart.of(phases.unknownDelay.averageMs)
 
-                else -> JankCause.Stage.of(phases.bottleneckStage, phases.bottleneck.average)
+                else -> JankCause.Stage.of(phases.bottleneckStage, phases.bottleneck.averageMs)
             }
             return JankDiagnosis(
                 cause = cause,

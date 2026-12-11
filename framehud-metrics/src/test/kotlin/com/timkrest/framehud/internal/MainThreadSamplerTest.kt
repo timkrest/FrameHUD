@@ -11,7 +11,7 @@ class MainThreadSamplerTest {
     private val sampler = MainThreadSampler()
 
     @Test
-    fun `the stack names what the samples caught it in most often first`() {
+    fun `the most sampled calls come first`() {
         sampler.beginBlock(sinceMs = 0)
         sampler.sample(stackOf("query", "load", "render"))
         sampler.sample(stackOf("await", "load", "render"))
@@ -23,7 +23,7 @@ class MainThreadSamplerTest {
     }
 
     @Test
-    fun `a block lasts from the last frame the main thread handled`() {
+    fun `a block lasts since the last frame`() {
         sampler.beginBlock(sinceMs = 1_000)
         sampler.sample(stackOf("query"))
 
@@ -34,7 +34,7 @@ class MainThreadSamplerTest {
     }
 
     @Test
-    fun `a stack deeper than a sample reaches is cut at the calls nearest the work`() {
+    fun `a deep stack keeps its top calls`() {
         sampler.beginBlock(sinceMs = 0)
         sampler.sample(stackOf(*Array(40) { "call$it" }))
 
@@ -47,7 +47,7 @@ class MainThreadSamplerTest {
     }
 
     @Test
-    fun `a watch that sampled nothing reports no block`() {
+    fun `without samples there is no block`() {
         sampler.beginBlock(sinceMs = 0)
 
         assertEquals(MainThreadBlock.NONE, sampler.blockAt(nowMs = 900))

@@ -13,7 +13,7 @@ import kotlin.test.assertTrue
 class PerfettoTriggerTest {
 
     @Test
-    fun anAppIsAllowedToAskPerfettoToRetainItsTrace() {
+    fun anAppCanTriggerPerfetto() {
         assumeTrue(
             "the platform ships no Perfetto trigger to run",
             File(SystemPerfettoTrigger.TRIGGER_BINARY).exists(),

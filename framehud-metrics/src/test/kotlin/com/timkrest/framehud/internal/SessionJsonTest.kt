@@ -63,7 +63,7 @@ class SessionJsonTest {
     }
 
     @Test
-    fun `the screen, context and frame window land in the export`() {
+    fun `the screen, context and frame window are exported`() {
         val json = sessionSnapshotFixture(
             screenName = "product/{id}",
             mark = "scroll",
@@ -80,7 +80,7 @@ class SessionJsonTest {
     }
 
     @Test
-    fun `an incident carries the diagnosis that opened it, its window and where the trigger fell`() {
+    fun `an incident has its diagnosis and window`() {
         val diagnosis = JankDiagnosis.of(
             cause = JankCause.Stage.of(stage = PipelineStage.CPU, averageMs = 12.5f),
             severity = JankSeverity.SEVERE,
@@ -117,14 +117,14 @@ class SessionJsonTest {
     }
 
     @Test
-    fun `a frozen frame incident names the count that opened it`() {
+    fun `a frozen frame incident has the frame count`() {
         val json = sessionSnapshotFixture(incidents = listOf(incidentFixture())).toJson()
 
         assertContains(json, """"trigger":{"type":"frozenFrames","count":1,"screen":"cart","mark":null,"context":{}}""")
     }
 
     @Test
-    fun `an incident carries the counters the app kept when it fired`() {
+    fun `an incident has its counters`() {
         val json = sessionSnapshotFixture(
             incidents = listOf(
                 incidentFixture(
@@ -137,7 +137,7 @@ class SessionJsonTest {
     }
 
     @Test
-    fun `an incident carries the stack the main thread stood in`() {
+    fun `an incident has the main thread stack`() {
         val json = sessionSnapshotFixture(
             incidents = listOf(
                 incidentFixture(
@@ -158,7 +158,7 @@ class SessionJsonTest {
     }
 
     @Test
-    fun `confidence issues carry their type, detail fields and affected metrics`() {
+    fun `confidence issues have their details`() {
         val confidence = MeasurementConfidence.of(
             issues = listOf(
                 ConfidenceIssue.ThermalThrottling.of(ThermalLevel.SEVERE),
@@ -176,7 +176,7 @@ class SessionJsonTest {
     }
 
     @Test
-    fun `counters the app kept reach the export with their peaks`() {
+    fun `counters are exported with their peaks`() {
         val json = sessionSnapshotFixture(
             counters = listOf(CounterReading.of(name = "decode queue", value = 4, peakSinceReset = 31)),
         ).toJson()
@@ -185,7 +185,7 @@ class SessionJsonTest {
     }
 
     @Test
-    fun `a report says which trace was asked to keep itself and how often`() {
+    fun `the perfetto trigger is exported`() {
         val json = sessionSnapshotFixture(
             flightRecording = FlightRecording(trigger = "framehud_incident", timesAsked = 2),
         ).toJson()
@@ -194,14 +194,14 @@ class SessionJsonTest {
     }
 
     @Test
-    fun `a run recording no trace writes no trigger of its own`() {
+    fun `without a trigger there is no perfetto field`() {
         val json = sessionSnapshotFixture().toJson()
 
         assertFalse(json.contains("perfetto"), "a run without a trigger named one anyway")
     }
 
     @Test
-    fun `a worst frame carries a wall-clock timestamp`() {
+    fun `a worst frame has a wall-clock time`() {
         val oneSecondBeforeTakenNs = TAKEN_AT_NS - 1_000_000_000L
         val json = sessionSnapshotFixture(
             worstFrames = listOf(WorstFrames.Frame(totalMs = 812.5f, endNs = oneSecondBeforeTakenNs)),
@@ -214,7 +214,7 @@ class SessionJsonTest {
     }
 
     @Test
-    fun `intervals and their deltas against the baseline reach the export`() {
+    fun `intervals and baseline deltas are exported`() {
         val json = sessionSnapshotFixture(
             intervals = listOf(
                 IntervalReport.of(IntervalId.Screen("cart"), IntervalStats.of(frames = 90), frameBudgetMs = 16.5f),
@@ -232,7 +232,7 @@ class SessionJsonTest {
     }
 
     @Test
-    fun `the session carries its own budget and does not repeat itself among the intervals`() {
+    fun `the session is exported once with its budget`() {
         val json = sessionSnapshotFixture(
             intervals = listOf(
                 IntervalReport.of(IntervalId.Session, IntervalStats.of(frames = 90), frameBudgetMs = 16.5f),
@@ -246,7 +246,7 @@ class SessionJsonTest {
     }
 
     @Test
-    fun `a baseline from another device exports both environments instead of deltas`() {
+    fun `a baseline from another device exports both environments`() {
         val json = sessionSnapshotFixture(
             baseline = BaselineComparison.OtherEnvironment.of(
                 recorded = RECORDED_ENVIRONMENT,

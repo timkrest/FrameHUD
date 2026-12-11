@@ -14,7 +14,6 @@ private const val POLL_INTERVAL_MS = 20L
 internal fun <T> await(timeoutMs: Long = AWAIT_TIMEOUT_MS, read: suspend () -> T): T =
     runBlocking { withTimeout(timeoutMs) { read() } }
 
-/** Reads until [read] answers, or null once [timeoutMs] has passed. */
 internal fun <T : Any> pollFor(timeoutMs: Long = AWAIT_TIMEOUT_MS, read: () -> T?): T? {
     val deadlineMs = SystemClock.uptimeMillis() + timeoutMs
     while (true) {

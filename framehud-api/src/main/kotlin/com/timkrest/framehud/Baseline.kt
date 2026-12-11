@@ -5,14 +5,9 @@ package com.timkrest.framehud
 import android.os.Build
 import androidx.compose.runtime.Immutable
 import com.timkrest.framehud.internal.PERCENT
-import com.timkrest.framehud.internal.sameFrameBudget
+import com.timkrest.framehud.internal.sameBudgetToTheMillisecond
 import kotlin.math.min
 
-/**
- * The device a baseline is valid on. The display refresh rate is deliberately not part of it: an
- * adaptive-refresh display switches rates with screen content, which would discard the baseline
- * between two runs on the same device.
- */
 @Immutable
 public data class BaselineEnvironment(
     val manufacturer: String,
@@ -48,7 +43,7 @@ public data class BaselineTrust(
         require(gpuRuns == null || gpuRuns in 0..runs) {
             "No more than the $runs run(s) recorded can report a GPU duration, got $gpuRuns"
         }
-        require(candidateBudget == null || !sameFrameBudget(candidateBudget.budgetMs, frameBudgetMs)) {
+        require(candidateBudget == null || !sameBudgetToTheMillisecond(candidateBudget.budgetMs, frameBudgetMs)) {
             "The budget in effect is not a candidate to replace itself, got $frameBudgetMs"
         }
         require(candidateBudget == null || candidateBudget.runs <= runs) {
@@ -78,18 +73,10 @@ public data class BaselineEntry internal constructor(
     val p50FrameMs: Float,
     val p95FrameMs: Float,
     val p99FrameMs: Float,
-    /** 0..100. */
     val jankPercent: Float,
-    /** Spread over every frame the interval collected, janky or not. */
     val lostTimeMsPerFrame: Float,
-    /** 0..100. */
     val frozenPercent: Float,
     val phases: PhaseAverages,
-    /**
-     * The budget that judged [BaselineMetric.JANK_PERCENT] and [BaselineMetric.LOST_TIME_MS_PER_FRAME].
-     * Null when no single budget covered the runs. Both figures move and compare only between runs
-     * whose budgets round to the same millisecond.
-     */
     val frameBudgetMs: Float? = null,
     @property:InternalFrameHudApi
     val trust: BaselineTrust = BaselineTrust(),
@@ -194,20 +181,16 @@ public data class BaselineEntry internal constructor(
 
     private fun budgetMove(currentRun: BaselineEntry): BudgetMove {
         val hasHistory = BUDGET_FIGURES.any { cleanRunsOf(it) > 0 }
-        val matches = sameFrameBudget(frameBudgetMs, currentRun.frameBudgetMs)
+        val matches = sameBudgetToTheMillisecond(frameBudgetMs, currentRun.frameBudgetMs)
         if (!hasHistory || matches) return BudgetMove.Follows
         val budgetMs = currentRun.frameBudgetMs ?: return BudgetMove.Keeps(trust.candidateBudget)
-        val provenRuns = (trust.candidateBudget?.takeIf { sameFrameBudget(it.budgetMs, budgetMs) }?.runs ?: 0) + 1
+        val provenRuns = (trust.candidateBudget?.takeIf { sameBudgetToTheMillisecond(it.budgetMs, budgetMs) }?.runs ?: 0) + 1
         if (provenRuns >= RUNS_THAT_PROVE_A_NEW_BUDGET) return BudgetMove.Restarts
         return BudgetMove.Keeps(BudgetCandidate(budgetMs, provenRuns))
     }
 
     public companion object {
 
-        /**
-         * A [frameBudgetMs] of null keeps jank percent and lost time out of the entry. [runs] says
-         * how many runs [stats] already average, which is what a comparison reports back.
-         */
         public fun of(stats: IntervalStats, frameBudgetMs: Float? = null, runs: Int = 1): BaselineEntry {
             val cleanRuns = TRUSTED_FIGURES.mapNotNull { figure ->
                 val unjudged = figure in BUDGET_FIGURES && frameBudgetMs == null
@@ -257,14 +240,12 @@ public data class BaselineEntry internal constructor(
     }
 }
 
-/** What earlier runs measured on one device, per interval. */
 @Immutable
 public data class Baseline(
     val environment: BaselineEnvironment,
     val entries: Map<IntervalId, BaselineEntry>,
 ) {
 
-    /** Keeps the entries this run did not measure, and starts over when [environment] differs. */
     public fun updatedWith(environment: BaselineEnvironment, intervals: List<IntervalReport>): Baseline {
         val recorded = intervals.withFrames().associate { it.id to BaselineEntry.of(it.stats, it.frameBudgetMs) }
         if (environment != this.environment) return Baseline(environment, recorded)
@@ -274,7 +255,6 @@ public data class Baseline(
         )
     }
 
-    /** Intervals this baseline never recorded, and intervals that drew no frame, are left out. */
     public fun compare(environment: BaselineEnvironment, intervals: List<IntervalReport>): BaselineComparison {
         if (environment != this.environment) {
             return BaselineComparison.OtherEnvironment.of(recorded = this.environment, current = environment)
@@ -340,7 +320,7 @@ private fun mean(baseline: Float, current: Float, weight: Float): Float = baseli
 private fun BaselineEntry.compareWith(report: IntervalReport): IntervalComparison {
     val stats = report.stats
     val current = BaselineEntry.of(stats, report.frameBudgetMs)
-    val budgetsMatch = sameFrameBudget(frameBudgetMs, report.frameBudgetMs)
+    val budgetsMatch = sameBudgetToTheMillisecond(frameBudgetMs, report.frameBudgetMs)
     val deltas = mutableListOf<MetricDelta>()
     val gaps = mutableListOf<UncomparedMetric>()
     for (metric in BaselineMetric.entries) {

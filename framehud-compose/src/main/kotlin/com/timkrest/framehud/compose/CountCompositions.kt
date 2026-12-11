@@ -8,10 +8,6 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import com.timkrest.framehud.FrameHud
 
-/**
- * Adds one to the counter [name] every time the composable it is called from composes, the first
- * composition included. [name] follows the naming rule `FrameHud.counter` states.
- */
 @Composable
 @NonRestartableComposable
 public fun CountCompositions(name: String) {

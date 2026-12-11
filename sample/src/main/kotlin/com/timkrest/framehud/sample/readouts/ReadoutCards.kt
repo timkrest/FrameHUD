@@ -42,10 +42,10 @@ fun PhasesCard(phases: FramePhases) {
             val phaseMs = phases[phase]
             SampleLine(
                 label = phase.readable(),
-                value = if (phaseMs == null) NOT_REPORTED else formatMs(phaseMs.average),
+                value = if (phaseMs == null) NOT_REPORTED else formatMs(phaseMs.averageMs),
             )
         }
-        SampleNote(text = "${phases.bottleneckStage.readable()} bound, ${formatMs(phases.bottleneck.average)} per frame")
+        SampleNote(text = "${phases.bottleneckStage.readable()} bound, ${formatMs(phases.bottleneck.averageMs)} per frame")
     }
 }
 

@@ -36,8 +36,10 @@ internal fun JsonValue?.string(name: String): String? = (member(name) as? JsonVa
 internal fun JsonValue?.float(name: String): Float? =
     (member(name) as? JsonValue.Num)?.value?.toFloat()?.takeIf { it.isFinite() }
 
-internal fun JsonValue?.int(name: String): Int? {
-    val number = (member(name) as? JsonValue.Num)?.value ?: return null
+internal fun JsonValue?.int(name: String): Int? = member(name).wholeNumber()
+
+internal fun JsonValue?.wholeNumber(): Int? {
+    val number = (this as? JsonValue.Num)?.value ?: return null
     return number.toInt().takeIf { it.toDouble() == number }
 }
 

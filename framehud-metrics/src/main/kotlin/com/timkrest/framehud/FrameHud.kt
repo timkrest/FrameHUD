@@ -39,10 +39,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/**
- * Frame timings for the activity in focus. Collection needs no panel; the `framehud` artifact adds
- * one that draws in its own window, outside the metrics it reports.
- */
 @MainThread
 public object FrameHud {
 
@@ -89,15 +85,12 @@ public object FrameHud {
         get() = currentConfig
         set(value) = applyConfig(value)
 
-    /** Collection continues in the background while frozen. */
     @get:AnyThread
     public val isFrozen: StateFlow<Boolean> = _isFrozen.asStateFlow()
 
-    /** Updated at most every [FrameHudConfig.metricsThrottleIntervalMs]. */
     @get:AnyThread
     public val metrics: StateFlow<PerformanceMetrics> get() = engine.metrics
 
-    /** Ticks the main thread handled, over the latest completed interval. */
     @get:AnyThread
     public val choreographerTicksPerSecond: StateFlow<Int> get() = engine.choreographerTicksPerSecond
 
@@ -107,34 +100,18 @@ public object FrameHud {
     @get:AnyThread
     public val thermalStats: StateFlow<ThermalStats> get() = engine.thermalStats
 
-    /** Sampled every few seconds while a screen draws. */
     @get:AnyThread
     public val processStats: StateFlow<ProcessStats> get() = engine.processStats
 
-    /** Sampled while a screen draws. */
     @get:AnyThread
     public val counters: StateFlow<List<CounterReading>> get() = engine.counters
 
-    /**
-     * Answers the counter already tracked under the name, or starts one. The name follows the rule
-     * [screen] states. Past sixteen names it answers one that discards what it is given.
-     */
     @AnyThread
     public fun counter(name: String): FrameHudCounter = engine.counter(name)
 
-    /** What the rolling window says about jank, and what it blames. Healthy while no screen draws. */
     @get:AnyThread
     public val diagnosis: StateFlow<JankDiagnosis> get() = engine.diagnosis
 
-    /**
-     * Names the screen the user sees — a route pattern like `product/{id}`, not `product/12345` —
-     * replacing the fragment or activity class in stats and events. A new name closes the stats of
-     * the previous screen and starts the next; the window stays bound. The name holds until the next
-     * assignment, even across activities, so an app that names screens must name every screen it
-     * shows. Null returns to naming screens by class, as [FrameHudConfig.nameScreensByFragment]
-     * says. Rejects a name a trace could not tell apart from another: blank, over 110 characters, or
-     * carrying a `|` or a control character.
-     */
     @get:AnyThread
     @set:MainThread
     public var screen: String?
@@ -145,11 +122,6 @@ public object FrameHud {
             engine.setScreen(value)
         }
 
-    /**
-     * Measurement context kept next to the screen and mark — a UI variant, an action, a test
-     * scenario. Events carry the pairs set at the moment they fired. Keys and values must not be
-     * blank. Changing the context does not close any stats; it only annotates what follows.
-     */
     @get:AnyThread
     @set:MainThread
     public var context: Map<String, String>
@@ -162,58 +134,27 @@ public object FrameHud {
             engine.setContext(value)
         }
 
-    /**
-     * Reports that the measured screen is showing its data. The measurement ends at the end of the
-     * next displayed frame, which [FrameHudEvent.UsableFrame] reports as time to usable. The first
-     * screen of a [ComponentActivity] created while FrameHud collects needs no call, because its
-     * `FullyDrawnReporter` reports for it and the `ReportDrawnWhen` an app already has for
-     * Macrobenchmark covers the launch. Below API 26 a report made through the reporter never
-     * lands, so the launch needs this call or a direct `reportFullyDrawn()`. Every other screen
-     * needs this call: a screen renamed through [screen] or by the next fragment, an Activity
-     * returned to, an Activity without the reporter. Repeating a report for the same screen changes
-     * nothing, and a new screen measures again.
-     */
     @AnyThread
     public fun reportUsable() {
         engine.reportUsable()
     }
 
-    /**
-     * Asks the trace behind [FrameHudConfig.perfettoTrigger] to retain what its ring buffer holds,
-     * the way an incident does. Does nothing while no trigger is configured, and asking again
-     * within a few seconds of the last ask changes nothing.
-     */
     @AnyThread
     public fun retainTrace() {
         engine.retainTrace()
     }
 
-    /**
-     * Measures a window FrameHUD cannot find on its own — a dialog, a popup, a presentation on a
-     * second display — as a screen of its own named [screen], next to the activity in focus. Its
-     * frames count towards the session and towards that screen; the live readings, marks and events
-     * stay with the activity. Call once the window is showing, so the refresh rate of its display is
-     * known, and [forgetWindow] before it goes away. Measuring the same window twice, or measuring
-     * while FrameHUD is hidden, does nothing. [screen] follows the naming rule [FrameHud.screen]
-     * states.
-     */
     public fun measureWindow(window: Window, screen: String) {
         checkMainThread()
         requireNameStandsApart("A screen name", screen)
         engine.measureWindow(window, screen)
     }
 
-    /** Stops measuring a window given to [measureWindow]. Hiding FrameHUD stops measuring them all. */
     public fun forgetWindow(window: Window) {
         checkMainThread()
         engine.forgetWindow(window)
     }
 
-    /**
-     * Attributes frames to an interaction rather than to the activity in focus. Holds until it is
-     * cleared or the screen changes, so an interaction that ends without clearing keeps taking the
-     * frames after it. The name follows the rule [screen] states.
-     */
     @get:AnyThread
     @set:MainThread
     public var mark: String?
@@ -224,7 +165,6 @@ public object FrameHud {
             engine.setMark(value)
         }
 
-    /** What reports and the jank gate compare this run against. Null reads `framehud/baseline.json`. */
     @Volatile
     @get:AnyThread
     @set:AnyThread
@@ -237,10 +177,6 @@ public object FrameHud {
     @InternalFrameHudApi
     public val focusedActivity: Activity? get() = activityTracker.focusedActivity
 
-    /**
-     * Installs FrameHud when automatic installation is disabled. Call from [Application.onCreate]
-     * before the first activity is resumed. Repeated calls are ignored.
-     */
     public fun install(application: Application) {
         checkMainThread()
         if (this.application != null) {
@@ -275,7 +211,6 @@ public object FrameHud {
         config = currentConfig.copy(enabled = !currentConfig.enabled)
     }
 
-    /** Clears rolling and session metrics, including peaks, and unfreezes the readings. */
     @AnyThread
     public fun reset() {
         setFrozen(false)
@@ -287,41 +222,18 @@ public object FrameHud {
         synchronized(freezeLock) { setFrozen(!_isFrozen.value) }
     }
 
-    /** Metrics of the session since [reset]. The last session outlives collection. */
     @AnyThread
     public suspend fun sessionStats(): IntervalStats = engine.sessionStats() ?: IntervalStats.EMPTY
 
-    /**
-     * What the run measured per interval since [reset]: the session, every screen and every mark,
-     * including the ones that drew no frame.
-     */
     @AnyThread
     public suspend fun intervals(): List<IntervalReport> = engine.intervals().orEmpty()
 
-    /**
-     * What the run measured per screen since [reset], worst first: most frozen frames, then most
-     * jank, then the slowest p95. A screen with too few frames to judge its p95 comes last however
-     * bad it reads.
-     */
     @AnyThread
     public suspend fun screens(): List<IntervalReport> = engine.screens().orEmpty()
 
-    /**
-     * What each jank burst and frozen frame since [reset] was drawn around, worst case first.
-     * Occurrences that blame the same thing on the same screen under the same mark and context fold
-     * into one incident. Only the worst cases are kept, and a window still filling closes with the
-     * frames it has.
-     */
     @AnyThread
     public suspend fun incidents(): List<Incident> = engine.incidents().orEmpty()
 
-    /**
-     * Writes the session since [reset] into `framehud/` and returns both files, or null when
-     * nothing was collecting. The directory is the app's external files one, where `adb pull`
-     * reaches it without root, or its internal one when the device reports no external storage,
-     * which `adb pull` cannot read at all. Throws on an I/O failure, and never uploads anything.
-     * The app may put its own diagnostic files next to the returned ones.
-     */
     @AnyThread
     public suspend fun exportSession(): SessionExport? {
         val application = installedApplication("export")
@@ -338,12 +250,6 @@ public object FrameHud {
         }
     }
 
-    /**
-     * Averages the session since [reset] into `framehud/baseline.json` as one run and returns what
-     * the file now holds. Null when the session recorded no frame. A second call before the next
-     * [reset] changes nothing. Reads and writes the file even when [baselineOverride] is set.
-     * Throws when the file cannot be read or written, leaving it as it was.
-     */
     @AnyThread
     public suspend fun saveBaseline(): Baseline? {
         val application = installedApplication("save a baseline")
@@ -352,19 +258,9 @@ public object FrameHud {
         return withContext(Dispatchers.IO) { savedBaseline.updated(file, stats) }
     }
 
-    /**
-     * Compares the session since [reset] with [baselineOverride], or with `framehud/baseline.json`
-     * when none is set.
-     */
     @AnyThread
     public suspend fun compareWithBaseline(): BaselineComparison = gateStats().comparison
 
-    /**
-     * Runs `framehud/history.json` holds, newest first, without the run in progress. A run is
-     * written whenever the app leaves the foreground, so one killed while it is showing holds what
-     * it had when it last left. The first read in a process fills in how earlier runs ended and
-     * writes that back to the file. Throws when the file cannot be read.
-     */
     @AnyThread
     public suspend fun history(): List<RecordedRun> {
         val application = installedApplication("read the run history")
@@ -394,10 +290,6 @@ public object FrameHud {
         public val isCollecting: Boolean,
     )
 
-    /**
-     * Opens the system share sheet with both report files. Only exports under the app's own
-     * storage can be shared — the library's file provider exposes nothing else.
-     */
     public fun shareSession(activity: Activity, export: SessionExport) {
         checkMainThread()
         val authority = exportAuthority(activity)

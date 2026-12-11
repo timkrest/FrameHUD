@@ -13,34 +13,33 @@ internal fun frameChart(history: FrameHistory, label: String, framesBeforeTrigge
     if (scaleMs <= 0f) return ""
     scaleMs *= CHART_HEADROOM
 
+    val step = CHART_WIDTH / history.size
+    val barWidth = step * CHART_BAR_SHARE
     return buildString {
-        append("<svg viewBox=\"0 0 $CHART_WIDTH $CHART_HEIGHT\" preserveAspectRatio=\"none\" role=\"img\" ")
-        append("aria-label=\"").append(escapeHtml(label)).append("\">\n")
-        val step = CHART_WIDTH / history.size
-        val barWidth = step * CHART_BAR_SHARE
-        val barWidthText = formatFloat(barWidth)
+        appendLine(
+            """<svg viewBox="0 0 $CHART_WIDTH $CHART_HEIGHT" preserveAspectRatio="none" role="img" """ +
+                """aria-label="${escapeHtml(label)}">""",
+        )
         for (index in 0 until history.size) {
             val totalMs = history.totalMsAt(index)
             val budgetMs = history.budgetMsAt(index)
-            val height = CHART_HEIGHT * (totalMs / scaleMs)
             val cssClass = if (totalMs > budgetMs) "janky" else "ok"
-            append("<rect class=\"").append(cssClass).append("\" x=\"").append(formatFloat(step * index))
-            append("\" y=\"").append(formatFloat(CHART_HEIGHT - height))
-            append("\" width=\"").append(barWidthText)
-            append("\" height=\"").append(formatFloat(height)).append("\"/>\n")
-
-            val budgetY = CHART_HEIGHT * (1f - budgetMs / scaleMs)
-            append("<line class=\"budget\" x1=\"").append(formatFloat(step * index))
-            append("\" x2=\"").append(formatFloat(step * index + barWidth))
-            append("\" y1=\"").append(formatFloat(budgetY))
-            append("\" y2=\"").append(formatFloat(budgetY)).append("\"/>\n")
+            val barHeight = CHART_HEIGHT * (totalMs / scaleMs)
+            val left = formatFloat(step * index)
+            val right = formatFloat(step * index + barWidth)
+            val barTop = formatFloat(CHART_HEIGHT - barHeight)
+            val budgetY = formatFloat(CHART_HEIGHT * (1f - budgetMs / scaleMs))
+            appendLine(
+                """<rect class="$cssClass" x="$left" y="$barTop" """ +
+                    """width="${formatFloat(barWidth)}" height="${formatFloat(barHeight)}"/>""",
+            )
+            appendLine("""<line class="budget" x1="$left" x2="$right" y1="$budgetY" y2="$budgetY"/>""")
         }
         if (framesBeforeTrigger != null) {
-            val triggerX = formatFloat(step * framesBeforeTrigger)
-            append("<line class=\"trigger\" x1=\"").append(triggerX).append("\" x2=\"").append(triggerX)
-            append("\" y1=\"0\" y2=\"").append(formatFloat(CHART_HEIGHT)).append("\"/>\n")
+            val x = formatFloat(step * framesBeforeTrigger)
+            appendLine("""<line class="trigger" x1="$x" x2="$x" y1="0" y2="${formatFloat(CHART_HEIGHT)}"/>""")
         }
-        append("</svg>\n")
+        appendLine("</svg>")
     }
 }
 

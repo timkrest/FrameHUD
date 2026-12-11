@@ -13,7 +13,7 @@ class CounterRegistryTest {
     private val registry = CounterRegistry()
 
     @Test
-    fun `the same name answers with the counter that already carries the value`() {
+    fun `the same name returns the same counter`() {
         registry.counter("decode queue").add(3)
         registry.counter("decode queue").add(4)
         registry.sample()
@@ -22,7 +22,7 @@ class CounterRegistryTest {
     }
 
     @Test
-    fun `a value that falls back leaves the peak where it reached`() {
+    fun `the peak stays when the value drops`() {
         val queue = registry.counter("decode queue")
         queue.set(31)
         queue.set(4)
@@ -34,7 +34,7 @@ class CounterRegistryTest {
     }
 
     @Test
-    fun `a reset drops the peak to what the counter reads now`() {
+    fun `a reset sets the peak to the current value`() {
         val queue = registry.counter("decode queue")
         queue.set(31)
         queue.set(4)
@@ -45,7 +45,7 @@ class CounterRegistryTest {
     }
 
     @Test
-    fun `counters past the tracked limit are dropped rather than remembered`() {
+    fun `counters over the limit are dropped`() {
         repeat(20) { registry.counter("counter-$it").add(1) }
         registry.sample()
 
@@ -55,7 +55,7 @@ class CounterRegistryTest {
     }
 
     @Test
-    fun `a name a trace could not tell apart is rejected where the app writes it`() {
+    fun `an invalid name is rejected`() {
         assertFailsWith<IllegalArgumentException> { registry.counter("q".repeat(MAX_TRACE_NAME_LENGTH + 1)) }
     }
 }

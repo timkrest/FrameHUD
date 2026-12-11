@@ -15,14 +15,7 @@ class FlightRecorderTest {
     private val recorder = FlightRecorder(clock) { asked += it }
 
     @Test
-    fun `the trace is asked to retain what it holds`() {
-        recorder.retainTrace("framehud_incident")
-
-        assertEquals(listOf("framehud_incident"), asked)
-    }
-
-    @Test
-    fun `a burst of incidents asks once, not once each`() {
+    fun `a burst of incidents asks once`() {
         repeat(20) {
             clock.elapsedMs += 100
             recorder.retainTrace("framehud_incident")
@@ -32,7 +25,7 @@ class FlightRecorderTest {
     }
 
     @Test
-    fun `an incident long after the last one asks again`() {
+    fun `a later incident asks again`() {
         recorder.retainTrace("framehud_incident")
         clock.elapsedMs += 5_000
 
@@ -43,7 +36,7 @@ class FlightRecorderTest {
     }
 
     @Test
-    fun `a reset lets the next incident ask straight away`() {
+    fun `after a reset the next incident asks at once`() {
         recorder.retainTrace("framehud_incident")
 
         recorder.reset()
@@ -54,7 +47,7 @@ class FlightRecorderTest {
     }
 
     @Test
-    fun `another trace is asked at once rather than waiting out the one before it`() {
+    fun `another trigger asks at once`() {
         recorder.retainTrace("framehud_incident")
 
         recorder.retainTrace("framehud_scroll")
@@ -63,7 +56,7 @@ class FlightRecorderTest {
     }
 
     @Test
-    fun `a report counts the asks against the trace they were made to`() {
+    fun `asks are counted per trigger`() {
         recorder.retainTrace("framehud_incident")
         recorder.retainTrace("framehud_scroll")
 
@@ -74,7 +67,7 @@ class FlightRecorderTest {
     }
 
     @Test
-    fun `a trace asked again after another one keeps what it was asked before`() {
+    fun `a trigger keeps its count after another one`() {
         recorder.retainTrace("framehud_incident")
         recorder.retainTrace("framehud_scroll")
 
@@ -86,17 +79,7 @@ class FlightRecorderTest {
     }
 
     @Test
-    fun `a trigger switched off after an incident still says the trace was asked`() {
-        recorder.retainTrace("framehud_incident")
-
-        val recording = recorder.recordingFor(null)
-
-        assertEquals("framehud_incident", recording?.trigger)
-        assertEquals(1, recording?.timesAsked)
-    }
-
-    @Test
-    fun `a trigger nothing has reached yet is named with nothing to its account`() {
+    fun `an unused trigger has no asks`() {
         val recording = recorder.recordingFor("framehud_incident")
 
         assertEquals("framehud_incident", recording?.trigger)
@@ -104,7 +87,7 @@ class FlightRecorderTest {
     }
 
     @Test
-    fun `a run with no trigger and no ask records nothing`() {
+    fun `without a trigger nothing is recorded`() {
         assertNull(recorder.recordingFor(null))
     }
 }

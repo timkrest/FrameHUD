@@ -15,7 +15,7 @@ import kotlin.test.assertTrue
 class BaselineStoreTest {
 
     @Test
-    fun `a baseline drops its least measured intervals rather than growing past what it can read back`() {
+    fun `a baseline over the size limit drops its least measured intervals`() {
         val baseline = Baseline(
             environment = RECORDED_ENVIRONMENT,
             entries = buildMap {

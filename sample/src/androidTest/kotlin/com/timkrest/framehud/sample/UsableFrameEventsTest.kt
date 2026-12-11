@@ -32,7 +32,7 @@ class UsableFrameEventsTest {
         .around(FrameHudConfigRule { it.copy(eventListeners = it.eventListeners + listener) })
 
     @Test
-    fun theLaunchReportsUsableThroughTheFullyDrawnReporter() {
+    fun reportFullyDrawnReportsUsable() {
         assumeTrue(
             "a window below API 26 drops the draw listener the reporter waits for",
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.O,
@@ -48,7 +48,7 @@ class UsableFrameEventsTest {
     }
 
     @Test
-    fun reportUsableEndsTheMeasurementOnTheNextFrame() {
+    fun reportUsableMeasuresTheNextFrame() {
         ActivityScenario.launch(SilentProbeActivity::class.java).use { scenario ->
             scenario.drawFrames(FRAMES_FOR_AN_EVENT)
             FrameHud.reportUsable()
@@ -60,7 +60,7 @@ class UsableFrameEventsTest {
     }
 
     @Test
-    fun aScreenMeasuresUsableOnce() {
+    fun usableIsReportedOnce() {
         ActivityScenario.launch(SilentProbeActivity::class.java).use { scenario ->
             scenario.drawFrames(FRAMES_FOR_AN_EVENT)
             FrameHud.reportUsable()
@@ -76,7 +76,7 @@ class UsableFrameEventsTest {
     }
 
     @Test
-    fun aRenamedScreenMeasuresUsableAgain() {
+    fun usableIsReportedAgainAfterARename() {
         ActivityScenario.launch(SilentProbeActivity::class.java).use { scenario ->
             scenario.drawFrames(FRAMES_FOR_AN_EVENT)
             FrameHud.reportUsable()
@@ -93,7 +93,7 @@ class UsableFrameEventsTest {
     }
 
     @Test
-    fun aLaunchReportAfterARenameDoesNotEndTheRenamedScreen() {
+    fun aLaunchReportIsIgnoredAfterARename() {
         ActivityScenario.launch(SilentProbeActivity::class.java).use { scenario ->
             scenario.renderCollectedFrames()
             runOnMain { FrameHud.screen = "checkout" }

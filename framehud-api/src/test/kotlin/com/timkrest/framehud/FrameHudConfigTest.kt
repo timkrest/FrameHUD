@@ -8,7 +8,7 @@ import kotlin.test.assertFailsWith
 class FrameHudConfigTest {
 
     @Test
-    fun `a window of no frames is rejected where it is written, not clamped where it is read`() {
+    fun `an empty frame window is rejected`() {
         assertFailsWith<IllegalArgumentException> { FrameHudConfig(metricsSampleWindowFrames = 0) }
         assertFailsWith<IllegalArgumentException> { FrameHudConfig(metricsSampleWindowFrames = -1) }
     }
@@ -20,7 +20,7 @@ class FrameHudConfigTest {
     }
 
     @Test
-    fun `a frame budget no frame can fit into is rejected`() {
+    fun `a zero or negative frame budget is rejected`() {
         listOf(0f, -8f, Float.NaN, Float.POSITIVE_INFINITY).forEach { budget ->
             assertFailsWith<IllegalArgumentException>("accepted $budget ms") {
                 FrameHudConfig(frameBudgetsMs = mapOf(IntervalId.Screen("feed") to budget))
@@ -29,7 +29,7 @@ class FrameHudConfigTest {
     }
 
     @Test
-    fun `a fallback refresh rate the frame budget cannot divide by is rejected`() {
+    fun `an invalid fallback refresh rate is rejected`() {
         listOf(0f, -60f, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY, Float.NaN).forEach { rate ->
             assertFailsWith<IllegalArgumentException>("accepted $rate Hz") {
                 FrameHudConfig(fallbackRefreshRateHz = rate)

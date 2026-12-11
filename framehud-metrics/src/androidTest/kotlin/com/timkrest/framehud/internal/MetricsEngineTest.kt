@@ -2,8 +2,10 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.timkrest.framehud.internal
 
+import android.app.Activity
 import android.app.Dialog
 import android.content.Context
+import android.view.Choreographer
 import android.view.Window
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -16,6 +18,9 @@ import com.timkrest.framehud.IntervalId
 import com.timkrest.framehud.shared.BlankActivity
 import com.timkrest.framehud.shared.await
 import com.timkrest.framehud.shared.awaitFrames
+import com.timkrest.framehud.shared.awaitUntil
+import com.timkrest.framehud.shared.drawFrames
+import com.timkrest.framehud.shared.pollFor
 import com.timkrest.framehud.shared.postFrames
 import com.timkrest.framehud.shared.runOnMain
 import kotlinx.coroutines.flow.first
@@ -60,12 +65,12 @@ class MetricsEngineTest {
     }
 
     @Test
-    fun thereAreNoStatsBeforeTheEngineStarts() {
+    fun thereAreNoStatsBeforeStart() {
         assertNull(await { engine.sessionStats() }, "an engine that never started answered")
     }
 
     @Test
-    fun theAggregatesStayReadableAfterStop() {
+    fun statsStayReadableAfterStop() {
         runOnMain { engine.start(context) }
         assertNotNull(await { engine.sessionStats() }, "nothing was collecting")
 
@@ -75,7 +80,7 @@ class MetricsEngineTest {
     }
 
     @Test
-    fun aMarkBegunBeforeTheFirstScreenSurvivesTheFocusSwapThatStartsCollection() {
+    fun aMarkSetBeforeTheFirstScreenIsKept() {
         runOnMain { engine.setMark(MARK) }
         runOnMain { engine.unbindWindow() }
         runOnMain { engine.start(context) }
@@ -87,7 +92,7 @@ class MetricsEngineTest {
     }
 
     @Test
-    fun settingTheSameMarkAgainLeavesTheIntervalRunning() {
+    fun settingTheSameMarkChangesNothing() {
         runOnMain { engine.start(context) }
         runOnMain { engine.setMark(MARK) }
         runOnMain { engine.setMark(MARK) }
@@ -97,7 +102,7 @@ class MetricsEngineTest {
     }
 
     @Test
-    fun aMarkEndedBeforeTheStartStillReachesListenersOnTheMetricsThread() {
+    fun aMarkEndedBeforeStartIsReported() {
         runOnMain { engine.setMark(MARK) }
         runOnMain { engine.setMark(null) }
         awaitMetricsThread()
@@ -107,7 +112,7 @@ class MetricsEngineTest {
     }
 
     @Test
-    fun onceTheScreenIsGoneItNamesTheNumbersItLeftBehindAndNothingElse() {
+    fun aGoneScreenNamesTheExportButNotNewMarks() {
         runOnMain { engine.start(context) }
         ActivityScenario.launch(BlankActivity::class.java).use { scenario ->
             scenario.onActivity { engine.bindWindow(it.window, screen = SCREEN, start = null) }
@@ -124,7 +129,7 @@ class MetricsEngineTest {
     }
 
     @Test
-    fun aScreenTheAppNamedItselfIsNoLongerActiveOnceItsWindowIsGone() {
+    fun aNamedScreenEndsWithItsWindow() {
         runOnMain { engine.start(context) }
         ActivityScenario.launch(BlankActivity::class.java).use { scenario ->
             runOnMain { engine.setScreen(SCREEN) }
@@ -141,7 +146,7 @@ class MetricsEngineTest {
     }
 
     @Test
-    fun aWindowTheAppHandsOverIsMeasuredAsAScreenOfItsOwn() {
+    fun aDialogIsMeasuredAsItsOwnScreen() {
         runOnMain { engine.start(context) }
         ActivityScenario.launch(BlankActivity::class.java).use { scenario ->
             scenario.onActivity { engine.bindWindow(it.window, screen = SCREEN, start = null) }
@@ -167,7 +172,7 @@ class MetricsEngineTest {
     }
 
     @Test
-    fun aWindowTheAppTakesBackStopsCounting() {
+    fun aForgottenWindowStopsCounting() {
         runOnMain { engine.start(context) }
         ActivityScenario.launch(BlankActivity::class.java).use { scenario ->
             scenario.onActivity { engine.bindWindow(it.window, screen = SCREEN, start = null) }
@@ -196,7 +201,7 @@ class MetricsEngineTest {
     }
 
     @Test
-    fun whatTheAppWritesToACounterReachesTheReadingsThePanelCollects() {
+    fun aCounterValueReachesTheReadings() {
         engine.counter(COUNTER).set(7)
         runOnMain { engine.start(context) }
         ActivityScenario.launch(BlankActivity::class.java).use { scenario ->
@@ -210,7 +215,7 @@ class MetricsEngineTest {
     }
 
     @Test
-    fun anEngineConfiguredBeforeTheStartRunsNoMetricsThread() {
+    fun noThreadRunsBeforeStart() {
         engine.reset()
         runOnMain { engine.applyConfig(config) }
 
@@ -223,7 +228,7 @@ class MetricsEngineTest {
     }
 
     @Test
-    fun renamingTheMetricsThreadRetiresTheOldOne() {
+    fun renamingTheThreadStopsTheOldOne() {
         runOnMain { engine.start(context) }
         assertNotNull(await { engine.sessionStats() }, "nothing was collecting")
 
@@ -240,7 +245,7 @@ class MetricsEngineTest {
     }
 
     @Test
-    fun aFailureOfItsOwnReachesListenersOnceForEachCallItFailedIn() {
+    fun anInternalFailureIsReportedOncePerCall() {
         runOnMain { engine.start(context) }
 
         engine.onInternalFailure(FAILED_AT, NoSuchMethodError())
@@ -253,7 +258,7 @@ class MetricsEngineTest {
     }
 
     @Test
-    fun aResetLetsTheSameFailureBeHeardAgain() {
+    fun aResetReportsTheFailureAgain() {
         runOnMain { engine.start(context) }
         engine.onInternalFailure(FAILED_AT, NoSuchMethodError())
         awaitMetricsThread()
@@ -265,6 +270,67 @@ class MetricsEngineTest {
         assertEquals(2, events.filterIsInstance<FrameHudEvent.InternalFailure>().size, "$events")
     }
 
+    @Test
+    fun aFrozenFrameKeepsItsScreenAfterARename() {
+        val frozen = frozenFrameReportedAfter { engine.setScreen(NEXT_SCREEN) }
+
+        assertEquals(SCREEN, frozen.screen)
+    }
+
+    @Test
+    fun aFrozenFrameKeepsItsScreenAfterItCloses() {
+        val frozen = frozenFrameReportedAfter { activity ->
+            engine.unbindWindow()
+            engine.bindWindow(activity.window, screen = NEXT_SCREEN, start = null)
+        }
+
+        assertEquals(SCREEN, frozen.screen)
+    }
+
+    @Test
+    fun aFrozenFrameKeepsItsMark() {
+        runOnMain { engine.setMark(MARK) }
+
+        val frozen = frozenFrameReportedAfter { engine.setMark(null) }
+
+        assertEquals(MARK, frozen.mark)
+    }
+
+    @Test
+    fun aFrozenFrameKeepsItsContext() {
+        runOnMain { engine.setContext(mapOf("ab" to "before")) }
+
+        val frozen = frozenFrameReportedAfter { engine.setContext(mapOf("ab" to "after")) }
+
+        assertEquals(mapOf("ab" to "before"), frozen.context)
+    }
+
+    private fun frozenFrameReportedAfter(change: (Activity) -> Unit): FrameHudEvent.FrozenFrames {
+        config = config.copy(metricsThrottleIntervalMs = SAMPLED_AFTER_THE_CHANGE_MS)
+        runOnMain { engine.start(context) }
+        return ActivityScenario.launch(BlankActivity::class.java).use { scenario ->
+            scenario.drawFrames(DRAWN_FRAMES)
+            scenario.onActivity { engine.bindWindow(it.window, screen = SCREEN, start = null) }
+            scenario.onActivity { it.window.postFrozenFrame() }
+            assertTrue(
+                awaitUntil { await { engine.sessionStats() }?.frozenFrames == 1 },
+                "the frozen frame was not counted",
+            )
+
+            scenario.onActivity(change)
+
+            val reported = pollFor { events.filterIsInstance<FrameHudEvent.FrozenFrames>().firstOrNull() }
+            assertNotNull(reported, "the frozen frame was not reported, got $events")
+        }
+    }
+
+    private fun Window.postFrozenFrame() {
+        Choreographer.getInstance().postFrameCallback {
+            Thread.sleep(FROZEN_MS)
+            decorView.invalidate()
+        }
+    }
+
     private fun awaitMetricsThread() {
         assertNotNull(await { engine.sessionStats() }, "the metrics thread never answered")
     }
@@ -274,9 +340,12 @@ class MetricsEngineTest {
 
         const val MARK = "scroll"
         const val SCREEN = "checkout"
+        const val NEXT_SCREEN = "receipt"
         const val WINDOW = "checkout/promo"
         const val COUNTER = "decode queue"
         const val DRAWN_FRAMES = 20
+        const val FROZEN_MS = 800L
+        const val SAMPLED_AFTER_THE_CHANGE_MS = 3_000L
         const val FAILED_AT = "reading frame metrics"
         const val FAILED_AT_ANOTHER_CALL = "sampling the main thread"
     }

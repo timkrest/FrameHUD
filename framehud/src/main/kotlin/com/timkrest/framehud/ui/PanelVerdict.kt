@@ -21,7 +21,7 @@ internal fun panelVerdict(phases: FramePhases, jankPercent: Float, isEmulator: B
     val worst = worstPhase(phases, isEmulator)
     return PanelVerdict.Attention(
         phaseLabel = worst.label,
-        phaseAvgMs = worst.select(phases).average,
+        phaseAvgMs = worst.select(phases).averageMs,
         isSevere = severity == JankSeverity.SEVERE,
     )
 }

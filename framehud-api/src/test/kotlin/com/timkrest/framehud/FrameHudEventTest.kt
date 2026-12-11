@@ -10,19 +10,19 @@ import kotlin.test.assertTrue
 class FrameHudEventTest {
 
     @Test
-    fun `a first frame names the screen and time to display`() {
+    fun `a first frame summary has the screen and time`() {
         val event = FrameHudEvent.FirstFrame.of(timeToDisplayMs = 123.45f, screen = "MainActivity")
         assertEquals("MainActivity: first frame in 123.4 ms", event.summary)
     }
 
     @Test
-    fun `a usable frame names the screen and time to usable`() {
+    fun `a usable frame summary has the screen and time`() {
         val event = FrameHudEvent.UsableFrame.of(timeToUsableMs = 850.54f, screen = "checkout")
         assertEquals("checkout: usable in 850.5 ms", event.summary)
     }
 
     @Test
-    fun `a finished screen is summed up in one line`() {
+    fun `a screen summary fits one line`() {
         val event = FrameHudEvent.ScreenEnded.of(stats = stats(), screen = "MainActivity")
         assertEquals(
             "MainActivity: 120 frames in 2.0s, jank 7.5%, lost 240 ms, p95 18.0 ms, frozen 1",
@@ -31,20 +31,20 @@ class FrameHudEventTest {
     }
 
     @Test
-    fun `a suspect measurement adds a note to the summary`() {
+    fun `a suspect measurement is noted in the summary`() {
         val suspect = stats(confidence = MeasurementConfidence.of(listOf(ConfidenceIssue.Emulator)))
         val event = FrameHudEvent.ScreenEnded.of(stats = suspect, screen = "MainActivity")
         assertTrue(event.summary.endsWith("(suspect measurement)"))
     }
 
     @Test
-    fun `a jank burst carries the diagnosis`() {
+    fun `a jank burst summary has the diagnosis`() {
         val event = FrameHudEvent.JankBurst.of(diagnosis = diagnosis(), screen = "Feed", mark = null)
         assertEquals("Feed: jank 25.0%, worst 42.0 ms of 16.7 ms — cpu bound, 19.3 ms per frame", event.summary)
     }
 
     @Test
-    fun `a summary opens with the screen, the mark and the context, in that order`() {
+    fun `a summary starts with screen, mark and context`() {
         fun originOf(screen: String?, mark: String?, context: Map<String, String> = emptyMap()) =
             FrameHudEvent.FrozenFrames.of(count = 2, screen = screen, mark = mark, context = context).summary
 
@@ -63,7 +63,7 @@ class FrameHudEventTest {
     }
 
     @Test
-    fun `summaries keep their dots on a comma locale`() {
+    fun `summaries use dots in any locale`() {
         val previous = Locale.getDefault()
         Locale.setDefault(Locale.GERMANY)
         try {

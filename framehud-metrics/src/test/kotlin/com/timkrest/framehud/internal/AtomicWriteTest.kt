@@ -15,7 +15,7 @@ class AtomicWriteTest {
     private val directory = createTempDirectory().toFile()
 
     @Test
-    fun `a write reaches a file under a directory no one has created yet`() {
+    fun `a write creates missing directories`() {
         val file = File(directory, "framehud/history.json")
 
         writeAtomically(file, "written".encodeToByteArray())
@@ -24,7 +24,7 @@ class AtomicWriteTest {
     }
 
     @Test
-    fun `a write that cannot start leaves the file as it was`() {
+    fun `a failed write keeps the old file`() {
         val file = File(directory, "baseline.json").apply { writeText("kept") }
         File("${file.path}.writing").apply {
             mkdirs()
@@ -37,21 +37,21 @@ class AtomicWriteTest {
     }
 
     @Test
-    fun `a file an older build left half written is replaced by the copy beside it`() {
+    fun `a backup from an older version is restored`() {
         val file = File(directory, "baseline.json").apply { writeText("half a base") }
         File("${file.path}.bak").writeText("the last good copy")
 
-        restoreInterruptedWrite(file)
+        restoreAtomicFileBackup(file)
 
         assertEquals("the last good copy", file.readText())
         assertFalse(File("${file.path}.bak").exists())
     }
 
     @Test
-    fun `a file with no copy beside it is left as it is`() {
+    fun `without a backup the file is kept`() {
         val file = File(directory, "baseline.json").apply { writeText("what was written") }
 
-        restoreInterruptedWrite(file)
+        restoreAtomicFileBackup(file)
 
         assertEquals("what was written", file.readText())
     }

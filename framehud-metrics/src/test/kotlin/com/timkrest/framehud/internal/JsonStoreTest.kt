@@ -12,7 +12,7 @@ class JsonStoreTest {
     private val directory = createTempDirectory().toFile()
 
     @Test
-    fun `a copy that cannot be moved back is not read as no file`() {
+    fun `a backup that cannot be restored is an error`() {
         val file = File(directory, "baseline.json").apply {
             mkdirs()
             File(this, "held").writeText("what stops the move")

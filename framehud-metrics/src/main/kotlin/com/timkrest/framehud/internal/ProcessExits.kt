@@ -11,7 +11,6 @@ import androidx.annotation.AnyThread
 import androidx.annotation.RequiresApi
 import androidx.annotation.WorkerThread
 
-/** Leaves the shown state with the system while the process lives, and reads it back once it has died. */
 @AnyThread
 internal class ProcessExits(post: (task: () -> Unit) -> Boolean) {
 

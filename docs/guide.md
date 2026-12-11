@@ -112,8 +112,9 @@ out.
 
 ## Jank events
 
-You get one event per jank burst, not one per frame, with the cause already worked out. The default
-listener writes to logcat.
+You get one event per jank burst, not one per frame, with the cause already worked out. A burst is
+late frames filling 5% of `metricsSampleWindowFrames`, 6 of the default 120, and it ends with its
+screen. The default listener writes to logcat.
 
 ```kotlin
 FrameHud.config = FrameHud.config.copy(
@@ -161,7 +162,7 @@ lifecycleScope.launch {
 Incidents also land in the session export, worst case first: the HTML report draws each kept window
 with the trigger marked on the chart, and the JSON carries the diagnosis, how often the case
 happened, the window stats and every frame in it. Only the worst cases are kept, and `reset` clears
-them.
+them. An incident read before its window is full shows the frames it has so far and keeps filling.
 
 ## Perfetto flight recorder
 
@@ -276,6 +277,7 @@ dialog.setOnDismissListener { FrameHud.forgetWindow(dialog.window!!) }
 Its frames count towards the session and towards that screen, so it stands next to the activity
 screens in `screens()`, in both reports and in the baseline comparison. The live panel readings,
 marks and jank events stay with the activity, because that is the window the panel draws over.
+Hiding FrameHUD forgets every window handed over, so hand them over again after `show()`.
 
 ## Screen history
 
@@ -344,7 +346,7 @@ Leaving or renaming the screen clears the mark, so a gesture never spills into t
 ## Measurement context
 
 `FrameHud.context` keeps a few `key=value` pairs next to the screen and the mark: a UI variant, an
-action, a test scenario. Every event carries the pairs set at the moment it fired, and exports
+action, a test scenario. Every event carries the pairs set at the moment it happened, and exports
 retain them, so a report says where jank happened and under which conditions.
 
 ```kotlin
@@ -591,7 +593,8 @@ that moment. FrameHUD leaves those two with the system as they change, through
 on the run when a later process reads the history and writes it back to the file. The system keeps
 one such summary per process: an app that leaves its own there loses it while runs are kept. A
 process that ended in the background has no screen, and a run killed before it first left the
-foreground has no record to carry its exit.
+foreground has no record to carry its exit. The summary holds 128 bytes: a mark that does not fit is
+left out first, then the screen.
 
 An ANR also keeps `mainThreadStack`: the main thread's frames from the trace the system dumped, top
 first, with the lock it waited on when there was one.
@@ -676,7 +679,7 @@ failing test keeps its own error. Session totals outlive the panel, so the numbe
 
 With no arguments the rule allows 5% jank and no frozen frame. A test that draws no frame at all
 fails with `no frames were collected`, so a class that mixes UI tests with others marks the others
-`@SkipJankDetection`.
+`@SkipJankDetection`. `Float.POSITIVE_INFINITY` or `Int.MAX_VALUE` turns a single limit off.
 
 A threshold whose figure a confidence issue taints cannot pass or fail honestly, so the gate calls
 the run inconclusive and reports both the figure and the issue. The default `OnInconclusive.FAIL`
@@ -787,6 +790,8 @@ share the report, hand a dialog window over to be measured, or switch the flight
 ask a Perfetto trace to keep what it holds.
 
 ## Versioning
+
+Every FrameHUD artifact in a configuration resolves to one version, the newest any of them asks for.
 
 Before 1.0 the public API can change in a minor release; the changelog says what to write instead.
 

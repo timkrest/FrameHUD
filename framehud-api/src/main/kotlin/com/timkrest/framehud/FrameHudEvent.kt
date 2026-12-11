@@ -9,24 +9,14 @@ import java.util.Locale
 
 public sealed interface FrameHudEvent {
 
-    /** Screen in focus when the event fired: `FrameHud.screen` when set, the fragment or activity class otherwise. */
     public val screen: String?
 
-    /** Interaction open when the event fired, from `FrameHud.mark`. */
     public val mark: String?
 
-    /** Measurement context pairs set when the event fired, from `FrameHud.context`. */
     public val context: Map<String, String>
 
-    /** One line ready for a log, a notification or a test failure message. */
     public val summary: String
 
-    /**
-     * Emitted at most once for each Activity instance, and only on API 29+, where
-     * `onActivityPreCreated` provides a start timestamp before `onCreate`. [timeToDisplayMs] spans
-     * that callback and the end of the first frame. The frame itself is not included in rolling or
-     * session stats.
-     */
     @ConsistentCopyVisibility
     public data class FirstFrame private constructor(
         val timeToDisplayMs: Float,
@@ -34,7 +24,6 @@ public sealed interface FrameHudEvent {
         override val context: Map<String, String>,
     ) : FrameHudEvent {
 
-        /** Always null. */
         override val mark: String? get() = null
 
         override val summary: String get() = formatInvariant("%s: first frame in %.1f ms", origin(), timeToDisplayMs)
@@ -53,13 +42,6 @@ public sealed interface FrameHudEvent {
         }
     }
 
-    /**
-     * Emitted at most once per measured screen, after the app reported it usable and the next
-     * frame was displayed. [timeToUsableMs] spans the start of that screen and the end of that
-     * frame: a new Activity starts at its creation, before `onCreate` on API 29+ and at
-     * `super.onCreate` below, any other screen when its measurement began. The frame counts in
-     * rolling and session stats unless it is also the first draw, which does not.
-     */
     @ConsistentCopyVisibility
     public data class UsableFrame private constructor(
         val timeToUsableMs: Float,
@@ -67,7 +49,6 @@ public sealed interface FrameHudEvent {
         override val context: Map<String, String>,
     ) : FrameHudEvent {
 
-        /** Always null. */
         override val mark: String? get() = null
 
         override val summary: String get() = formatInvariant("%s: usable in %.1f ms", origin(), timeToUsableMs)
@@ -88,7 +69,6 @@ public sealed interface FrameHudEvent {
 
     public sealed interface IncidentTrigger : FrameHudEvent
 
-    /** The rolling window crossed [JankSeverity.WARNING]. Sent once per burst, not per frame. */
     @ConsistentCopyVisibility
     public data class JankBurst private constructor(
         val diagnosis: JankDiagnosis,
@@ -114,7 +94,6 @@ public sealed interface FrameHudEvent {
         }
     }
 
-    /** Frames over [IntervalStats.FROZEN_FRAME_MS] seen since the previous sample. */
     @ConsistentCopyVisibility
     public data class FrozenFrames private constructor(
         val count: Int,
@@ -166,10 +145,6 @@ public sealed interface FrameHudEvent {
         }
     }
 
-    /**
-     * Collection ended because the screen paused, was replaced, renamed, or FrameHud was disabled.
-     * [stats] cover only the frames drawn on that screen.
-     */
     @ConsistentCopyVisibility
     public data class ScreenEnded private constructor(
         val stats: IntervalStats,
@@ -177,7 +152,6 @@ public sealed interface FrameHudEvent {
         override val context: Map<String, String>,
     ) : FrameHudEvent {
 
-        /** Always null. */
         override val mark: String? get() = null
 
         override val summary: String get() = stats.summarize(origin())
@@ -196,10 +170,6 @@ public sealed interface FrameHudEvent {
         }
     }
 
-    /**
-     * An interaction ended because `FrameHud.mark` was cleared or its screen went away. [stats]
-     * contain only frames drawn while the mark was active.
-     */
     @ConsistentCopyVisibility
     public data class MarkEnded private constructor(
         val stats: IntervalStats,
@@ -225,11 +195,6 @@ public sealed interface FrameHudEvent {
         }
     }
 
-    /**
-     * FrameHUD caught a failure of its own while it did [what], and went on measuring without
-     * whatever that call would have given. Emitted once per [what] until `FrameHud.reset()`; the
-     * stack trace reaches logcat every time, where it happened.
-     */
     @ConsistentCopyVisibility
     public data class InternalFailure private constructor(
         val what: String,
@@ -259,7 +224,6 @@ public sealed interface FrameHudEvent {
     }
 }
 
-/** Every listener shares one thread with collection, so a slow [onEvent] costs readings. */
 public fun interface FrameHudEventListener {
     @WorkerThread
     public fun onEvent(event: FrameHudEvent)

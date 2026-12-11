@@ -9,12 +9,6 @@ import org.junit.rules.TestWatcher
 import org.junit.runner.Description
 import java.util.concurrent.CountDownLatch
 
-/**
- * Clears the screen, mark, context and baseline override that outlive a test, on top of what
- * [FrameHud.reset] clears, before and after each one. Writes the main-thread properties on the
- * main thread, whichever thread the test runs on. Ending a mark a test left open reaches event
- * listeners, so a rule that installs one belongs inside this one.
- */
 public class FrameHudResetRule : TestWatcher() {
 
     override fun starting(description: Description): Unit = clear()

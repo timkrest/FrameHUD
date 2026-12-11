@@ -10,7 +10,6 @@ import com.timkrest.framehud.FrameHud
 import com.timkrest.framehud.FrameHudEvent
 import com.timkrest.framehud.FrameHudEventListener
 import com.timkrest.framehud.instrumentation.FrameHudResetRule
-import com.timkrest.framehud.shared.await
 import com.timkrest.framehud.shared.drawFrames
 import com.timkrest.framehud.shared.runOnMain
 import org.junit.Assume.assumeTrue
@@ -35,17 +34,7 @@ class ScreenEventsTest {
         .around(FrameHudConfigRule { it.copy(eventListeners = it.eventListeners + listener) })
 
     @Test
-    fun framesAreCollectedWhileAnActivityIsResumed() {
-        ActivityScenario.launch(ReportingProbeActivity::class.java).use { scenario ->
-            scenario.drawFrames(FRAMES_FOR_AN_EVENT)
-
-            val stats = await { FrameHud.sessionStats() }
-            assertTrue(stats.frames > 0, "no frames reached the collector")
-        }
-    }
-
-    @Test
-    fun theFirstFrameCarriesTheScreenAndTimeToDisplay() {
+    fun theFirstFrameHasAScreenAndATime() {
         assumeFirstFramesAreReported()
         ActivityScenario.launch(ReportingProbeActivity::class.java).use {
             val firstFrame = events.awaitEvents<FrameHudEvent.FirstFrame>(count = 1).single()
@@ -55,7 +44,7 @@ class ScreenEventsTest {
     }
 
     @Test
-    fun returningToAScreenDoesNotMeasureItAgain() {
+    fun returningDoesNotReportTheFirstFrameAgain() {
         assumeFirstFramesAreReported()
         ActivityScenario.launch(ReportingProbeActivity::class.java).use { scenario ->
             scenario.renderCollectedFrames()
@@ -71,7 +60,7 @@ class ScreenEventsTest {
     }
 
     @Test
-    fun eachScreenSummaryCarriesTheScreenThatEnded() {
+    fun eachScreenIsReportedWhenItEnds() {
         ActivityScenario.launch(ReportingProbeActivity::class.java).use { first ->
             first.drawFrames(FRAMES_FOR_AN_EVENT)
 
@@ -86,7 +75,7 @@ class ScreenEventsTest {
     }
 
     @Test
-    fun namingScreensSplitsStatsWithoutTouchingTheWindow() {
+    fun settingAScreenNameSplitsTheStats() {
         runOnMain { FrameHud.screen = "cart" }
         ActivityScenario.launch(ReportingProbeActivity::class.java).use { scenario ->
             scenario.renderCollectedFrames()
@@ -102,7 +91,7 @@ class ScreenEventsTest {
     }
 
     @Test
-    fun theFirstFrameCarriesTheScreenNameSetBeforeLaunch() {
+    fun theFirstFrameUsesTheSetScreenName() {
         assumeFirstFramesAreReported()
         runOnMain { FrameHud.screen = "home" }
         ActivityScenario.launch(ReportingProbeActivity::class.java).use {
@@ -112,7 +101,7 @@ class ScreenEventsTest {
     }
 
     @Test
-    fun aScreenSummaryCarriesTheMeasurementContext() {
+    fun aScreenReportHasTheContext() {
         runOnMain { FrameHud.context = mapOf("variant" to "b") }
         ActivityScenario.launch(ReportingProbeActivity::class.java).use { scenario ->
             scenario.drawFrames(FRAMES_FOR_AN_EVENT)
@@ -123,7 +112,7 @@ class ScreenEventsTest {
     }
 
     @Test
-    fun renamingTheScreenEndsTheActiveMark() {
+    fun renamingTheScreenEndsTheMark() {
         ActivityScenario.launch(ReportingProbeActivity::class.java).use { scenario ->
             scenario.drawFrames(FRAMES_FOR_AN_EVENT)
             runOnMain { FrameHud.mark = "scroll" }

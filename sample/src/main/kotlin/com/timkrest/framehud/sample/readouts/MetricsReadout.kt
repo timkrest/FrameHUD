@@ -28,7 +28,7 @@ fun MetricsReadout(modifier: Modifier = Modifier) {
         SampleLine(label = "jank", value = formatPercent(metrics.window.jankPercent))
         SampleLine(
             label = "${phases.bottleneckStage.readable()} bound",
-            value = formatMs(phases.bottleneck.average),
+            value = formatMs(phases.bottleneck.averageMs),
         )
         SampleNote(text = diagnosis.summary)
         SampleNote(text = "Last event: ${lastEvent?.summary ?: "none yet"}")

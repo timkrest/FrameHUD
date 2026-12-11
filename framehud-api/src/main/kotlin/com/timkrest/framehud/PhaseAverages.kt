@@ -4,29 +4,17 @@ package com.timkrest.framehud
 
 import androidx.compose.runtime.Immutable
 
-/**
- * Milliseconds an average frame of one interval spent in each phase, the phases [FramePhases]
- * describes. That type breaks down the last frames drawn; this breaks down every frame a session,
- * a screen or a mark collected.
- *
- * The stages overlap, so [total] is not their sum and sustained throughput is limited by
- * [bottleneckStage].
- */
 @Immutable
 @ConsistentCopyVisibility
 public data class PhaseAverages private constructor(
-    /** Vsync signal to the frame actually starting. Grows when the main thread is busy elsewhere. */
     val unknownDelay: Float,
     val input: Float,
     val animation: Float,
     val layout: Float,
     val draw: Float,
-    /** Display list sync to the render thread, plus bitmap upload to GPU textures. */
     val sync: Float,
     val commandIssue: Float,
-    /** Waiting for the GPU to finish the previous frame, then presenting this one. */
     val swapBuffers: Float,
-    /** Null until `FrameMetrics` reports GPU time: it needs API 31+ and a driver that supports it. */
     val gpu: Float?,
     val total: Float,
 ) {

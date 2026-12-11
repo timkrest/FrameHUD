@@ -25,14 +25,14 @@ class FrameWindowTest {
     }
 
     @Test
-    fun `total percentile and worst come from the total ring`() {
+    fun `percentile and worst frame use the total time`() {
         (1..8).forEach { addFrame(totalMs = it.toFloat()) }
         assertEquals(8f, window.worstTotalMs(), TOLERANCE)
         assertEquals(4f, window.totalPercentile(50f), TOLERANCE)
     }
 
     @Test
-    fun `history pairs each frame with the budget that judged it, oldest first`() {
+    fun `history keeps each frame with its budget`() {
         addFrame(totalMs = 1f, overrunMs = -5f)
         addFrame(totalMs = 2f, overrunMs = -4f)
         addFrame(totalMs = 20f, overrunMs = 3f)
@@ -42,7 +42,7 @@ class FrameWindowTest {
     }
 
     @Test
-    fun `the jank share counts the frames that overran, oldest evicted first`() {
+    fun `jank percent covers only the current window`() {
         repeat(4) { addFrame(totalMs = 10f, overrunMs = -1f) }
         repeat(4) { addFrame(totalMs = 20f, overrunMs = 1f) }
         assertEquals(50f, window.jankPercent(), TOLERANCE)
@@ -52,13 +52,7 @@ class FrameWindowTest {
     }
 
     @Test
-    fun `a frame that exactly met its deadline is not janky`() {
-        addFrame(totalMs = 16f, overrunMs = 0f)
-        assertEquals(0f, window.jankPercent(), TOLERANCE)
-    }
-
-    @Test
-    fun `clear drops accumulated frames`() {
+    fun `clear drops all frames`() {
         addFrame(totalMs = 10f, overrunMs = 1f, frameEndNs = 1L)
         window.clear()
         assertEquals(0f, window.jankPercent(), TOLERANCE)

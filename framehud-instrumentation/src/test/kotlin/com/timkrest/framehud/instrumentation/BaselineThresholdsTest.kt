@@ -29,7 +29,7 @@ class BaselineThresholdsTest {
     }
 
     @Test
-    fun `growth past the allowed percentage fails and names both figures`() {
+    fun `growth over the limit fails and shows both values`() {
         val verdict = BaselineThresholds().verdict(TAG, comparisonOf(baseline = 10f, current = 12f), session())
 
         val failed = assertIs<GateVerdict.Fail>(verdict)
@@ -37,28 +37,28 @@ class BaselineThresholdsTest {
     }
 
     @Test
-    fun `growth inside the allowed percentage passes`() {
+    fun `growth under the limit passes`() {
         val verdict = BaselineThresholds().verdict(TAG, comparisonOf(baseline = 10f, current = 10.9f), session())
 
         assertIs<GateVerdict.Pass>(verdict)
     }
 
     @Test
-    fun `a fraction of a millisecond is noise, however large a share of the baseline it is`() {
+    fun `a change under half a millisecond is noise`() {
         val verdict = BaselineThresholds().verdict(TAG, comparisonOf(baseline = 0.4f, current = 0.8f), session())
 
         assertIs<GateVerdict.Pass>(verdict)
     }
 
     @Test
-    fun `a metric the baseline reports as zero fails on the absolute change alone`() {
+    fun `growth from zero fails`() {
         val verdict = BaselineThresholds().verdict(TAG, comparisonOf(baseline = 0f, current = 4f), session())
 
         assertIs<GateVerdict.Fail>(verdict)
     }
 
     @Test
-    fun `the failure names the phase that grew the most`() {
+    fun `a failure names the phase that grew most`() {
         val comparison = comparisonOf(
             baseline = 10f,
             current = 14f,
@@ -71,7 +71,7 @@ class BaselineThresholdsTest {
     }
 
     @Test
-    fun `a regression a confidence issue taints is inconclusive`() {
+    fun `a tainted regression is inconclusive`() {
         val tainted = session(issues = listOf(ConfidenceIssue.ThermalThrottling.of(ThermalLevel.SEVERE)))
 
         val verdict = BaselineThresholds().verdict(TAG, comparisonOf(baseline = 10f, current = 12f), tainted)
@@ -81,7 +81,7 @@ class BaselineThresholdsTest {
     }
 
     @Test
-    fun `a regression on a metric a noisy run measured cleanly fails in every mode`() {
+    fun `a clean regression fails in every mode`() {
         val issues = listOf(ConfidenceIssue.RefreshRateChanged.of(setOf(60, 120)))
         val thresholds = BaselineThresholds(metrics = setOf(BaselineMetric.P95_MS))
         val comparison = comparisonOf(baseline = 10f, current = 12f, currentIssues = issues)
@@ -94,7 +94,7 @@ class BaselineThresholdsTest {
     }
 
     @Test
-    fun `a baseline recorded elsewhere is inconclusive rather than a verdict`() {
+    fun `a baseline from another device is inconclusive`() {
         val comparison = BaselineComparison.OtherEnvironment.of(recorded = ENVIRONMENT, current = OTHER_ENVIRONMENT)
 
         val verdict = BaselineThresholds().verdict(TAG, comparison, session())
@@ -103,14 +103,14 @@ class BaselineThresholdsTest {
     }
 
     @Test
-    fun `a baseline that never saw this session is inconclusive`() {
+    fun `a baseline without a session is inconclusive`() {
         val verdict = BaselineThresholds().verdict(TAG, BaselineComparison.Compared.of(emptyList()), session())
 
         assertContains(assertIs<GateVerdict.Inconclusive>(verdict).message, "no session")
     }
 
     @Test
-    fun `a metric left out of the comparison is inconclusive, even when the rest passed`() {
+    fun `a metric that was not compared is inconclusive`() {
         val thresholds = BaselineThresholds(metrics = setOf(BaselineMetric.P95_MS, BaselineMetric.JANK_PERCENT))
         val comparison = comparisonOf(baseline = 10f, current = 10f, currentBudgetMs = 8f)
 
@@ -123,7 +123,7 @@ class BaselineThresholdsTest {
     }
 
     @Test
-    fun `a chosen metric this run measured tainted is inconclusive, even when the rest passed`() {
+    fun `a tainted metric is inconclusive even when the rest pass`() {
         val issues = listOf(ConfidenceIssue.RefreshRateChanged.of(setOf(60, 120)))
         val thresholds =
             BaselineThresholds(metrics = setOf(BaselineMetric.P95_MS, BaselineMetric.LOST_TIME_MS_PER_FRAME))
@@ -145,7 +145,7 @@ class BaselineThresholdsTest {
     }
 
     @Test
-    fun `a run with no chosen metric to compare is inconclusive, and the message names each`() {
+    fun `with nothing to compare the message names each metric`() {
         val thresholds =
             BaselineThresholds(metrics = setOf(BaselineMetric.JANK_PERCENT, BaselineMetric.LOST_TIME_MS_PER_FRAME))
         val comparison = comparisonOf(baseline = 10f, current = 10f, currentBudgetMs = 8f)
@@ -157,7 +157,7 @@ class BaselineThresholdsTest {
     }
 
     @Test
-    fun `a threshold that cannot judge growth is refused at construction`() {
+    fun `an invalid growth limit is rejected`() {
         assertFailsWith<IllegalArgumentException> { BaselineThresholds(maxRelativeIncreasePercent = Float.NaN) }
         assertFailsWith<IllegalArgumentException> { BaselineThresholds(maxRelativeIncreasePercent = -1f) }
         assertFailsWith<IllegalArgumentException> { BaselineThresholds(metrics = emptySet()) }

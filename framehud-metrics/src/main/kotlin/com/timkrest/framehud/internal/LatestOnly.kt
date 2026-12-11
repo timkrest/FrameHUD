@@ -5,7 +5,6 @@ package com.timkrest.framehud.internal
 import androidx.annotation.AnyThread
 import java.util.concurrent.atomic.AtomicReference
 
-/** Delivers only the newest of the values offered while a delivery waits its turn. */
 @AnyThread
 internal class LatestOnly<T : Any>(
     private val post: (task: () -> Unit) -> Boolean,
