@@ -6,7 +6,6 @@ import androidx.annotation.WorkerThread
 import com.timkrest.framehud.ConfidenceIssue
 import com.timkrest.framehud.MeasurementConfidence
 import com.timkrest.framehud.ThermalLevel
-import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -16,7 +15,6 @@ internal class ConfidenceTracker(private val isEmulator: Boolean) {
     private var refreshRatesHz = IntArray(REFRESH_RATES_BEFORE_GROWING)
     private var refreshRatesSeen = 0
     private var worstThrottlingLevel: ThermalLevel? = null
-    private var longestListenerCallMs: Float? = null
     private var sawPowerSaveMode = false
     private var lowestBatteryPercent: Int? = null
 
@@ -37,10 +35,6 @@ internal class ConfidenceTracker(private val isEmulator: Boolean) {
         if (current == null || level > current) worstThrottlingLevel = level
     }
 
-    fun addSlowListener(callMs: Float) {
-        longestListenerCallMs = max(longestListenerCallMs ?: 0f, callMs)
-    }
-
     fun addBattery(sample: BatterySample) {
         sawPowerSaveMode = sawPowerSaveMode || sample.powerSaveMode
         val level = sample.levelPercent ?: return
@@ -50,7 +44,6 @@ internal class ConfidenceTracker(private val isEmulator: Boolean) {
     fun confidence(frames: Int, droppedReports: Int): MeasurementConfidence = MeasurementConfidence.of(
         buildList {
             if (droppedReports > 0) add(ConfidenceIssue.DroppedReports.of(droppedReports))
-            longestListenerCallMs?.let { add(ConfidenceIssue.SlowListener.of(it)) }
             worstThrottlingLevel?.let { add(ConfidenceIssue.ThermalThrottling.of(it)) }
             val lowest = lowestBatteryPercent
             if (sawPowerSaveMode || (lowest != null && lowest <= SYSTEM_LOW_BATTERY_WARNING_PERCENT)) {
@@ -67,7 +60,6 @@ internal class ConfidenceTracker(private val isEmulator: Boolean) {
     fun clear() {
         refreshRatesSeen = 0
         worstThrottlingLevel = null
-        longestListenerCallMs = null
         sawPowerSaveMode = false
         lowestBatteryPercent = null
     }

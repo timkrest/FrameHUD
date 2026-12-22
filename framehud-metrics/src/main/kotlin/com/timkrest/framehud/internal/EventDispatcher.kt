@@ -10,12 +10,12 @@ import com.timkrest.framehud.FrameHudEventListener
 import com.timkrest.framehud.IntervalStats
 import com.timkrest.framehud.JankDiagnosis
 import com.timkrest.framehud.ThermalLevel
+import java.util.concurrent.Executor
 
 @WorkerThread
 internal class EventDispatcher(
-    private val clock: MetricsClock,
     private val config: () -> FrameHudConfig,
-    private val onSlowListener: (callMs: Float) -> Unit,
+    private val delivery: Executor,
 ) {
 
     var isInBurst: Boolean = false
@@ -138,25 +138,21 @@ internal class EventDispatcher(
     }
 
     private fun List<FrameHudEventListener>.emit(event: FrameHudEvent) {
-        forEach { listener ->
-            val startNs = clock.nanoTime()
-            try {
-                listener.onEvent(event)
-            } catch (e: Exception) {
-                warnAbout(listener, event, e)
-            } catch (e: LinkageError) {
-                warnAbout(listener, event, e)
-            }
-            val elapsedMs = (clock.nanoTime() - startNs) / NS_PER_MS
-            if (elapsedMs > SLOW_LISTENER_THRESHOLD_MS) onSlowListener(elapsedMs)
+        if (isEmpty()) return
+        delivery.execute { forEach { it.receive(event) } }
+    }
+
+    private fun FrameHudEventListener.receive(event: FrameHudEvent) {
+        try {
+            onEvent(event)
+        } catch (e: Exception) {
+            warnAbout(this, event, e)
+        } catch (e: LinkageError) {
+            warnAbout(this, event, e)
         }
     }
 
     private fun warnAbout(listener: FrameHudEventListener, event: FrameHudEvent, thrown: Throwable) {
         Log.w(LOG_TAG, "Listener ${listener.javaClass.name} threw on $event", thrown)
-    }
-
-    private companion object {
-        const val SLOW_LISTENER_THRESHOLD_MS = 50f
     }
 }

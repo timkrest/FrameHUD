@@ -109,8 +109,6 @@ internal class FrameAggregator(
 
     fun addBattery(sample: BatterySample) = accumulators.addBattery(sample)
 
-    fun addSlowListener(callMs: Float) = accumulators.addSlowListener(callMs)
-
     fun onTick() {
         incidents.onTick()
         if (isDrainingToIdle) maybeEmit() else refreshLiveSession()

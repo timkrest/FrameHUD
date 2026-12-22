@@ -24,17 +24,6 @@ public sealed interface ConfidenceIssue {
     }
 
     @ConsistentCopyVisibility
-    public data class SlowListener private constructor(val longestCallMs: Float) : ConfidenceIssue {
-        override val affected: Set<IntervalFigure> get() = ALL_FIGURES
-        override val summary: String get() = formatInvariant("a listener held the metrics thread for %.1f ms", longestCallMs)
-
-        public companion object {
-            @InternalFrameHudApi
-            public fun of(longestCallMs: Float): SlowListener = SlowListener(longestCallMs = longestCallMs)
-        }
-    }
-
-    @ConsistentCopyVisibility
     public data class ThermalThrottling private constructor(val worstLevel: ThermalLevel) : ConfidenceIssue {
         override val affected: Set<IntervalFigure> get() = ALL_FIGURES
         override val summary: String

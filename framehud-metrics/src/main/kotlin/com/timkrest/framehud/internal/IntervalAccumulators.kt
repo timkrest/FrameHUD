@@ -110,8 +110,6 @@ internal class IntervalAccumulators(
         forEachActive { it.addBattery(sample) }
     }
 
-    fun addSlowListener(callMs: Float) = forEachActive { it.addSlowListener(callMs) }
-
     fun startCollecting(label: String? = null) {
         session.startCollecting()
         screenTotals.resume()

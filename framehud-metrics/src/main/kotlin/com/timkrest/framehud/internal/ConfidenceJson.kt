@@ -15,7 +15,8 @@ internal fun JsonObjectScope.putConfidence(confidence: MeasurementConfidence) {
 
 internal fun JsonValue.confidence(): MeasurementConfidence? {
     val listed = member(ISSUES) as? JsonValue.Arr ?: return null
-    return MeasurementConfidence.of(listed.items.map { it.issue() ?: return null })
+    val known = listed.items.filterNot { it.string(TYPE) == SLOW_LISTENER_UNTIL_0_21 }
+    return MeasurementConfidence.of(known.map { it.issue() ?: return null })
 }
 
 private fun JsonObjectScope.putIssue(issue: ConfidenceIssue) {
@@ -23,10 +24,6 @@ private fun JsonObjectScope.putIssue(issue: ConfidenceIssue) {
         is ConfidenceIssue.DroppedReports -> {
             put(TYPE, DROPPED_REPORTS)
             put(COUNT, issue.count)
-        }
-        is ConfidenceIssue.SlowListener -> {
-            put(TYPE, SLOW_LISTENER)
-            put(LONGEST_CALL_MS, issue.longestCallMs)
         }
         is ConfidenceIssue.ThermalThrottling -> {
             put(TYPE, THERMAL_THROTTLING)
@@ -55,7 +52,6 @@ private fun JsonObjectScope.putIssue(issue: ConfidenceIssue) {
 private fun JsonValue.issue(): ConfidenceIssue? = readOrNull {
     when (string(TYPE)) {
         DROPPED_REPORTS -> int(COUNT)?.let(ConfidenceIssue.DroppedReports::of)
-        SLOW_LISTENER -> float(LONGEST_CALL_MS)?.let(ConfidenceIssue.SlowListener::of)
         THERMAL_THROTTLING -> enumNamed<ThermalLevel>(string(WORST_LEVEL))?.let(ConfidenceIssue.ThermalThrottling::of)
         LOW_BATTERY -> bool(POWER_SAVE_MODE)?.let { powerSaveMode ->
             ConfidenceIssue.LowBattery.of(powerSaveMode = powerSaveMode, levelPercent = int(LEVEL_PERCENT))
@@ -77,16 +73,15 @@ private const val ISSUES = "issues"
 private const val AFFECTED = "affected"
 private const val TYPE = "type"
 private const val COUNT = "count"
-private const val LONGEST_CALL_MS = "longestCallMs"
 private const val WORST_LEVEL = "worstLevel"
 private const val POWER_SAVE_MODE = "powerSaveMode"
 private const val LEVEL_PERCENT = "levelPercent"
 private const val RATES_HZ = "ratesHz"
 private const val FRAMES = "frames"
 private const val DROPPED_REPORTS = "droppedReports"
-private const val SLOW_LISTENER = "slowListener"
 private const val THERMAL_THROTTLING = "thermalThrottling"
 private const val LOW_BATTERY = "lowBattery"
 private const val REFRESH_RATE_CHANGED = "refreshRateChanged"
 private const val EMULATOR = "emulator"
 private const val SHORT_SAMPLE = "shortSample"
+private const val SLOW_LISTENER_UNTIL_0_21 = "slowListener"

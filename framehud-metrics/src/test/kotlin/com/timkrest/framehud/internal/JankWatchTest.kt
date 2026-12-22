@@ -35,7 +35,7 @@ class JankWatchTest {
     private val watch = JankWatch(
         config = { config },
         aggregator = aggregator,
-        eventDispatcher = EventDispatcher(clock = clock, config = { config }, onSlowListener = {}),
+        eventDispatcher = EventDispatcher(config = { config }, delivery = Runnable::run),
         flightRecorder = FlightRecorder(clock) { askedTraces += it },
         tracer = FrameHudTracer(),
     )

@@ -25,10 +25,9 @@ class MeasurementConfidenceTest {
     }
 
     @Test
-    fun `dropped reports, a slow listener, throttling and low battery taint every figure`() {
+    fun `dropped reports, throttling and low battery taint every figure`() {
         val allFigures = IntervalFigure.entries.toSet()
         assertEquals(allFigures, ConfidenceIssue.DroppedReports.of(3).affected)
-        assertEquals(allFigures, ConfidenceIssue.SlowListener.of(80f).affected)
         assertEquals(allFigures, ConfidenceIssue.ThermalThrottling.of(ThermalLevel.SEVERE).affected)
         assertEquals(allFigures, ConfidenceIssue.LowBattery.of(powerSaveMode = true, levelPercent = null).affected)
     }

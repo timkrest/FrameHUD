@@ -17,6 +17,13 @@ All notable changes to this project are documented here. The format follows
   update as laying the text out.
 - The panel takes new readings at most once per `metricsThrottleIntervalMs`. Memory, thermal and counter
   readings used to redraw it on their own in between.
+- Events are delivered in order on a `framehud-events` thread instead of the metrics thread, so a slow
+  listener no longer makes the system drop frame reports.
+
+### Removed
+
+- `ConfidenceIssue.SlowListener`: a listener can no longer hold up the measuring. A `history.json` that
+  recorded one still reads.
 
 ## [0.21.0] - 2026-12-11
 

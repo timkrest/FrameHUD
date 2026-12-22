@@ -24,21 +24,19 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
+import java.util.concurrent.Executor
 import kotlin.coroutines.resume
 
 @MainThread
 internal class MetricsEngine(
     private val config: () -> FrameHudConfig,
     clock: MetricsClock = SystemMetricsClock,
+    eventDelivery: Executor = EventThread(),
     leaveSummary: (ByteArray) -> Unit = {},
 ) {
 
     private val aggregator = FrameAggregator(config(), clock, isEmulator = isEmulatorDevice)
-    private val eventDispatcher = EventDispatcher(
-        clock = clock,
-        config = config,
-        onSlowListener = aggregator::addSlowListener,
-    )
+    private val eventDispatcher = EventDispatcher(config = config, delivery = eventDelivery)
     private val tracer = FrameHudTracer()
     private val runIds = RunIds()
     private val shownState = ProcessStateSummary(firstRun = runIds.of(0), publish = leaveSummary)

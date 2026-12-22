@@ -15,6 +15,7 @@ import com.timkrest.framehud.FrameHudConfig
 import com.timkrest.framehud.FrameHudEvent
 import com.timkrest.framehud.FrameHudEventListener
 import com.timkrest.framehud.IntervalId
+import com.timkrest.framehud.shared.AWAIT_TIMEOUT_MS
 import com.timkrest.framehud.shared.BlankActivity
 import com.timkrest.framehud.shared.await
 import com.timkrest.framehud.shared.awaitFrames
@@ -29,6 +30,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -57,7 +59,9 @@ class MetricsEngineTest {
         ),
     )
 
-    private val engine = MetricsEngine(config = { config })
+    private val eventThread = EventThread()
+
+    private val engine = MetricsEngine(config = { config }, eventDelivery = eventThread)
 
     @After
     fun stopEngine() {
@@ -85,7 +89,7 @@ class MetricsEngineTest {
         runOnMain { engine.unbindWindow() }
         runOnMain { engine.start(context) }
         runOnMain { engine.setMark(null) }
-        awaitMetricsThread()
+        awaitEvents()
 
         val ended = assertIs<FrameHudEvent.MarkEnded>(events.single())
         assertEquals(MARK, ended.mark)
@@ -96,7 +100,7 @@ class MetricsEngineTest {
         runOnMain { engine.start(context) }
         runOnMain { engine.setMark(MARK) }
         runOnMain { engine.setMark(MARK) }
-        awaitMetricsThread()
+        awaitEvents()
 
         assertTrue(events.isEmpty(), "the interval was cut in two: $events")
     }
@@ -105,10 +109,25 @@ class MetricsEngineTest {
     fun aMarkEndedBeforeStartIsReported() {
         runOnMain { engine.setMark(MARK) }
         runOnMain { engine.setMark(null) }
-        awaitMetricsThread()
+        awaitEvents()
 
         assertIs<FrameHudEvent.MarkEnded>(events.single())
-        assertEquals(listOf(threadName), deliveryThreads.distinct(), "an event reached a listener off the metrics thread")
+        assertEquals(listOf(EventThread.EVENT_THREAD_NAME), deliveryThreads.distinct())
+    }
+
+    @Test
+    fun aListenerThatBlocksDoesNotHoldTheMeasuring() {
+        val released = CountDownLatch(1)
+        config = config.copy(eventListeners = listOf(FrameHudEventListener { released.await() }))
+        try {
+            runOnMain { engine.start(context) }
+            runOnMain { engine.setMark(MARK) }
+            runOnMain { engine.setMark(null) }
+
+            assertNotNull(await { engine.sessionStats() }, "the metrics thread waits for a listener")
+        } finally {
+            released.countDown()
+        }
     }
 
     @Test
@@ -120,7 +139,7 @@ class MetricsEngineTest {
         }
         runOnMain { engine.setMark(MARK) }
         runOnMain { engine.setMark(null) }
-        awaitMetricsThread()
+        awaitEvents()
 
         val export = assertNotNull(await { engine.exportStats() }, "the metrics thread never answered")
         assertEquals(SCREEN, export.screenName, "the export lost the name of the screen its numbers came from")
@@ -138,7 +157,7 @@ class MetricsEngineTest {
         }
         runOnMain { engine.setMark(MARK) }
         runOnMain { engine.setMark(null) }
-        awaitMetricsThread()
+        awaitEvents()
 
         val ended = events.filterIsInstance<FrameHudEvent.MarkEnded>().single()
         assertNull(ended.screen, "a screen the app named outlived the window it was named for")
@@ -251,7 +270,7 @@ class MetricsEngineTest {
         engine.onInternalFailure(FAILED_AT, NoSuchMethodError())
         engine.onInternalFailure(FAILED_AT, NoSuchMethodError())
         engine.onInternalFailure(FAILED_AT_ANOTHER_CALL, IllegalStateException())
-        awaitMetricsThread()
+        awaitEvents()
 
         val failures = events.filterIsInstance<FrameHudEvent.InternalFailure>()
         assertEquals(listOf(FAILED_AT, FAILED_AT_ANOTHER_CALL), failures.map { it.what })
@@ -261,11 +280,11 @@ class MetricsEngineTest {
     fun aResetReportsTheFailureAgain() {
         runOnMain { engine.start(context) }
         engine.onInternalFailure(FAILED_AT, NoSuchMethodError())
-        awaitMetricsThread()
+        awaitEvents()
 
         engine.reset()
         engine.onInternalFailure(FAILED_AT, NoSuchMethodError())
-        awaitMetricsThread()
+        awaitEvents()
 
         assertEquals(2, events.filterIsInstance<FrameHudEvent.InternalFailure>().size, "$events")
     }
@@ -333,6 +352,13 @@ class MetricsEngineTest {
 
     private fun awaitMetricsThread() {
         assertNotNull(await { engine.sessionStats() }, "the metrics thread never answered")
+    }
+
+    private fun awaitEvents() {
+        awaitMetricsThread()
+        val delivered = CountDownLatch(1)
+        eventThread.execute(delivered::countDown)
+        assertTrue(delivered.await(AWAIT_TIMEOUT_MS, TimeUnit.MILLISECONDS), "the event thread never answered")
     }
 
     private companion object {

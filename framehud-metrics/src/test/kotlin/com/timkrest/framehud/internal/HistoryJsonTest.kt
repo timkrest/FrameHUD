@@ -50,7 +50,6 @@ class HistoryJsonTest {
     fun `every confidence issue survives a round trip`() {
         val issues = listOf(
             ConfidenceIssue.DroppedReports.of(count = 4),
-            ConfidenceIssue.SlowListener.of(longestCallMs = 12.5f),
             ConfidenceIssue.ThermalThrottling.of(worstLevel = ThermalLevel.SEVERE),
             ConfidenceIssue.LowBattery.of(powerSaveMode = true, levelPercent = 12),
             ConfidenceIssue.LowBattery.of(powerSaveMode = false, levelPercent = null),
@@ -61,6 +60,16 @@ class HistoryJsonTest {
         val runs = listOf(storedRun(intervals = listOf(recordedInterval(IntervalId.Session, recordedStats(issues = issues)))))
 
         assertEquals(issues, parsedRuns(runs.toHistoryJson())?.single()?.run?.interval(IntervalId.Session)?.stats?.confidence?.issues)
+    }
+
+    @Test
+    fun `a slow listener an earlier version recorded does not cost the history`() {
+        val issues = listOf(ConfidenceIssue.DroppedReports.of(count = 4))
+        val json = listOf(storedRun(intervals = listOf(recordedInterval(IntervalId.Session, recordedStats(issues = issues)))))
+            .toHistoryJson()
+            .replace(""""issues":[""", """"issues":[{"type":"slowListener","longestCallMs":80.0,"affected":[]},""")
+
+        assertEquals(issues, parsedRuns(json)?.single()?.run?.interval(IntervalId.Session)?.stats?.confidence?.issues)
     }
 
     @Test

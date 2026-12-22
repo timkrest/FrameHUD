@@ -50,8 +50,7 @@ class MarkEventsTest {
         val intervals = events.filter { it is FrameHudEvent.MarkEnded || it is FrameHudEvent.ScreenEnded }
         assertIs<FrameHudEvent.MarkEnded>(intervals.first(), "the screen was summed up before the mark inside it")
 
-        val metricsThread = FrameHud.config.metricsThreadName
-        assertEquals(listOf(metricsThread), deliveryThreads.distinct(), "an event skipped the metrics thread")
+        assertEquals(1, deliveryThreads.distinct().size, "events came from several threads: $deliveryThreads")
     }
 
     private companion object {

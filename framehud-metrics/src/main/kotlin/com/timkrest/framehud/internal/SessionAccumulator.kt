@@ -58,8 +58,6 @@ internal class SessionAccumulator(private val clock: MetricsClock, isEmulator: B
 
     fun addThermalLevel(level: ThermalLevel) = confidence.addThermalLevel(level)
 
-    fun addSlowListener(callMs: Float) = confidence.addSlowListener(callMs)
-
     fun addBattery(sample: BatterySample) = confidence.addBattery(sample)
 
     fun startCollecting() {

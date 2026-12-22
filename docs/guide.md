@@ -125,7 +125,8 @@ FrameHud.config = FrameHud.config.copy(
 )
 ```
 
-Events arrive on the metrics thread. Don't block it and don't touch views from it.
+Events arrive one at a time, in order, on the `framehud-events` thread. A slow listener delays the
+events behind it, not the measuring. Don't touch views from it.
 
 `FrameHudEvent.InternalFailure` says FrameHUD caught a failure of its own instead of taking the app
 down with it, and names the call it failed in. The stack reaches logcat every time; the event comes
@@ -549,12 +550,11 @@ screen changes points at a composable that recomposes more than it should.
 ## Measurement confidence
 
 `IntervalStats.confidence` lists what got in the way while the stats collected: dropped
-`FrameMetrics` reports, an event listener that held the metrics thread, thermal throttling, power
-save or a battery at 15% or below, a refresh-rate change, an emulator, a sample too short for its
-percentiles. Each issue names the figures it taints: an emulator only the render-thread and GPU
-phases, a refresh-rate change jank percent, lost time and streak, a short sample the percentiles it
-cannot support (p99 below 300 frames, p95 and jank percent below 60, p50 below 20). The rest taint
-every figure.
+`FrameMetrics` reports, thermal throttling, power save or a battery at 15% or below, a refresh-rate
+change, an emulator, a sample too short for its percentiles. Each issue names the figures it taints:
+an emulator only the render-thread and GPU phases, a refresh-rate change jank percent, lost time and
+streak, a short sample the percentiles it cannot support (p99 below 300 frames, p95 and jank percent
+below 60, p50 below 20). The rest taint every figure.
 
 The JSON export carries the issues for the session and the screen, the HTML report lists them, and
 `ScreenEnded`/`MarkEnded` summaries end with `(suspect measurement)`.

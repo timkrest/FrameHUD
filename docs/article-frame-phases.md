@@ -186,12 +186,11 @@ device comes back inconclusive.
 
 The gate is also allowed to say it doesn't know, which matters more than the baseline does. With
 only pass and fail available, a bad measurement still has to be called one of them, and it gets
-called a pass. Dropped `FrameMetrics` reports, a listener of your own holding the metrics thread,
-throttling, power saving, a low battery, a refresh-rate change mid-run, an emulator, too short a
-sample: each taints specific figures, and a threshold reading a tainted figure returns
-*inconclusive* instead of green. An emulator only puts the render-thread and GPU phases in doubt,
-while the main thread and the jank percentage are measured honestly there, and those are what the
-gate usually reads.
+called a pass. Dropped `FrameMetrics` reports, throttling, power saving, a low battery, a
+refresh-rate change mid-run, an emulator, too short a sample: each taints specific figures, and a
+threshold reading a tainted figure returns *inconclusive* instead of green. An emulator only puts the
+render-thread and GPU phases in doubt, while the main thread and the jank percentage are measured
+honestly there, and those are what the gate usually reads.
 
 Sessions export as JSON and as a self-contained HTML report into the app's external files directory,
 so CI collects them with `adb pull` and no root. The same run drives over adb without a rebuild:

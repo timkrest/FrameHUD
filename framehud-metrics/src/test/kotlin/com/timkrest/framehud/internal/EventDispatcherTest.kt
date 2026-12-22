@@ -23,14 +23,11 @@ import kotlin.test.assertTrue
 
 class EventDispatcherTest {
 
-    private val clock = TestMetricsClock()
-    private val slowListenerReports = mutableListOf<Float>()
     private val events = mutableListOf<FrameHudEvent>()
     private val listeners = listOf(FrameHudEventListener { events += it })
     private val dispatcher = EventDispatcher(
-        clock = clock,
         config = { FrameHudConfig(eventListeners = listeners) },
-        onSlowListener = { slowListenerReports += it },
+        delivery = Runnable::run,
     )
 
     @Test
@@ -109,14 +106,16 @@ class EventDispatcherTest {
     }
 
     @Test
-    fun `a listener is slow only above 50 ms`() {
-        val onTimeListener = listOf(FrameHudEventListener { clock.nanos += SLOW_LISTENER_THRESHOLD_NS })
-        dispatcher.onScreenEnded(onTimeListener, IntervalStats.of(frames = 1), SCREEN, context = emptyMap())
-        assertTrue(slowListenerReports.isEmpty())
+    fun `events wait for their thread and keep their order`() {
+        val waiting = mutableListOf<Runnable>()
+        val dispatcher = EventDispatcher(config = { FrameHudConfig(eventListeners = listeners) }, delivery = waiting::add)
 
-        val slowListener = listOf(FrameHudEventListener { clock.nanos += SLOW_LISTENER_THRESHOLD_NS + NS_PER_MS_LONG })
-        dispatcher.onScreenEnded(slowListener, IntervalStats.of(frames = 1), SCREEN, context = emptyMap())
-        assertEquals(1, slowListenerReports.size)
+        dispatcher.onMarkEnded(listeners, IntervalStats.EMPTY, mark = MARK, screen = SCREEN, context = emptyMap())
+        dispatcher.onScreenEnded(listeners, IntervalStats.of(frames = 1), SCREEN, context = emptyMap())
+        assertTrue(events.isEmpty(), "a listener ran on the thread that measures")
+
+        waiting.forEach(Runnable::run)
+        assertEquals(listOf(FrameHudEvent.MarkEnded::class, FrameHudEvent.ScreenEnded::class), events.map { it::class })
     }
 
     @Test
@@ -158,6 +157,5 @@ class EventDispatcherTest {
     private companion object {
         const val SCREEN = "SampleActivity"
         const val MARK = "scroll"
-        const val SLOW_LISTENER_THRESHOLD_NS = 50_000_000L
     }
 }

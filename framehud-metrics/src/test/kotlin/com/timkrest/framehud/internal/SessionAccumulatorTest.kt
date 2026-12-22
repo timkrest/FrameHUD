@@ -122,16 +122,6 @@ class SessionAccumulatorTest {
     }
 
     @Test
-    fun `the slowest listener call is reported`() {
-        val session = SessionAccumulator(TestMetricsClock())
-        session.addSlowListener(60f)
-        session.addSlowListener(90f)
-        session.addSlowListener(70f)
-        val issue = session.stats().confidence.issues.filterIsInstance<ConfidenceIssue.SlowListener>().single()
-        assertEquals(90f, issue.longestCallMs, TOLERANCE)
-    }
-
-    @Test
     fun `low battery means power save or 15 percent and less`() {
         val powerSave = SessionAccumulator(TestMetricsClock())
         powerSave.addBattery(BatterySample(powerSaveMode = true, levelPercent = 80))
@@ -158,7 +148,6 @@ class SessionAccumulatorTest {
         val session = SessionAccumulator(TestMetricsClock())
         session.addDroppedReports(1)
         session.addThermalLevel(ThermalLevel.SEVERE)
-        session.addSlowListener(90f)
         session.addBattery(BatterySample(powerSaveMode = true, levelPercent = 5))
         session.addFrame(totalMs = 10f, isJanky = false, refreshRateHz = 60f)
         session.addFrame(totalMs = 10f, isJanky = false, refreshRateHz = 120f)
