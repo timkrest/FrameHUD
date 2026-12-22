@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-23
+
 ### Changed
 
 - The panel is drawn with plain views instead of Compose. Inside the app window it was composed anew
@@ -793,7 +795,8 @@ All notable changes to this project are documented here. The format follows
   `JankThresholds` and `@SkipJankDetection` for failing instrumentation tests on jank.
 - `FrameHud.awaitSessionStats()`, a blocking snapshot of the session for tests.
 
-[Unreleased]: https://github.com/timkrest/FrameHUD/compare/v0.21.0...HEAD
+[Unreleased]: https://github.com/timkrest/FrameHUD/compare/v0.22.0...HEAD
+[0.22.0]: https://github.com/timkrest/FrameHUD/releases/tag/v0.22.0
 [0.21.0]: https://github.com/timkrest/FrameHUD/releases/tag/v0.21.0
 [0.20.0]: https://github.com/timkrest/FrameHUD/releases/tag/v0.20.0
 [0.19.0]: https://github.com/timkrest/FrameHUD/releases/tag/v0.19.0
