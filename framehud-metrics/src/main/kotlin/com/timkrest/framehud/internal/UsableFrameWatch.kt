@@ -5,23 +5,23 @@ package com.timkrest.framehud.internal
 import androidx.annotation.AnyThread
 import java.util.concurrent.atomic.AtomicReference
 
-internal class UsableFrameWatch(private val clock: MetricsClock) {
+internal class UsableFrameWatch<W : Any>(private val clock: MetricsClock) {
 
     data class UsableFrame(val timeToUsableMs: Float, val screen: String?)
 
-    private sealed class State(val window: Any)
+    private sealed class State<W>(val window: W)
 
-    private class Waiting(window: Any, val screen: String?, val start: ScreenStart) : State(window)
+    private class Waiting<W>(window: W, val screen: String?, val start: ScreenStart) : State<W>(window)
 
-    private class Armed(window: Any, val screen: String?, val start: ScreenStart, val reportedAtNs: Long) :
-        State(window)
+    private class Armed<W>(window: W, val screen: String?, val start: ScreenStart, val reportedAtNs: Long) :
+        State<W>(window)
 
-    private class Measured(window: Any) : State(window)
+    private class Measured<W>(window: W) : State<W>(window)
 
-    private val state = AtomicReference<State?>(null)
+    private val state = AtomicReference<State<W>?>(null)
 
     @AnyThread
-    fun expectScreen(window: Any, screen: String?, start: ScreenStart) {
+    fun expectScreen(window: W, screen: String?, start: ScreenStart) {
         state.set(Waiting(window, screen, start))
     }
 
@@ -45,7 +45,7 @@ internal class UsableFrameWatch(private val clock: MetricsClock) {
     }
 
     @AnyThread
-    fun onFrame(window: Any, frameEndNs: Long): UsableFrame? {
+    fun onFrame(window: W, frameEndNs: Long): UsableFrame? {
         val current = state.get()
         if (current !is Armed || current.window !== window) return null
         val displayedBeforeTheReport = frameEndNs < current.reportedAtNs
@@ -55,7 +55,7 @@ internal class UsableFrameWatch(private val clock: MetricsClock) {
         return UsableFrame(timeToUsableMs = timeToUsableMs, screen = current.screen)
     }
 
-    private inline fun update(next: (State) -> State) {
+    private inline fun update(next: (State<W>) -> State<W>) {
         while (true) {
             val current = state.get() ?: return
             if (state.compareAndSet(current, next(current))) return

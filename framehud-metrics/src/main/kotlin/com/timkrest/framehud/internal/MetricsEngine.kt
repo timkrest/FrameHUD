@@ -12,6 +12,7 @@ import com.timkrest.framehud.BaselineEnvironment
 import com.timkrest.framehud.CounterReading
 import com.timkrest.framehud.FrameHudConfig
 import com.timkrest.framehud.FrameHudCounter
+import com.timkrest.framehud.FrameHudEventListener
 import com.timkrest.framehud.Incident
 import com.timkrest.framehud.IntervalReport
 import com.timkrest.framehud.IntervalStats
@@ -47,7 +48,8 @@ internal class MetricsEngine(
         aggregator = aggregator,
         clock = clock,
         windows = windows,
-        onFirstFrame = ::onFirstFrame,
+        originOnScreen = ::originOnScreen,
+        onFirstFrame = { onFirstFrame(it, config().eventListeners) },
         onUsableFrame = ::onUsableFrame,
     )
     private val choreographerTickMonitor = ChoreographerTickMonitor(clock)
@@ -199,6 +201,7 @@ internal class MetricsEngine(
     }
 
     private fun restartScreen(rename: MeasuredScreen.Rename.Renamed) {
+        reportFirstFrameBeforeItsScreenEnds()
         reportJankBeforeItsOriginChanges()
         endMark(endedScreen = rename.previous)
         val sampler = metricsThread.started ?: return
@@ -243,6 +246,7 @@ internal class MetricsEngine(
     }
 
     fun unbindWindow() {
+        reportFirstFrameBeforeItsScreenEnds()
         reportJankBeforeItsOriginChanges()
         val sampler = metricsThread.started ?: return
         if (!unbindFocusedWindow()) return
@@ -388,11 +392,11 @@ internal class MetricsEngine(
     }
 
     @WorkerThread
-    private fun onFirstFrame(timeToDisplayMs: Float) {
+    private fun onFirstFrame(firstFrame: FirstFrame, listeners: List<FrameHudEventListener>) {
         eventDispatcher.onFirstFrame(
-            timeToDisplayMs = timeToDisplayMs,
-            screen = aggregator.screenName,
-            context = context,
+            listeners = listeners,
+            timeToDisplayMs = firstFrame.timeToDisplayMs,
+            origin = firstFrame.originAtCommit ?: eventOrigin(context),
         )
     }
 
@@ -433,10 +437,17 @@ internal class MetricsEngine(
     @WorkerThread
     private fun onTick() {
         windows.takeEndedScreens().forEach(aggregator::endWindow)
+        collector.onTick()
         aggregator.onTick()
         sampleMonitors()
         if (focusedWindow == null) return
         reportJank(choreographerTickMonitor.liveTicksPerSecond, eventOrigin(context))
+    }
+
+    private fun reportFirstFrameBeforeItsScreenEnds() {
+        val firstFrame = collector.committedFirstFrame() ?: return
+        val listeners = config().eventListeners
+        metricsThread.postIfStarted { onFirstFrame(firstFrame, listeners) }
     }
 
     private fun reportJankBeforeItsOriginChanges() {
@@ -459,6 +470,9 @@ internal class MetricsEngine(
     @WorkerThread
     private fun eventOrigin(context: Map<String, String>) =
         EventOrigin(screen = aggregator.screenName, mark = aggregator.markName, context = context)
+
+    private fun originOnScreen() =
+        EventOrigin(screen = measuredScreen.active, mark = _activeMark.value, context = context)
 
     private fun tickIntervalMs(): Long = maxOf(config().metricsThrottleIntervalMs, MIN_TICK_INTERVAL_MS)
 

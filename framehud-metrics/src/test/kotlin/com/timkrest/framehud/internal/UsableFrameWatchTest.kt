@@ -10,7 +10,7 @@ import kotlin.test.assertNull
 class UsableFrameWatchTest {
 
     private val clock = TestMetricsClock()
-    private val watch = UsableFrameWatch(clock)
+    private val watch = UsableFrameWatch<Any>(clock)
     private val window = Any()
 
     @Test

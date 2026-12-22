@@ -7,15 +7,16 @@ import android.view.FrameMetrics
 import android.view.Window
 import androidx.annotation.AnyThread
 import androidx.annotation.ChecksSdkIntAtLeast
+import androidx.annotation.MainThread
 import androidx.annotation.WorkerThread
 import com.timkrest.framehud.FramePhase
-import java.util.concurrent.atomic.AtomicReference
 
 internal class FrameMetricsCollector(
     private val aggregator: FrameAggregator,
     private val clock: MetricsClock,
     private val windows: MeasuredWindows,
-    private val onFirstFrame: (timeToDisplayMs: Float) -> Unit,
+    private val originOnScreen: () -> EventOrigin,
+    private val onFirstFrame: (FirstFrame) -> Unit,
     private val onUsableFrame: (timeToUsableMs: Float, screen: String?) -> Unit,
 ) : Window.OnFrameMetricsAvailableListener {
 
@@ -27,15 +28,23 @@ internal class FrameMetricsCollector(
 
     private val scratchDurationsMs = FloatArray(FramePhase.entries.size)
 
-    private val pendingFirstFrame = AtomicReference<PendingFirstFrame?>()
+    private val firstFrameWatch = FirstFrameWatch<Window>(clock)
 
-    private val usableWatch = UsableFrameWatch(clock)
+    private val usableWatch = UsableFrameWatch<Window>(clock)
 
-    @AnyThread
+    @MainThread
     fun expectScreen(window: Window, screen: String?, start: ScreenStart?) {
-        val creation = start?.takeIf { it.precedesCreation }
-        pendingFirstFrame.set(creation?.let { PendingFirstFrame(window = window, creation = it) })
+        firstFrameWatch.forget()
+        if (start != null && start.precedesCreation) expectFirstFrame(window, creation = start)
         usableWatch.expectScreen(window = window, screen = screen, start = start ?: ScreenStart(clock.nanoTime()))
+    }
+
+    private fun expectFirstFrame(window: Window, creation: ScreenStart) {
+        firstFrameWatch.expect(window, creation)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+        window.decorView.viewTreeObserver.registerFrameCommitCallback {
+            firstFrameWatch.onFrameCommitted(creation, originOnScreen())
+        }
     }
 
     @AnyThread
@@ -44,14 +53,22 @@ internal class FrameMetricsCollector(
     }
 
     @AnyThread
+    fun committedFirstFrame(): FirstFrame? = firstFrameWatch.committed()
+
+    @AnyThread
     fun forgetScreen() {
-        pendingFirstFrame.set(null)
+        firstFrameWatch.forget()
         usableWatch.forgetScreen()
     }
 
     @AnyThread
     fun reportUsable(start: ScreenStart?) {
         usableWatch.reportUsable(start)
+    }
+
+    @WorkerThread
+    fun onTick() {
+        firstFrameWatch.committedWithoutReport()?.let(onFirstFrame)
     }
 
     @WorkerThread
@@ -65,9 +82,8 @@ internal class FrameMetricsCollector(
             val screen = measured.screen
             aggregator.addDroppedReports(screen = screen, count = dropCountSinceLastInvocation)
             val frameEndNs = frameEndTimestampNs(frameMetrics)
-            val expected = takeExpectedFirstFrame(window)
             val isFirstDraw = frameMetrics.getMetric(FrameMetrics.FIRST_DRAW_FRAME) != 0L
-            if (isFirstDraw) expected?.creation?.elapsedMs(frameEndNs)?.let(onFirstFrame)
+            if (isFirstDraw) firstFrameWatch.reported(window, frameEndNs)?.let(onFirstFrame)
             val usable = usableWatch.onFrame(window = window, frameEndNs = frameEndNs)
             if (usable != null) onUsableFrame(usable.timeToUsableMs, usable.screen)
             if (isFirstDraw) return@guarded
@@ -84,12 +100,6 @@ internal class FrameMetricsCollector(
         }
     }
 
-    private fun takeExpectedFirstFrame(window: Window): PendingFirstFrame? {
-        val expected = pendingFirstFrame.get() ?: return null
-        if (expected.window !== window) return null
-        return if (pendingFirstFrame.compareAndSet(expected, null)) expected else null
-    }
-
     private fun frameDeadlineNs(frameMetrics: FrameMetrics): Long =
         if (hasApi31FrameMetrics) frameMetrics.getMetric(FrameMetrics.DEADLINE) else NO_DEADLINE_NS
 
@@ -104,6 +114,4 @@ internal class FrameMetricsCollector(
     } else {
         clock.nanoTime()
     }
-
-    private class PendingFirstFrame(val window: Window, val creation: ScreenStart)
 }

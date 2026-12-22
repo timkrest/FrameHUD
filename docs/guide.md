@@ -79,6 +79,10 @@ to an existing Activity is not.
 The start timestamp comes from `onActivityPreCreated`, so the event needs API 29. On older versions
 first draws stay out of jank statistics, but no `FirstFrame` event is sent.
 
+Android sometimes loses the report of the first frame. When it has not come half a second after the
+frame was drawn, the time is taken from the frame commit callback instead, which can be a frame or
+two off.
+
 ## Usable frame
 
 A skeleton draws fast, so the first frame says little about when the screen became useful.

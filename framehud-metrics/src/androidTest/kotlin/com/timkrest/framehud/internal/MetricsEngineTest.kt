@@ -6,6 +6,7 @@ import android.app.Activity
 import android.app.Application
 import android.app.Dialog
 import android.content.Context
+import android.os.Build
 import android.os.Bundle
 import android.view.Choreographer
 import android.view.Window
@@ -28,6 +29,7 @@ import com.timkrest.framehud.shared.postFrames
 import com.timkrest.framehud.shared.runOnMain
 import kotlinx.coroutines.flow.first
 import org.junit.After
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.concurrent.CopyOnWriteArrayList
@@ -295,6 +297,66 @@ class MetricsEngineTest {
             }
         } finally {
             application.unregisterActivityLifecycleCallbacks(bindOnResume)
+        }
+    }
+
+    @Test
+    fun aFirstFrameDisplayedBeforeItsScreenEndsIsReported() {
+        displayFirstFrame(beforeItsReport = { engine.unbindWindow() }) {
+            awaitEvents()
+
+            assertFirstFrameThenScreenEnded()
+        }
+    }
+
+    @Test
+    fun aFirstFrameKeepsTheScreenItWasDisplayedOn() {
+        val renameTheScreen = {
+            engine.setContext(mapOf("variant" to "b"))
+            engine.setScreen(WINDOW)
+        }
+        displayFirstFrame(beforeItsReport = renameTheScreen) {
+            awaitUntil { events.any { it is FrameHudEvent.FirstFrame } }
+
+            assertFirstFrameThenScreenEnded()
+            assertEquals(emptyMap(), events.filterIsInstance<FrameHudEvent.FirstFrame>().single().context)
+        }
+    }
+
+    private fun assertFirstFrameThenScreenEnded() {
+        val reported = events.mapNotNull { event ->
+            when (event) {
+                is FrameHudEvent.FirstFrame -> "first frame" to event.screen
+                is FrameHudEvent.ScreenEnded -> "ended" to event.screen
+                else -> null
+            }
+        }
+        assertEquals(listOf("first frame" to SCREEN, "ended" to SCREEN), reported)
+    }
+
+    private fun displayFirstFrame(beforeItsReport: () -> Unit, afterwards: () -> Unit) {
+        assumeTrue("the frame commit is reported from API 29", Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
+        runOnMain { engine.start(context) }
+        ActivityScenario.launch(BlankActivity::class.java).use { scenario ->
+            val committed = CountDownLatch(1)
+            lateinit var dialog: Dialog
+            scenario.onActivity { activity ->
+                dialog = Dialog(activity)
+                val window = assertNotNull(dialog.window, "the dialog has no window to measure")
+                engine.bindWindow(window, SCREEN, ScreenStart(System.nanoTime(), precedesCreation = true))
+                engine.measureWindow(activity.window, SCREEN)
+                window.decorView.viewTreeObserver.registerFrameCommitCallback { committed.countDown() }
+            }
+            scenario.drawFrames(DRAWN_FRAMES)
+            assertTrue(awaitUntil { framesOn(IntervalId.Screen(SCREEN)) > 0 }, "the screen has no frames to end with")
+            val metricsThreadReleased = CountDownLatch(1)
+            engine.postRunStats { metricsThreadReleased.await(AWAIT_TIMEOUT_MS, TimeUnit.MILLISECONDS) }
+            runOnMain { dialog.show() }
+            assertTrue(committed.await(AWAIT_TIMEOUT_MS, TimeUnit.MILLISECONDS), "the dialog was never displayed")
+            runOnMain(beforeItsReport)
+            metricsThreadReleased.countDown()
+            afterwards()
+            runOnMain { dialog.dismiss() }
         }
     }
 

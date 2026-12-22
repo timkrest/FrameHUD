@@ -24,8 +24,14 @@ internal class EventDispatcher(
     private var lastFrozenFrames = 0
     private var lastThermalLevel = ThermalLevel.UNKNOWN
 
-    fun onFirstFrame(timeToDisplayMs: Float, screen: String?, context: Map<String, String>) {
-        emit(FrameHudEvent.FirstFrame.of(timeToDisplayMs = timeToDisplayMs, screen = screen, context = context))
+    fun onFirstFrame(listeners: List<FrameHudEventListener>, timeToDisplayMs: Float, origin: EventOrigin) {
+        listeners.emit(
+            FrameHudEvent.FirstFrame.of(
+                timeToDisplayMs = timeToDisplayMs,
+                screen = origin.screen,
+                context = origin.context,
+            ),
+        )
     }
 
     fun onUsableFrame(timeToUsableMs: Float, screen: String?, context: Map<String, String>) {
