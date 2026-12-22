@@ -7,6 +7,7 @@ import android.content.Context
 import android.os.Build
 import android.util.Log
 import java.io.File
+import java.io.IOException
 
 internal fun isMainProcess(context: Context): Boolean {
     val processName = currentProcessName() ?: return true
@@ -21,7 +22,7 @@ internal fun currentProcessName(): String? = if (Build.VERSION.SDK_INT >= Build.
 
 private fun readCmdline(): String? = try {
     File(CMDLINE_PATH).readText().substringBefore(Char(0)).trim().takeIf { it.isNotEmpty() }
-} catch (e: Exception) {
+} catch (e: IOException) {
     Log.w(LOG_TAG, "Cannot read $CMDLINE_PATH, taking this for the main process", e)
     null
 }

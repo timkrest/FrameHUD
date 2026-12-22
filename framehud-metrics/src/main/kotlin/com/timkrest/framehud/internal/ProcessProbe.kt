@@ -7,6 +7,7 @@ import android.system.Os
 import android.system.OsConstants
 import androidx.annotation.WorkerThread
 import java.io.File
+import java.io.IOException
 
 @WorkerThread
 internal interface ProcessProbe {
@@ -32,18 +33,19 @@ internal object SystemProcessProbe : ProcessProbe {
         return (userTicks + systemTicks) * msPerClockTick
     }
 
-    override fun pssMb(): Int? = runCatching { Debug.getPss() }
-        .getOrNull()
-        ?.takeIf { it > 0L }
-        ?.let { (it / KB_PER_MB).toInt() }
+    override fun pssMb(): Int? = Debug.getPss().takeIf { it > 0L }?.let { (it / KB_PER_MB).toInt() }
 
     override fun threads(): Int? = count("/proc/self/task")
 
     override fun openFiles(): Int? = count("/proc/self/fd")
 
-    private fun count(path: String): Int? = runCatching { File(path).list()?.size }.getOrNull()
+    private fun count(path: String): Int? = File(path).list()?.size
 
-    private fun read(path: String): String? = runCatching { File(path).readText() }.getOrNull()
+    private fun read(path: String): String? = try {
+        File(path).readText()
+    } catch (_: IOException) {
+        null
+    }
 
     private const val UTIME_INDEX_AFTER_COMM = 11
     private const val STIME_INDEX_AFTER_COMM = 12
