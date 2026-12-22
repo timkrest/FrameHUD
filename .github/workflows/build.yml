@@ -88,6 +88,8 @@ jobs:
         with:
           name: instrumentation-reports-api${{ matrix.api-level }}
           path: |
+            framehud/build/reports/
+            framehud/build/outputs/androidTest-results/
             framehud-metrics/build/reports/
             framehud-metrics/build/outputs/androidTest-results/
             framehud-qa/build/reports/
