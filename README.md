@@ -26,7 +26,7 @@ with Macrobenchmark, Perfetto and Play Vitals.
   on and, for an ANR, where the main thread stood
 - **Names screens for you.** After the activity, the fragment, or the Navigation destination on
   screen
-- **Measures your app, not itself.** The panel draws in its own window
+- **Keeps its own frames out.** The panel draws in its own window
 - **Fails tests on jank.** A JUnit rule with thresholds
 - **Compares with earlier runs.** A baseline per device, so a gate checks the delta instead of a
   fixed number
