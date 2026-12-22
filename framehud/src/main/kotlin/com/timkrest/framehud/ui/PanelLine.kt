@@ -2,24 +2,15 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.timkrest.framehud.ui
 
-import androidx.compose.runtime.Immutable
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
+import androidx.annotation.ColorInt
 import com.timkrest.framehud.MetricValue
 
-@Immutable
 internal data class PanelLine(
     val text: String,
-    val color: Color,
+    @param:ColorInt val color: Int,
     val loadFraction: Float,
     val hasSeparatorAbove: Boolean,
 )
-
-@Immutable
-internal data class PanelLines(val values: List<PanelLine>)
 
 internal enum class MetricRowKind {
     PHASE,
@@ -27,7 +18,6 @@ internal enum class MetricRowKind {
     OVERRUN,
 }
 
-@Immutable
 internal data class MetricRowContext(
     val frameBudgetMs: Float,
     val attentionLabel: String?,
@@ -36,7 +26,7 @@ internal data class MetricRowContext(
         if (frameBudgetMs > 0f) (value.averageMs / frameBudgetMs).coerceIn(0f, 1f) else 0f
 }
 
-internal fun textRow(text: String, color: Color): PanelLine =
+internal fun textRow(text: String, @ColorInt color: Int): PanelLine =
     PanelLine(text = text, color = color, loadFraction = 0f, hasSeparatorAbove = false)
 
 internal fun metricRow(
@@ -67,14 +57,3 @@ internal fun metricRow(
 
 internal fun List<PanelLine>.separatedFromRowsAbove(): List<PanelLine> =
     mapIndexed { index, line -> if (index == 0) line.copy(hasSeparatorAbove = true) else line }
-
-internal fun PanelLines.toAnnotatedString(): AnnotatedString = buildAnnotatedString {
-    values.forEachIndexed { index, line ->
-        if (index > 0) append('\n')
-        appendColored(text = line.text, color = line.color)
-    }
-}
-
-internal fun AnnotatedString.Builder.appendColored(text: String, color: Color) {
-    withStyle(SpanStyle(color = color)) { append(text) }
-}

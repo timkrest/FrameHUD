@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.timkrest.framehud.ui
 
-import androidx.compose.ui.graphics.Color
 import org.junit.Test
 import kotlin.test.assertEquals
 
@@ -39,14 +38,14 @@ class PanelColorsTest {
         assertEquals(TextWarning, sparklineBarColor(totalMs = 20f, budgetMs = 8.3f))
     }
 
-    private fun overrunColor(overrunMs: Float): Color = metricRowColor(
+    private fun overrunColor(overrunMs: Float): Int = metricRowColor(
         valueMs = overrunMs,
         frameBudgetMs = FRAME_BUDGET_MS,
         kind = MetricRowKind.OVERRUN,
         isAttention = false,
     )
 
-    private fun phaseColor(valueMs: Float, isAttention: Boolean): Color = metricRowColor(
+    private fun phaseColor(valueMs: Float, isAttention: Boolean): Int = metricRowColor(
         valueMs = valueMs,
         frameBudgetMs = FRAME_BUDGET_MS,
         kind = MetricRowKind.PHASE,

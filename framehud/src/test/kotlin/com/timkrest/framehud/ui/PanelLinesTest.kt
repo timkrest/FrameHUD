@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.timkrest.framehud.ui
 
-import androidx.compose.ui.graphics.Color
 import com.timkrest.framehud.CounterReading
 import com.timkrest.framehud.FramePhases
 import com.timkrest.framehud.FrameWindowStats
@@ -55,15 +54,11 @@ class PanelLinesTest {
 
     @Test
     fun `counters have a divider`() {
-        val divided = buildPanelLines(
-            metrics = metrics(),
-            memory = MemoryStats.EMPTY,
-            thermal = ThermalStats.EMPTY,
-            counters = listOf(
-                CounterReading.of(name = "decode queue", value = 4, peakSinceReset = 4),
-                CounterReading.of(name = "cache misses", value = 12, peakSinceReset = 12),
-            ),
-        ).values.filter { it.hasSeparatorAbove }.map { it.text }
+        val counters = listOf(
+            CounterReading.of(name = "decode queue", value = 4, peakSinceReset = 4),
+            CounterReading.of(name = "cache misses", value = 12, peakSinceReset = 12),
+        )
+        val divided = buildPanelLines(readings(metrics(), counters = counters)).filter { it.hasSeparatorAbove }.map { it.text }
 
         assertTrue(divided.last().startsWith("decode queue"), divided.toString())
     }
@@ -102,13 +97,8 @@ class PanelLinesTest {
 
     @Test
     fun `on an emulator only app phases are marked`() {
-        val lines = buildPanelLines(
-            metrics = metrics(jankPercent = 30f, layoutMs = 4f, swapMs = 12f),
-            memory = MemoryStats.EMPTY,
-            thermal = ThermalStats.EMPTY,
-            isEmulator = true,
-        )
-        val marked = lines.values.map { it.text }.filter { it.endsWith(ATTENTION_MARKER) }
+        val lines = buildPanelLines(readings(metrics(jankPercent = 30f, layoutMs = 4f, swapMs = 12f)), isEmulator = true)
+        val marked = lines.map { it.text }.filter { it.endsWith(ATTENTION_MARKER) }
         assertEquals(1, marked.size, marked.toString())
         assertTrue(marked.single().startsWith(LABEL_LAYOUT), marked.single())
     }
@@ -119,18 +109,8 @@ class PanelLinesTest {
     }
 
     @Test
-    fun `every panel line is one text line`() {
-        val panelLines = buildPanelLines(
-            metrics = metrics(jankPercent = 30f, layoutMs = 12f, droppedReports = 2),
-            memory = MemoryStats.EMPTY,
-            thermal = ThermalStats.of(level = ThermalLevel.MODERATE, headroom = 0.5f),
-        )
-        assertEquals(panelLines.values.size, panelLines.toAnnotatedString().text.lines().size)
-    }
-
-    @Test
     fun `only the delay and the window rows have dividers`() {
-        val divided = panelLines(isEmulator = false).values.filter { it.hasSeparatorAbove }.map { it.text }
+        val divided = panelLines(isEmulator = false).filter { it.hasSeparatorAbove }.map { it.text }
 
         assertEquals(2, divided.size, divided.toString())
         assertTrue(divided.first().startsWith(LABEL_DELAY), divided.first())
@@ -166,34 +146,29 @@ class PanelLinesTest {
         assertEquals(LABEL_RENDER_SECTION, panelLines(isEmulator = false).textOf(LABEL_RENDER_SECTION))
     }
 
-    private fun panelLines(isEmulator: Boolean): PanelLines = buildPanelLines(
-        metrics = metrics(layoutMs = 4f),
-        memory = MemoryStats.EMPTY,
-        thermal = ThermalStats.EMPTY,
-        isEmulator = isEmulator,
-    )
+    private fun panelLines(isEmulator: Boolean): List<PanelLine> =
+        buildPanelLines(readings(metrics(layoutMs = 4f)), isEmulator = isEmulator)
 
-    private fun PanelLines.colorOf(label: String): Color = lineStartingWith(label).color
+    private fun List<PanelLine>.colorOf(label: String): Int = lineStartingWith(label).color
 
-    private fun PanelLines.textOf(label: String): String = lineStartingWith(label).text
+    private fun List<PanelLine>.textOf(label: String): String = lineStartingWith(label).text
 
-    private fun PanelLines.lineStartingWith(label: String): PanelLine = values.single { it.text.startsWith(label) }
+    private fun List<PanelLine>.lineStartingWith(label: String): PanelLine = single { it.text.startsWith(label) }
 
     private fun lines(
         metrics: PerformanceMetrics,
-        memory: MemoryStats = MemoryStats.EMPTY,
         thermal: ThermalStats = ThermalStats.EMPTY,
         process: ProcessStats = ProcessStats.EMPTY,
         counters: List<CounterReading> = emptyList(),
         detail: PanelDetail = PanelDetail.FULL,
-    ): List<String> = buildPanelLines(
-        metrics = metrics,
-        memory = memory,
-        thermal = thermal,
-        process = process,
-        counters = counters,
-        detail = detail,
-    ).values.map { it.text }
+    ): List<String> = buildPanelLines(readings(metrics, thermal, process, counters), detail = detail).map { it.text }
+
+    private fun readings(
+        metrics: PerformanceMetrics,
+        thermal: ThermalStats = ThermalStats.EMPTY,
+        process: ProcessStats = ProcessStats.EMPTY,
+        counters: List<CounterReading> = emptyList(),
+    ) = PanelReadings(metrics, MemoryStats.EMPTY, thermal, process, counters)
 
     private fun List<String>.gpuRow(): String = single { it.startsWith(LABEL_GPU) }
 
@@ -218,7 +193,7 @@ class PanelLinesTest {
             metrics(fps = 60, jankPercent = 50f, layoutMs = 9f),
             metrics(fps = 60, jankPercent = 50f, swapMs = 9f),
             metrics(fps = 60, jankPercent = 50f, gpuMs = 9f),
-        ).map { buildMiniLine(it).text }
+        ).map { metrics -> buildMiniLine(metrics).joinToString(separator = "") { it.text } }
 
         assertEquals(MINI_WIDEST_READING.length, readings.maxOf { it.length }, readings.toString())
     }

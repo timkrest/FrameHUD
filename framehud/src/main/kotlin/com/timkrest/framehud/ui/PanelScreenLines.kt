@@ -4,12 +4,11 @@ package com.timkrest.framehud.ui
 
 import com.timkrest.framehud.IntervalReport
 
-internal fun buildScreenLines(screens: List<IntervalReport>): PanelLines = PanelLines(
+internal fun buildScreenLines(screens: List<IntervalReport>): List<PanelLine> =
     listOf(textRow(SCREEN_COLUMNS_HEADER_LINE, TextHeader)) + when {
         screens.isEmpty() -> listOf(textRow(LABEL_NO_SCREENS, TextHeader))
         else -> listedScreenRows(screens) + hiddenScreensRow(screens)
-    },
-)
+    }
 
 private fun listedScreenRows(screens: List<IntervalReport>): List<PanelLine> =
     screens.take(LISTED_SCREENS).map { screen ->

@@ -2,29 +2,24 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.timkrest.framehud.ui
 
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.buildAnnotatedString
 import com.timkrest.framehud.PerformanceMetrics
 
-internal fun buildMiniLine(
-    metrics: PerformanceMetrics,
-    isEmulator: Boolean = false,
-): AnnotatedString = buildAnnotatedString {
+internal fun buildMiniLine(metrics: PerformanceMetrics, isEmulator: Boolean = false): List<ColoredText> {
     val window = metrics.window
-    appendColored(
-        text = formatFps(window.fps).padStart(FPS_FIELD_WIDTH),
-        color = fpsColor(fps = window.fps, refreshRateHz = metrics.display.refreshRateHz),
-    )
-    append(MINI_SEPARATOR)
-    appendColored(text = formatJankShort(window.jankPercent), color = jankColor(window.jankPercent))
     val verdict = panelVerdict(phases = metrics.phases, jankPercent = window.jankPercent, isEmulator = isEmulator)
-    if (verdict is PanelVerdict.Attention) {
-        append(MINI_SEPARATOR)
-        appendColored(
-            text = formatVerdictShort(verdict.phaseLabel).padStart(VERDICT_FIELD_WIDTH),
-            color = verdictColor(verdict),
-        )
-    }
+    return listOfNotNull(
+        ColoredText(
+            text = formatFps(window.fps).padStart(FPS_FIELD_WIDTH),
+            color = fpsColor(fps = window.fps, refreshRateHz = metrics.display.refreshRateHz),
+        ),
+        ColoredText(text = MINI_SEPARATOR + formatJankShort(window.jankPercent), color = jankColor(window.jankPercent)),
+        (verdict as? PanelVerdict.Attention)?.let {
+            ColoredText(
+                text = MINI_SEPARATOR + formatVerdictShort(it.phaseLabel).padStart(VERDICT_FIELD_WIDTH),
+                color = verdictColor(it),
+            )
+        },
+    )
 }
 
 internal val MINI_WIDEST_READING: String =

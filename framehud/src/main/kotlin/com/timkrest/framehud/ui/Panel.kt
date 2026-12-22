@@ -2,45 +2,110 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.timkrest.framehud.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.padding
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import android.content.Context
+import android.content.res.Configuration
+import android.graphics.drawable.GradientDrawable
+import android.view.View
+import android.widget.FrameLayout
+import androidx.annotation.MainThread
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
 
-@Composable
-internal fun Panel(state: PanelState, actions: PanelActions, modifier: Modifier = Modifier) {
-    val metrics by state.metrics.collectAsStateWithLifecycle()
-    val detail by state.detail.collectAsStateWithLifecycle()
-    val isFrozen by state.isFrozen.collectAsStateWithLifecycle()
+@MainThread
+internal class Panel(context: Context) : FrameLayout(context) {
 
-    val frozenBorder = remember(isFrozen) {
-        if (isFrozen) Modifier.border(width = PanelBorderWidth, color = TextFrozen, shape = PanelShape) else Modifier
+    private lateinit var content: Flow<PanelContent>
+
+    private lateinit var actions: PanelActions
+
+    private var mini = MiniPanel(context)
+
+    private var readings = ReadingsPanel(context)
+
+    private val frame = GradientDrawable().apply { setColor(OverlayBackground) }
+
+    private var shown: PanelContent? = null
+
+    private var following: Job? = null
+
+    private var builtFor = scaleOf(resources.configuration)
+
+    init {
+        layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT)
+        layoutDirection = LAYOUT_DIRECTION_LTR
+        background = frame
+        clipToOutline = true
     }
 
-    Box(
-        modifier = modifier
-            .clip(PanelShape)
-            .background(OverlayBackground)
-            .then(frozenBorder)
-            .dragHandle(actions.drag)
-            .tapAndHold(onTap = actions.showNextDetail, onHold = actions.toggleFrozen)
-            .padding(PanelPadding),
-    ) {
-        when (detail) {
-            PanelDetail.MINI -> PanelMiniContent(metrics = metrics, isEmulator = state.isEmulator)
-            PanelDetail.FRAMES, PanelDetail.FULL -> PanelReadings(
-                state = state,
-                actions = actions,
-                metrics = metrics,
-                detail = detail,
-                isFrozen = isFrozen,
-            )
+    fun bind(content: Flow<PanelContent>, actions: PanelActions) {
+        this.content = content
+        this.actions = actions
+        setOnClickListener { actions.showNextDetail() }
+        setOnLongClickListener {
+            parent.requestDisallowInterceptTouchEvent(true)
+            actions.toggleFrozen()
+            true
+        }
+        layOut()
+    }
+
+    override fun onVisibilityAggregated(isVisible: Boolean) {
+        super.onVisibilityAggregated(isVisible)
+        if (isVisible) follow() else unfollow()
+    }
+
+    override fun onDetachedFromWindow() {
+        unfollow()
+        super.onDetachedFromWindow()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val scale = scaleOf(newConfig)
+        if (scale == builtFor) return
+        builtFor = scale
+        mini = MiniPanel(context)
+        readings = ReadingsPanel(context)
+        layOut()
+        shown?.let(::show)
+    }
+
+    private fun layOut() {
+        val scale = PanelScale(resources)
+        val padding = scale.dpPx(PANEL_PADDING_DP)
+        setPadding(padding, padding, padding, padding)
+        frame.cornerRadius = scale.dp(PANEL_CORNER_RADIUS_DP)
+        readings.addButtons(actions)
+        removeAllViews()
+        addView(mini)
+        addView(readings)
+    }
+
+    private fun follow() {
+        if (following != null) return
+        following = CoroutineScope(Dispatchers.Main.immediate).launch { content.collect(::show) }
+    }
+
+    private fun unfollow() {
+        following?.cancel()
+        following = null
+    }
+
+    fun show(content: PanelContent) {
+        shown = content
+        frame.setStroke(if (content.isFrozen) PanelScale(resources).dpPx(PANEL_BORDER_WIDTH_DP) else 0, TextFrozen)
+        mini.visibility = visibleWhen(content is PanelContent.Mini)
+        readings.visibility = visibleWhen(content is PanelContent.Readings)
+        when (content) {
+            is PanelContent.Mini -> mini.show(content)
+            is PanelContent.Readings -> readings.show(content)
         }
     }
+
+    private fun visibleWhen(shown: Boolean): Int = if (shown) View.VISIBLE else View.GONE
+
+    private fun scaleOf(configuration: Configuration) = configuration.densityDpi to configuration.fontScale
 }

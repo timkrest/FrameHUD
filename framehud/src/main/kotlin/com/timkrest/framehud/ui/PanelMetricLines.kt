@@ -4,32 +4,21 @@ package com.timkrest.framehud.ui
 
 import com.timkrest.framehud.CounterReading
 import com.timkrest.framehud.IntervalStats
-import com.timkrest.framehud.MemoryStats
 import com.timkrest.framehud.PerformanceMetrics
 import com.timkrest.framehud.PipelineStage
-import com.timkrest.framehud.ProcessStats
 import com.timkrest.framehud.ThermalLevel
-import com.timkrest.framehud.ThermalStats
 
 internal fun buildPanelLines(
-    metrics: PerformanceMetrics,
-    memory: MemoryStats,
-    thermal: ThermalStats,
-    process: ProcessStats = ProcessStats.EMPTY,
-    counters: List<CounterReading> = emptyList(),
+    readings: PanelReadings,
     isEmulator: Boolean = false,
     detail: PanelDetail = PanelDetail.FULL,
-): PanelLines {
-    val rows = MetricRows(metrics = metrics, isEmulator = isEmulator)
-    return PanelLines(
-        when (detail) {
-            PanelDetail.FULL -> rows.everyStage() +
-                sessionRows(metrics.session, memory, thermal, process, counters)
-
-            PanelDetail.FRAMES -> rows.stagesTheAppOwns()
-            PanelDetail.MINI -> emptyList()
-        },
-    )
+): List<PanelLine> {
+    val rows = MetricRows(metrics = readings.metrics, isEmulator = isEmulator)
+    return when (detail) {
+        PanelDetail.FULL -> rows.everyStage() + sessionRows(readings)
+        PanelDetail.FRAMES -> rows.stagesTheAppOwns()
+        PanelDetail.MINI -> emptyList()
+    }
 }
 
 private class MetricRows(metrics: PerformanceMetrics, private val isEmulator: Boolean) {
@@ -97,21 +86,23 @@ private class MetricRows(metrics: PerformanceMetrics, private val isEmulator: Bo
         textRow(if (isEmulator) label + LABEL_HOST_SECTION else label, TextHeader)
 }
 
-private fun sessionRows(
-    session: IntervalStats,
-    memory: MemoryStats,
-    thermal: ThermalStats,
-    process: ProcessStats,
-    counters: List<CounterReading>,
-): List<PanelLine> = listOfNotNull(
+private fun sessionRows(readings: PanelReadings): List<PanelLine> =
+    frameRows(readings.metrics.session) + stateRows(readings) + counterRows(readings.counters)
+
+private fun frameRows(session: IntervalStats): List<PanelLine> = listOfNotNull(
     textRow(formatSessionLatency(session), TextNormal),
     textRow(formatSessionTotals(session), jankColor(session.jankPercent)),
     session.lostTimeMs.takeIf { it > 0f }?.let { textRow(formatLostTime(it), jankColor(session.jankPercent)) },
     session.droppedReports.takeIf { it > 0 }?.let { textRow(formatDroppedReports(it), TextCaution) },
-    textRow(formatMemory(memory), TextHeader),
-    textRow(formatGc(memory), TextHeader),
-    thermal.takeIf { it.level != ThermalLevel.UNKNOWN }?.let { textRow(formatThermal(it), thermalColor(it.level)) },
-) + formatProcessLines(process).map { textRow(it, TextHeader) } + counterRows(counters)
+)
+
+private fun stateRows(readings: PanelReadings): List<PanelLine> = listOfNotNull(
+    textRow(formatMemory(readings.memory), TextHeader),
+    textRow(formatGc(readings.memory), TextHeader),
+    readings.thermal
+        .takeIf { it.level != ThermalLevel.UNKNOWN }
+        ?.let { textRow(formatThermal(it), thermalColor(it.level)) },
+) + formatProcessLines(readings.process).map { textRow(it, TextHeader) }
 
 private fun counterRows(counters: List<CounterReading>): List<PanelLine> {
     val listed = counters.take(LISTED_COUNTERS).map { textRow(formatCounterLine(it), TextHeader) }

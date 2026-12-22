@@ -7,6 +7,17 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The panel is drawn with plain views instead of Compose. Inside the app window it was composed anew
+  on every activity, before that activity's first frame, and `FirstFrame` counted it as the app's own
+  time. Views leave a small part of that. `framehud` no longer brings Compose, Lifecycle or SavedState
+  into the build.
+- The panel formats its numbers without `String.format`, which took as much of the main thread on every
+  update as laying the text out.
+- The panel takes new readings at most once per `metricsThrottleIntervalMs`. Memory, thermal and counter
+  readings used to redraw it on their own in between.
+
 ## [0.21.0] - 2026-12-11
 
 ### Changed

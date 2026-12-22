@@ -11,18 +11,24 @@ import android.os.Looper
 import android.util.Log
 import androidx.annotation.ChecksSdkIntAtLeast
 import androidx.annotation.MainThread
-import androidx.compose.runtime.remember
 import com.timkrest.framehud.FrameHud
 import com.timkrest.framehud.FrameHudPanel
+import com.timkrest.framehud.IntervalReport
 import com.timkrest.framehud.OverlayMode
 import com.timkrest.framehud.ui.Panel
 import com.timkrest.framehud.ui.PanelActions
+import com.timkrest.framehud.ui.PanelContent
+import com.timkrest.framehud.ui.PanelControls
 import com.timkrest.framehud.ui.PanelDetail
-import com.timkrest.framehud.ui.PanelDrag
-import com.timkrest.framehud.ui.PanelState
+import com.timkrest.framehud.ui.PanelReadings
 import com.timkrest.framehud.ui.PanelView
+import com.timkrest.framehud.ui.panelContent
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 @MainThread
 internal class PanelHost(private val application: Application) : FrameHudPanel {
@@ -38,6 +44,40 @@ internal class PanelHost(private val application: Application) : FrameHudPanel {
 
     private val view = MutableStateFlow(PanelView.METRICS)
 
+    private val screensWhileListed: Flow<List<IntervalReport>> = channelFlow {
+        view.collectLatest { shown ->
+            if (shown == PanelView.SCREENS) FrameHud.metrics.collect { send(FrameHud.screens()) } else send(emptyList())
+        }
+    }
+
+    private val refreshIntervalMs = MutableStateFlow(FrameHud.config.metricsThrottleIntervalMs)
+
+    private val readings: Flow<PanelReadings> = combine(
+        FrameHud.metrics,
+        FrameHud.memoryStats,
+        FrameHud.thermalStats,
+        FrameHud.processStats,
+        FrameHud.counters,
+        ::PanelReadings,
+    )
+
+    private val content: Flow<PanelContent> = combine(
+        combine(readings, FrameHud.choreographerTicksPerSecond, ::Pair)
+            .atMostEvery(refreshIntervalMs),
+        combine(view, detail, FrameHud.isFrozen, ::PanelControls),
+        FrameHud.activeMark,
+        screensWhileListed,
+    ) { (readings, ticksPerSecond), controls, activeMark, screens ->
+        panelContent(
+            readings = readings,
+            controls = controls,
+            choreographerTicksPerSecond = ticksPerSecond,
+            activeMark = activeMark,
+            screens = screens,
+            isEmulator = isEmulatorDevice,
+        )
+    }.distinctUntilChanged()
+
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private val hideInBackground = Runnable { window?.setVisible(false) }
@@ -48,6 +88,7 @@ internal class PanelHost(private val application: Application) : FrameHudPanel {
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
 
     override fun onConfigChanged() {
+        refreshIntervalMs.value = FrameHud.config.metricsThrottleIntervalMs
         if (!FrameHud.config.enabled) {
             dismiss()
             return
@@ -106,38 +147,21 @@ internal class PanelHost(private val application: Application) : FrameHudPanel {
 
     private fun createWindow(context: Context, mode: PanelWindowMode): PanelWindow {
         val canRequest = mode == PanelWindowMode.APP && canRequestOverlayPermission
-        return PanelWindow(context = context, mode = mode, startPosition = lastPosition) { drag ->
-            Panel(
-                state = remember(canRequest) { panelState(canRequest) },
-                actions = remember(drag) { panelActions(drag) },
-            )
-        }
+        val panel = Panel(context).apply { bind(content, panelActions(canRequest)) }
+        return PanelWindow(context = context, mode = mode, startPosition = lastPosition, content = panel)
     }
 
-    private fun panelState(canRequestOverlayPermission: Boolean) = PanelState(
-        metrics = FrameHud.metrics,
-        choreographerTicksPerSecond = FrameHud.choreographerTicksPerSecond,
-        memory = FrameHud.memoryStats,
-        thermal = FrameHud.thermalStats,
-        process = FrameHud.processStats,
-        counters = FrameHud.counters,
-        activeMark = FrameHud.activeMark,
-        view = view,
-        screens = FrameHud.metrics.map { FrameHud.screens() },
-        detail = detail,
-        isFrozen = FrameHud.isFrozen,
-        canRequestOverlayPermission = canRequestOverlayPermission,
-        isEmulator = isEmulatorDevice,
-    )
-
-    private fun panelActions(drag: PanelDrag) = PanelActions(
+    private fun panelActions(canRequest: Boolean) = PanelActions(
         showNextDetail = { detail.value = detail.value.next() },
         toggleView = { view.value = view.value.next() },
         toggleFrozen = FrameHud::toggleFreeze,
         reset = FrameHud::reset,
-        drag = drag,
-        requestOverlayPermission = { FrameHud.focusedActivity?.let(::openOverlayPermissionSettings) },
+        requestOverlayPermission = if (canRequest) ::requestOverlayPermission else null,
     )
+
+    private fun requestOverlayPermission() {
+        FrameHud.focusedActivity?.let(::openOverlayPermissionSettings)
+    }
 
     private fun resolveWindowMode(): PanelWindowMode =
         if (FrameHud.config.overlayMode == OverlayMode.PREFER_SYSTEM && canDrawOverlays(application)) {

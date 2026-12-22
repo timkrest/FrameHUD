@@ -44,7 +44,7 @@ class PanelScreenLinesTest {
     }
 
     private fun rows(vararg screens: IntervalReport): List<String> =
-        buildScreenLines(screens.toList()).values.map { it.text } - SCREEN_COLUMNS_HEADER_LINE
+        buildScreenLines(screens.toList()).map { it.text } - SCREEN_COLUMNS_HEADER_LINE
 
     private fun screen(
         name: String,

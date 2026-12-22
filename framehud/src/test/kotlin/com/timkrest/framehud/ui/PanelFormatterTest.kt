@@ -47,6 +47,20 @@ class PanelFormatterTest {
     }
 
     @Test
+    fun `a half rounds away from zero`() {
+        assertEquals("0.3", fixed(0.25f, decimals = 1))
+        assertEquals("-0.3", fixed(-0.25f, decimals = 1))
+        assertEquals("10.0", fixed(9.96f, decimals = 1))
+        assertEquals("3", fixed(2.5f, decimals = 0))
+        assertEquals("0.05", fixed(0.05f, decimals = 2))
+    }
+
+    @Test
+    fun `a negative value that rounds to zero has no sign`() {
+        assertEquals("0.0", fixed(-0.04f, decimals = 1))
+    }
+
+    @Test
     fun `a negative peak is still shown`() {
         val row = formatMetricLine(label = "over", value = MetricValue.of(currentMs = -6.7f, averageMs = -5.2f, peakMs = -1.1f))
         assertEquals(CPU_COLUMNS_HEADER_LINE.length, row.length)

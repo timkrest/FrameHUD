@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.timkrest.framehud.ui
 
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.tooling.preview.Preview
+import android.content.Context
+import android.util.AttributeSet
+import android.widget.LinearLayout
 import com.timkrest.framehud.CounterReading
 import com.timkrest.framehud.DisplayInfo
 import com.timkrest.framehud.FrameHistory
@@ -16,83 +17,58 @@ import com.timkrest.framehud.MemoryStats
 import com.timkrest.framehud.PerformanceMetrics
 import com.timkrest.framehud.ProcessStats
 import com.timkrest.framehud.ThermalStats
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 
-@Preview(name = "Full", showBackground = true, backgroundColor = 0xFF202020)
-@Composable
-private fun PanelFullPreview() {
-    Panel(state = previewState(), actions = previewActions())
+internal class PanelPreviews(context: Context, attributes: AttributeSet) : LinearLayout(context, attributes) {
+
+    init {
+        orientation = VERTICAL
+        val spacing = PanelScale(resources).dpPx(PREVIEW_SPACING_DP)
+        for (content in PREVIEWS) {
+            val panel = Panel(context).apply {
+                bind(flowOf(content), PREVIEW_ACTIONS)
+                show(content)
+            }
+            addView(panel, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = spacing })
+        }
+    }
 }
 
-@Preview(name = "Frames", showBackground = true, backgroundColor = 0xFF202020)
-@Composable
-private fun PanelFramesPreview() {
-    Panel(state = previewState(detail = PanelDetail.FRAMES), actions = previewActions())
-}
+private const val PREVIEW_SPACING_DP = 16f
 
-@Preview(name = "Mini", showBackground = true, backgroundColor = 0xFF202020)
-@Composable
-private fun PanelMiniPreview() {
-    Panel(state = previewState(detail = PanelDetail.MINI), actions = previewActions())
-}
-
-@Preview(name = "Frozen", showBackground = true, backgroundColor = 0xFF202020)
-@Composable
-private fun PanelFrozenPreview() {
-    Panel(state = previewState(isFrozen = true), actions = previewActions())
-}
-
-@Preview(name = "Emulator", showBackground = true, backgroundColor = 0xFF202020)
-@Composable
-private fun PanelEmulatorPreview() {
-    Panel(state = previewState(isEmulator = true), actions = previewActions())
-}
-
-@Preview(name = "Marked", showBackground = true, backgroundColor = 0xFF202020)
-@Composable
-private fun PanelMarkedPreview() {
-    Panel(state = previewState(activeMark = "scroll"), actions = previewActions())
-}
-
-@Preview(name = "Screens", showBackground = true, backgroundColor = 0xFF202020)
-@Composable
-private fun PanelScreensPreview() {
-    Panel(state = previewState(view = PanelView.SCREENS), actions = previewActions())
-}
-
-private fun previewState(
-    activeMark: String? = null,
-    view: PanelView = PanelView.METRICS,
-    detail: PanelDetail = PanelDetail.FULL,
-    isFrozen: Boolean = false,
-    isEmulator: Boolean = false,
-) = PanelState(
-    metrics = MutableStateFlow(PREVIEW_METRICS),
-    choreographerTicksPerSecond = MutableStateFlow(PREVIEW_CHOREOGRAPHER_TICKS_PER_SECOND),
-    memory = MutableStateFlow(PREVIEW_MEMORY),
-    thermal = MutableStateFlow(ThermalStats.EMPTY),
-    process = MutableStateFlow(PREVIEW_PROCESS),
-    counters = MutableStateFlow(PREVIEW_COUNTERS),
-    activeMark = MutableStateFlow(activeMark),
-    view = MutableStateFlow(view),
-    screens = flowOf(PREVIEW_SCREENS),
-    detail = MutableStateFlow(detail),
-    isFrozen = MutableStateFlow(isFrozen),
-    canRequestOverlayPermission = true,
-    isEmulator = isEmulator,
-)
-
-private fun previewActions() = PanelActions(
+private val PREVIEW_ACTIONS = PanelActions(
     showNextDetail = {},
     toggleView = {},
     toggleFrozen = {},
     reset = {},
-    drag = PREVIEW_DRAG,
     requestOverlayPermission = {},
 )
 
-private val PREVIEW_DRAG = PanelDrag { GrabbedPanel {} }
+private val PREVIEWS: List<PanelContent>
+    get() = listOf(
+        preview(),
+        preview(detail = PanelDetail.FRAMES),
+        preview(detail = PanelDetail.MINI),
+        preview(isFrozen = true),
+        preview(isEmulator = true),
+        preview(activeMark = "scroll"),
+        preview(view = PanelView.SCREENS),
+    )
+
+private fun preview(
+    view: PanelView = PanelView.METRICS,
+    detail: PanelDetail = PanelDetail.FULL,
+    isFrozen: Boolean = false,
+    isEmulator: Boolean = false,
+    activeMark: String? = null,
+): PanelContent = panelContent(
+    readings = PanelReadings(PREVIEW_METRICS, PREVIEW_MEMORY, ThermalStats.EMPTY, PREVIEW_PROCESS, PREVIEW_COUNTERS),
+    controls = PanelControls(view = view, detail = detail, isFrozen = isFrozen),
+    choreographerTicksPerSecond = PREVIEW_CHOREOGRAPHER_TICKS_PER_SECOND,
+    activeMark = activeMark,
+    screens = PREVIEW_SCREENS,
+    isEmulator = isEmulator,
+)
 
 private val PREVIEW_COUNTERS = listOf(
     CounterReading.of(name = "decode queue", value = 4, peakSinceReset = 31),

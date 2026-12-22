@@ -13,15 +13,10 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.WindowMetrics
 import androidx.annotation.RequiresApi
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.size
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.timkrest.framehud.shared.AWAIT_TIMEOUT_MS
 import com.timkrest.framehud.shared.pollFor
-import com.timkrest.framehud.ui.dragHandle
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.concurrent.CountDownLatch
@@ -97,7 +92,7 @@ class PanelWindowTest {
                     context = spyingOnLayouts(activity),
                     mode = PanelWindowMode.APP,
                     startPosition = START_POSITION,
-                    content = { drag -> Box(Modifier.size(PANEL_SIDE).dragHandle(drag)) },
+                    content = View(activity).apply { layoutParams = ViewGroup.LayoutParams(PANEL_SIDE_PX, PANEL_SIDE_PX) },
                 )
                 panel.set(window)
                 window.show()
@@ -153,8 +148,8 @@ class PanelWindowTest {
         const val TRAVEL = 60f
         const val MOVES = 20
         const val DOWN_TIME = 0L
+        const val PANEL_SIDE_PX = 500
 
-        val PANEL_SIDE = 200.dp
         val START_POSITION = PanelPosition(x = 0, y = 0)
         val WRAPPED = ViewGroup.LayoutParams.WRAP_CONTENT to ViewGroup.LayoutParams.WRAP_CONTENT
     }

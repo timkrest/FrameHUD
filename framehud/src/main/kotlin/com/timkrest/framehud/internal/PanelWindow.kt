@@ -8,22 +8,15 @@ import android.content.Context
 import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.os.Build
+import android.util.Size
 import android.view.Gravity
-import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.WindowManager
-import android.widget.FrameLayout
 import androidx.annotation.MainThread
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.unit.IntSize
-import androidx.lifecycle.setViewTreeLifecycleOwner
-import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import com.timkrest.framehud.ui.DraggableLayout
 import com.timkrest.framehud.ui.GrabbedPanel
-import com.timkrest.framehud.ui.PanelDrag
 import kotlin.math.roundToInt
 
 internal data class PanelPosition(val x: Int, val y: Int)
@@ -39,11 +32,10 @@ internal class PanelWindow(
     private val context: Context,
     val mode: PanelWindowMode,
     startPosition: PanelPosition?,
-    content: @Composable (drag: PanelDrag) -> Unit,
+    content: View,
 ) {
 
     private val windowManager = requireNotNull(context.getSystemService(WindowManager::class.java))
-    private val lifecycleOwner = PanelLifecycleOwner()
 
     private val layoutParams = WindowManager.LayoutParams(
         ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -62,15 +54,6 @@ internal class PanelWindow(
         title = LOG_TAG
     }
 
-    private val drag = PanelDrag {
-        val grabbedFrom = position
-        val grabbedPointer = view.pointerOnScreen
-        GrabbedPanel {
-            val travelled = view.pointerOnScreen - grabbedPointer
-            placeAt(x = grabbedFrom.x - travelled.x, y = grabbedFrom.y + travelled.y)
-        }
-    }
-
     private var moveScheduled = false
 
     private val moveWindow = Runnable {
@@ -85,17 +68,15 @@ internal class PanelWindow(
         override fun onLowMemory() = Unit
     }
 
-    private val view: PointerTrackingLayout = PointerTrackingLayout(context).apply {
-        setViewTreeLifecycleOwner(lifecycleOwner)
-        setViewTreeSavedStateRegistryOwner(lifecycleOwner)
-        setContent { content(drag) }
+    private val view = DraggableLayout(context).apply {
+        addView(content)
+        onGrab = ::grab
     }
 
     val position: PanelPosition
         get() = PanelPosition(x = layoutParams.x, y = layoutParams.y)
 
     fun show(): Boolean {
-        lifecycleOwner.start()
         context.registerComponentCallbacks(configurationCallbacks)
         if (guarded("adding the panel window") { windowManager.addView(view, layoutParams) }) return true
         dismiss()
@@ -104,7 +85,6 @@ internal class PanelWindow(
 
     fun setVisible(visible: Boolean) {
         view.visibility = if (visible) View.VISIBLE else View.GONE
-        lifecycleOwner.setVisible(visible)
     }
 
     fun dismiss() {
@@ -113,7 +93,13 @@ internal class PanelWindow(
         if (view.isAttachedToWindow) {
             guarded("removing the panel window") { windowManager.removeViewImmediate(view) }
         }
-        lifecycleOwner.stop()
+    }
+
+    private fun grab(pointerX: Float, pointerY: Float): GrabbedPanel {
+        val grabbedFrom = position
+        return GrabbedPanel { x, y ->
+            placeAt(x = grabbedFrom.x - (x - pointerX), y = grabbedFrom.y + (y - pointerY))
+        }
     }
 
     private fun keepInsideHost() = placeAt(x = layoutParams.x.toFloat(), y = layoutParams.y.toFloat())
@@ -131,17 +117,17 @@ internal class PanelWindow(
         view.postOnAnimation(moveWindow)
     }
 
-    private fun hostSize(): IntSize {
+    private fun hostSize(): Size {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val metrics = windowManager.currentWindowMetrics
             val bars = metrics.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars())
-            return IntSize(
-                width = metrics.bounds.width() - bars.left - bars.right,
-                height = metrics.bounds.height() - bars.top - bars.bottom,
+            return Size(
+                metrics.bounds.width() - bars.left - bars.right,
+                metrics.bounds.height() - bars.top - bars.bottom,
             )
         }
         val displayMetrics = context.resources.displayMetrics
-        return IntSize(width = displayMetrics.widthPixels, height = displayMetrics.heightPixels)
+        return Size(displayMetrics.widthPixels, displayMetrics.heightPixels)
     }
 
     private companion object {
@@ -158,18 +144,3 @@ internal class PanelWindow(
 
 internal fun Int.insideHost(hostSize: Int, panelSize: Int): Int =
     coerceIn(0, (hostSize - panelSize).coerceAtLeast(0))
-
-private class PointerTrackingLayout(context: Context) : FrameLayout(context) {
-
-    private val composeView = ComposeView(context).also(::addView)
-
-    var pointerOnScreen: Offset = Offset.Zero
-        private set
-
-    fun setContent(content: @Composable () -> Unit) = composeView.setContent(content)
-
-    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-        pointerOnScreen = Offset(x = event.rawX, y = event.rawY)
-        return super.dispatchTouchEvent(event)
-    }
-}

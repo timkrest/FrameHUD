@@ -181,8 +181,10 @@ The current value jumps around; that is fine. Read the average.
 
 ## Trusting the numbers
 
-The panel renders in its own window, so it does not appear in the metrics of the window being
-measured.
+The panel renders in its own window, so its frames are not counted. It does share the app's main
+thread: when it updates in the same frame the app draws, its work can show up in that frame's
+`layout`. Inside the app window it is also built before the first frame of every activity, which adds
+to `FirstFrame`. `framehud-metrics` collects the same numbers without a panel.
 
 Three things do distort readings, and the panel tells you about all of them: `drop` above zero means
 the system discarded reports before delivery, so averages and percentiles are undersampled; `therm`

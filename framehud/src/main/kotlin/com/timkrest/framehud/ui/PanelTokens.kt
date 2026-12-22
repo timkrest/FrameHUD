@@ -2,29 +2,26 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.timkrest.framehud.ui
 
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+internal const val PANEL_WIDTH_DP = 250f
+internal const val PANEL_PADDING_DP = 8f
+internal const val PANEL_CORNER_RADIUS_DP = 8f
+internal const val PANEL_BORDER_WIDTH_DP = 1f
+internal const val ITEM_SPACING_DP = 6f
+internal const val ICON_BUTTON_SIZE_DP = 26f
+internal const val BUTTON_CORNER_RADIUS_DP = 6f
+internal const val DIVIDER_THICKNESS_DP = 1f
+internal const val MINI_ROW_HEIGHT_DP = 26f
+internal const val SPARKLINE_HEIGHT_DP = 30f
+internal const val SPARKLINE_MINI_WIDTH_DP = 56f
+internal const val SPARKLINE_MINI_HEIGHT_DP = 14f
+internal const val SPARKLINE_CORNER_RADIUS_DP = 3f
+internal const val SPARKLINE_BUDGET_STROKE_DP = 1f
+internal const val SPARKLINE_BAR_GAP_DP = 0.5f
+internal const val SPARKLINE_MIN_SLOT_WIDTH_DP = 2f
 
-internal val PanelWidth = 250.dp
-internal val ItemSpacing = 6.dp
-internal val IconButtonSize = 26.dp
-internal val MiniRowHeight = 26.dp
-internal val ButtonCornerRadius = 6.dp
-internal val PanelPadding = 8.dp
-internal val PanelCornerRadius = 8.dp
-internal val PanelBorderWidth = 1.dp
-internal val DividerThickness = 1.dp
-internal val SparklineHeight = 30.dp
-internal val SparklineMiniWidth = 56.dp
-internal val SparklineMiniHeight = 14.dp
-internal val SparklineCornerRadius = 3.dp
-internal val SparklineBudgetStroke = 1.dp
-internal val SparklineBarGap = 0.5.dp
-internal val SparklineMinSlotWidth = 2.dp
+internal const val TEXT_SIZE_SP = 10f
+internal const val LINE_HEIGHT_SP = 13f
+internal const val ICON_SIZE_SP = 14f
 
 internal const val FPS_GOOD_THRESHOLD = 0.95f
 internal const val FPS_WARN_THRESHOLD = 0.75f
@@ -32,39 +29,17 @@ internal const val SPARKLINE_MIN_SCALE_BUDGETS = 2f
 internal const val SPARKLINE_MAX_SCALE_BUDGETS = 16f
 internal const val SPARKLINE_MIN_BAR_FRACTION = 0.6f
 internal const val SPARKLINE_SEVERE_OVERRUN_RATIO = 2f
-internal const val LOAD_BAR_ALPHA = 0.16f
+internal const val LOAD_BAR_ALPHA = 41
 
-private const val BACKGROUND_ALPHA = 0.97f
-private const val BUTTON_PRESSED_ALPHA = 0.34f
-
-internal val PanelShape = RoundedCornerShape(PanelCornerRadius)
-internal val ButtonShape = RoundedCornerShape(ButtonCornerRadius)
-internal val SparklineShape = RoundedCornerShape(SparklineCornerRadius)
-
-internal val OverlayBackground = Color.Black.copy(alpha = BACKGROUND_ALPHA)
-internal val ButtonBackgroundPressed = Color.White.copy(alpha = BUTTON_PRESSED_ALPHA)
-internal val TextNormal = Color(0xFFCCCCCC)
-internal val TextHeader = Color(0xFF888888)
-
-internal val TextDimmed = Color(0xFF666666)
-internal val TextWarning = Color(0xFFFF6B6B)
-internal val TextCaution = Color(0xFFFFC66D)
-internal val TextGood = Color(0xFF66CC66)
-internal val TextFrozen = Color(0xFF6FB7FF)
-internal val DividerColor = Color(0xFF555555)
-internal val SparklineBackground = Color(0xFF161616)
-internal val SparklineBudgetLine = Color(0xFF6E6E6E)
-
-internal val MetricStyle = TextStyle(
-    fontSize = 10.sp,
-    fontFamily = FontFamily.Monospace,
-    lineHeight = 13.sp,
-)
-
-internal val PanelTextStyle = MetricStyle.copy(color = TextNormal)
-
-internal val IconButtonStyle = TextStyle(
-    fontSize = 14.sp,
-    fontFamily = FontFamily.Monospace,
-    color = TextHeader,
-)
+internal val OverlayBackground: Int = 0xF7000000.toInt()
+internal val ButtonBackgroundPressed: Int = 0x57FFFFFF
+internal val TextNormal: Int = 0xFFCCCCCC.toInt()
+internal val TextHeader: Int = 0xFF888888.toInt()
+internal val TextDimmed: Int = 0xFF666666.toInt()
+internal val TextWarning: Int = 0xFFFF6B6B.toInt()
+internal val TextCaution: Int = 0xFFFFC66D.toInt()
+internal val TextGood: Int = 0xFF66CC66.toInt()
+internal val TextFrozen: Int = 0xFF6FB7FF.toInt()
+internal val DividerColor: Int = 0xFF555555.toInt()
+internal val SparklineBackground: Int = 0xFF161616.toInt()
+internal val SparklineBudgetLine: Int = 0xFF6E6E6E.toInt()
