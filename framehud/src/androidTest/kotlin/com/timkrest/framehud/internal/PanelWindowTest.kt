@@ -148,7 +148,7 @@ class PanelWindowTest {
         const val TRAVEL = 60f
         const val MOVES = 20
         const val DOWN_TIME = 0L
-        const val PANEL_SIDE_PX = 500
+        const val PANEL_SIDE_PX = 200
 
         val START_POSITION = PanelPosition(x = 0, y = 0)
         val WRAPPED = ViewGroup.LayoutParams.WRAP_CONTENT to ViewGroup.LayoutParams.WRAP_CONTENT
