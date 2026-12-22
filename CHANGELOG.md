@@ -25,6 +25,15 @@ All notable changes to this project are documented here. The format follows
 - `ConfidenceIssue.SlowListener`: a listener can no longer hold up the measuring. A `history.json` that
   recorded one still reads.
 
+### Fixed
+
+- A newly opened activity was measured at `fallbackRefreshRateHz`, because its window was not attached
+  to a display yet. On a display faster than 60 Hz that skewed the colour of the FPS, the refresh rate
+  in the export and the verdict about too few Choreographer ticks, and below API 31 the frame budget
+  itself.
+- Below API 30 the refresh rate cost a Binder call on every frame. It is now read again only when the
+  display changes.
+
 ## [0.21.0] - 2026-12-11
 
 ### Changed

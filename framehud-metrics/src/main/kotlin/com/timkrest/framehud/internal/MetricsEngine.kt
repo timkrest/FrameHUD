@@ -42,6 +42,7 @@ internal class MetricsEngine(
     private val shownState = ProcessStateSummary(firstRun = runIds.of(0), publish = leaveSummary)
     private val shownListeners = listOf<ShownListener>(tracer, shownState)
     private val windows = MeasuredWindows()
+    private val displayChanges = DisplayChanges(windows)
     private val collector = FrameMetricsCollector(
         aggregator = aggregator,
         clock = clock,
@@ -125,6 +126,7 @@ internal class MetricsEngine(
     fun start(context: Context) {
         if (isRunning) return
         isRunning = true
+        displayChanges.bind(context)
         metricsThread.require(config().metricsThreadName).post { monitors.bind(context) }
     }
 
@@ -132,6 +134,7 @@ internal class MetricsEngine(
         isRunning = false
         unbindWindow()
         forgetAllWindows()
+        displayChanges.unbind()
         mainThreadWatchdog.stop()
         metricsThread.started?.post { monitors.unbind() }
     }

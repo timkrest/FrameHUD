@@ -94,8 +94,7 @@ internal class FrameMetricsCollector(
         if (hasApi31FrameMetrics) frameMetrics.getMetric(FrameMetrics.DEADLINE) else NO_DEADLINE_NS
 
     private fun refreshRateHzOf(measured: MeasuredWindows.Measured): Float {
-        val display = measured.display ?: return UNKNOWN_REFRESH_RATE_HZ
-        val refreshRateHz = display.refreshRate
+        val refreshRateHz = measured.refreshRate.hz
         return if (refreshRateHz.isFinite() && refreshRateHz > 0f) refreshRateHz else UNKNOWN_REFRESH_RATE_HZ
     }
 

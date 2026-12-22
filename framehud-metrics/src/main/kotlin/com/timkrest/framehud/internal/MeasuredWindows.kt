@@ -2,16 +2,16 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.timkrest.framehud.internal
 
-import android.view.Display
 import android.view.Window
 import androidx.annotation.AnyThread
 import androidx.annotation.MainThread
+import androidx.core.content.ContextCompat
 import java.lang.ref.WeakReference
 
 @AnyThread
 internal class MeasuredWindows {
 
-    class Measured(window: Window, screen: String?, val display: Display?) : WeakReference<Window>(window) {
+    class Measured(window: Window, screen: String?, val refreshRate: RefreshRate) : WeakReference<Window>(window) {
 
         @Volatile
         var screen: String? = screen
@@ -29,11 +29,16 @@ internal class MeasuredWindows {
 
     @MainThread
     fun add(window: Window, screen: String?) {
-        val added = Measured(window, screen, window.decorView.display)
+        val added = Measured(window, screen, RefreshRate(ContextCompat.getDisplayOrDefault(window.context)))
         synchronized(measured) {
             measured.removeAll { it.get() === window }
             measured += added
         }
+    }
+
+    @MainThread
+    fun displayChanged(displayId: Int) = synchronized(measured) {
+        measured.forEach { it.refreshRate.displayChanged(displayId) }
     }
 
     fun remove(window: Window): Measured? = synchronized(measured) {

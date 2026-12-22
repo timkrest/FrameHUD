@@ -3,8 +3,10 @@
 package com.timkrest.framehud.internal
 
 import android.app.Activity
+import android.app.Application
 import android.app.Dialog
 import android.content.Context
+import android.os.Bundle
 import android.view.Choreographer
 import android.view.Window
 import androidx.test.core.app.ActivityScenario
@@ -34,6 +36,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -258,6 +261,43 @@ class MetricsEngineTest {
         assertTrue(awaitThreadGone(threadName), "the retired metrics thread is still running")
     }
 
+    @Test
+    fun aNewScreenIsMeasuredAtTheRateOfItsDisplay() {
+        config = config.copy(fallbackRefreshRateHz = RATE_NO_DISPLAY_HAS_HZ)
+        runOnMain { engine.applyConfig(config) }
+        runOnMain { engine.start(context) }
+        val bindOnResume = object : Application.ActivityLifecycleCallbacks {
+            override fun onActivityResumed(activity: Activity) {
+                engine.bindWindow(activity.window, screen = SCREEN, start = null)
+            }
+
+            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+
+            override fun onActivityStarted(activity: Activity) = Unit
+
+            override fun onActivityPaused(activity: Activity) = Unit
+
+            override fun onActivityStopped(activity: Activity) = Unit
+
+            override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+
+            override fun onActivityDestroyed(activity: Activity) = Unit
+        }
+        val application = context as Application
+        application.registerActivityLifecycleCallbacks(bindOnResume)
+        try {
+            ActivityScenario.launch(BlankActivity::class.java).use { scenario ->
+                scenario.drawFrames(DRAWN_FRAMES)
+                val stats = assertNotNull(await { engine.exportStats() }, "the metrics thread never answered")
+
+                assertTrue(stats.session.frames > 0, "the screen drew nothing FrameHud saw")
+                assertNotEquals(RATE_NO_DISPLAY_HAS_HZ, stats.metrics.display.refreshRateHz, "the display went unread")
+            }
+        } finally {
+            application.unregisterActivityLifecycleCallbacks(bindOnResume)
+        }
+    }
+
     private fun framesOn(id: IntervalId): Int {
         val intervals = assertNotNull(await { engine.intervals() }, "the metrics thread never answered")
         return assertNotNull(intervals.firstOrNull { it.id == id }, "$id is missing from $intervals").stats.frames
@@ -370,6 +410,7 @@ class MetricsEngineTest {
         const val WINDOW = "checkout/promo"
         const val COUNTER = "decode queue"
         const val DRAWN_FRAMES = 20
+        const val RATE_NO_DISPLAY_HAS_HZ = 13f
         const val FROZEN_MS = 800L
         const val SAMPLED_AFTER_THE_CHANGE_MS = 3_000L
         const val FAILED_AT = "reading frame metrics"
