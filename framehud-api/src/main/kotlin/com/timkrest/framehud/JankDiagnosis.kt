@@ -5,7 +5,7 @@ package com.timkrest.framehud
 import androidx.compose.runtime.Immutable
 import com.timkrest.framehud.internal.PERCENT
 import com.timkrest.framehud.internal.formatInvariant
-import java.util.Locale
+import com.timkrest.framehud.internal.lowercaseName
 
 public sealed interface JankCause {
 
@@ -17,7 +17,7 @@ public sealed interface JankCause {
 
     @ConsistentCopyVisibility
     public data class Thermal private constructor(val level: ThermalLevel) : JankCause {
-        override val summary: String get() = "thermal throttling (${level.name.lowercase(Locale.US)})"
+        override val summary: String get() = "thermal throttling (${level.lowercaseName()})"
 
         public companion object {
             @InternalFrameHudApi
@@ -60,7 +60,7 @@ public sealed interface JankCause {
     @ConsistentCopyVisibility
     public data class Stage private constructor(val stage: PipelineStage, val averageMs: Float) : JankCause {
         override val summary: String
-            get() = formatInvariant("%s bound, %.1f ms per frame", stage.name.lowercase(Locale.US), averageMs)
+            get() = formatInvariant("%s bound, %.1f ms per late frame", stage.lowercaseName(), averageMs)
 
         public companion object {
             @InternalFrameHudApi
@@ -106,7 +106,7 @@ public data class JankDiagnosis private constructor(
         )
 
     public companion object {
-        public val HEALTHY: JankDiagnosis = JankDiagnosis(
+        public val NOT_MEASURED: JankDiagnosis = JankDiagnosis(
             cause = JankCause.None,
             severity = JankSeverity.NONE,
             jankPercent = 0f,
@@ -141,21 +141,19 @@ public data class JankDiagnosis private constructor(
             choreographerTicksPerSecond: Int,
         ): JankDiagnosis {
             val severity = JankSeverity.of(metrics.window.jankPercent)
-            if (severity == JankSeverity.NONE) return HEALTHY
-
-            val phases = metrics.phases
+            val latePhases = metrics.window.lateFramePhases
             val refreshRateHz = metrics.display.refreshRateHz
             val gcTimePercent = gcTimePercent(memory, metrics.session)
             val cause = when {
+                severity == JankSeverity.NONE -> JankCause.None
                 thermal.level.isThrottling -> JankCause.Thermal.of(thermal.level)
                 gcTimePercent >= MIN_GC_TIME_PERCENT -> JankCause.Gc.of(gcTimePercent)
                 isVsyncStarved(choreographerTicksPerSecond, refreshRateHz) ->
                     JankCause.VsyncStarvation.of(choreographerTicksPerSecond, refreshRateHz)
 
-                phases.unknownDelay.averageMs > phases.bottleneck.averageMs ->
-                    JankCause.LateStart.of(phases.unknownDelay.averageMs)
+                latePhases.culprit == FramePhase.UNKNOWN_DELAY -> JankCause.LateStart.of(latePhases.unknownDelayMs)
 
-                else -> JankCause.Stage.of(phases.bottleneckStage, phases.bottleneck.averageMs)
+                else -> JankCause.Stage.of(latePhases.bottleneckStage, latePhases.bottleneckMs)
             }
             return JankDiagnosis(
                 cause = cause,

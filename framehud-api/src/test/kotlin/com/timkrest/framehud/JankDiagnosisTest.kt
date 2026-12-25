@@ -9,9 +9,19 @@ import kotlin.test.assertIs
 class JankDiagnosisTest {
 
     @Test
-    fun `no jank means healthy`() {
-        val diagnosis = diagnose(metrics = metrics(jankPercent = 1f))
-        assertEquals(JankDiagnosis.HEALTHY, diagnosis)
+    fun `without jank the measured numbers stay`() {
+        val diagnosis = diagnose(metrics = metrics(jankPercent = 1f, worstFrameMs = 21f, frameBudgetMs = 8f))
+
+        assertEquals(
+            JankDiagnosis.of(
+                cause = JankCause.None,
+                severity = JankSeverity.NONE,
+                jankPercent = 1f,
+                worstFrameMs = 21f,
+                frameBudgetMs = 8f,
+            ),
+            diagnosis,
+        )
     }
 
     @Test
@@ -19,13 +29,6 @@ class JankDiagnosisTest {
         assertEquals(JankSeverity.NONE, JankSeverity.of(JankSeverity.WARNING_JANK_PERCENT - 0.1f))
         assertEquals(JankSeverity.WARNING, JankSeverity.of(JankSeverity.WARNING_JANK_PERCENT))
         assertEquals(JankSeverity.SEVERE, JankSeverity.of(JankSeverity.SEVERE_JANK_PERCENT))
-    }
-
-    @Test
-    fun `the diagnosis uses the window's budget`() {
-        val diagnosis = diagnose(metrics = metrics(jankPercent = 30f, frameBudgetMs = 8f))
-
-        assertEquals(8f, diagnosis.frameBudgetMs, TOLERANCE)
     }
 
     @Test
@@ -89,6 +92,11 @@ class JankDiagnosisTest {
         assertEquals(JankCause.Stage.of(stage = PipelineStage.GPU, averageMs = 11f), diagnosis.cause)
     }
 
+    @Test
+    fun `the stage summary speaks of late frames`() {
+        assertEquals("cpu bound, 5.7 ms per late frame", JankCause.Stage.of(PipelineStage.CPU, averageMs = 5.7f).summary)
+    }
+
     private fun diagnose(
         metrics: PerformanceMetrics,
         memory: MemoryStats = MemoryStats.EMPTY,
@@ -107,17 +115,21 @@ class JankDiagnosisTest {
         busiestStageMs: Float = 0f,
         bottleneckStage: PipelineStage = PipelineStage.CPU,
         sessionDurationMs: Long = 1_000L,
+        worstFrameMs: Float = 0f,
         frameBudgetMs: Float = 16.7f,
     ): PerformanceMetrics {
-        val busiestStage = MetricValue.of(averageMs = busiestStageMs)
-        val unknownDelay = MetricValue.of(averageMs = unknownDelayMs)
+        val latePhases = when (bottleneckStage) {
+            PipelineStage.CPU -> PhaseAverages.of(unknownDelayMs = unknownDelayMs, drawMs = busiestStageMs)
+            PipelineStage.RENDER -> PhaseAverages.of(unknownDelayMs = unknownDelayMs, syncMs = busiestStageMs)
+            PipelineStage.GPU -> PhaseAverages.of(unknownDelayMs = unknownDelayMs, gpuMs = busiestStageMs)
+        }
         return PerformanceMetrics.of(
-            phases = when (bottleneckStage) {
-                PipelineStage.CPU -> FramePhases.of(unknownDelay = unknownDelay, draw = busiestStage)
-                PipelineStage.RENDER -> FramePhases.of(unknownDelay = unknownDelay, sync = busiestStage)
-                PipelineStage.GPU -> FramePhases.of(unknownDelay = unknownDelay, gpu = busiestStage)
-            },
-            window = FrameWindowStats.of(jankPercent = jankPercent, frameBudgetMs = frameBudgetMs),
+            window = FrameWindowStats.of(
+                jankPercent = jankPercent,
+                worstFrameMs = worstFrameMs,
+                frameBudgetMs = frameBudgetMs,
+                lateFramePhases = latePhases,
+            ),
             session = IntervalStats.of(durationMs = sessionDurationMs),
             display = DisplayInfo.of(refreshRateHz = 60f),
         )

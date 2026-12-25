@@ -58,7 +58,7 @@ class BaselineJsonTest {
     fun `a missing GPU average stays missing`() {
         val baseline = sessionBaseline()
 
-        assertNull(parsedBaseline(baseline.toJson())?.entries?.getValue(IntervalId.Session)?.phases?.gpu)
+        assertNull(parsedBaseline(baseline.toJson())?.entries?.getValue(IntervalId.Session)?.phases?.gpuMs)
     }
 
     @Test
@@ -223,7 +223,7 @@ class BaselineJsonTest {
                 p95FrameMs = p95FrameMs,
                 lostTimeMs = 25f,
                 frozenFrames = 1,
-                phases = PhaseAverages.of(layout = 4f, draw = 2f, total = 12f),
+                phases = PhaseAverages.of(layoutMs = 4f, drawMs = 2f, totalMs = 12f),
             ),
             frameBudgetMs = frameBudgetMs,
             runs = runs,

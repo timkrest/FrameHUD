@@ -17,49 +17,49 @@ class SessionAccumulatorTest {
     @Test
     fun `jank percent is the share of janky frames`() {
         val session = SessionAccumulator(TestMetricsClock())
-        session.addFrame(totalMs = 10f, isJanky = true)
-        session.addFrame(totalMs = 10f, isJanky = false)
-        session.addFrame(totalMs = 10f, isJanky = true)
-        session.addFrame(totalMs = 10f, isJanky = false)
+        session.addFrame(totalMs = LATE_MS)
+        session.addFrame(totalMs = SMOOTH_MS)
+        session.addFrame(totalMs = LATE_MS)
+        session.addFrame(totalMs = SMOOTH_MS)
         assertEquals(50f, session.stats().jankPercent, TOLERANCE)
     }
 
     @Test
     fun `a frame is frozen only above the threshold`() {
         val session = SessionAccumulator(TestMetricsClock())
-        session.addFrame(totalMs = IntervalStats.FROZEN_FRAME_MS, isJanky = true)
+        session.addFrame(totalMs = IntervalStats.FROZEN_FRAME_MS)
         assertEquals(0, session.stats().frozenFrames)
 
-        session.addFrame(totalMs = IntervalStats.FROZEN_FRAME_MS + 1f, isJanky = true)
+        session.addFrame(totalMs = IntervalStats.FROZEN_FRAME_MS + 1f)
         assertEquals(1, session.stats().frozenFrames)
     }
 
     @Test
     fun `the longest jank streak is kept`() {
         val session = SessionAccumulator(TestMetricsClock())
-        listOf(true, true, false, true).forEach { session.addFrame(totalMs = 10f, isJanky = it) }
+        listOf(true, true, false, true).forEach { session.addFrame(totalMs = if (it) LATE_MS else SMOOTH_MS) }
         assertEquals(2, session.stats().maxJankStreak)
     }
 
     @Test
     fun `under 300 frames is a short sample`() {
         val short = SessionAccumulator(TestMetricsClock())
-        repeat(299) { short.addFrame(totalMs = 10f, isJanky = false) }
+        repeat(299) { short.addFrame(totalMs = SMOOTH_MS) }
         assertIs<ConfidenceIssue.ShortSample>(short.stats().confidence.issues.single())
 
         val full = SessionAccumulator(TestMetricsClock())
-        repeat(300) { full.addFrame(totalMs = 10f, isJanky = false) }
+        repeat(300) { full.addFrame(totalMs = SMOOTH_MS) }
         assertTrue(full.stats().confidence.issues.isEmpty())
     }
 
     @Test
     fun `the main budget covers at least 95 percent of frames`() {
         val session = SessionAccumulator(TestMetricsClock())
-        repeat(29) { session.addFrame(totalMs = 10f, isJanky = false) }
-        session.addFrame(totalMs = 10f, isJanky = false, refreshRateHz = 120f)
+        repeat(29) { session.addFrame(totalMs = SMOOTH_MS) }
+        session.addFrame(totalMs = SMOOTH_MS, refreshRateHz = 120f)
         assertEquals(MS_PER_SECOND / DEFAULT_REFRESH_RATE_HZ, assertNotNull(session.frameBudgetMs()), TOLERANCE)
 
-        session.addFrame(totalMs = 10f, isJanky = false, refreshRateHz = 120f)
+        session.addFrame(totalMs = SMOOTH_MS, refreshRateHz = 120f)
         assertNull(session.frameBudgetMs())
     }
 
@@ -67,12 +67,7 @@ class SessionAccumulatorTest {
     fun `close budgets are averaged`() {
         val session = SessionAccumulator(TestMetricsClock())
         listOf(16.6f, 16.8f).forEach { budgetMs ->
-            session.addFrame(
-                durationsMs = phaseDurationsMs(10f, 0f),
-                overrunMs = -1f,
-                refreshRateHz = DEFAULT_REFRESH_RATE_HZ,
-                frameBudgetMs = budgetMs,
-            )
+            session.addFrame(totalMs = SMOOTH_MS, frameBudgetMs = budgetMs)
         }
 
         assertEquals(16.7f, assertNotNull(session.frameBudgetMs()), TOLERANCE)
@@ -81,8 +76,8 @@ class SessionAccumulatorTest {
     @Test
     fun `a tiny refresh rate drift is not a change`() {
         val session = SessionAccumulator(TestMetricsClock())
-        repeat(300) { session.addFrame(totalMs = 10f, isJanky = false, refreshRateHz = 59.94f) }
-        session.addFrame(totalMs = 10f, isJanky = false, refreshRateHz = 60f)
+        repeat(300) { session.addFrame(totalMs = SMOOTH_MS, refreshRateHz = 59.94f) }
+        session.addFrame(totalMs = SMOOTH_MS, refreshRateHz = 60f)
         assertTrue(session.stats().confidence.issues.none { it is ConfidenceIssue.RefreshRateChanged })
     }
 
@@ -90,8 +85,8 @@ class SessionAccumulatorTest {
     fun `every refresh rate is reported`() {
         val session = SessionAccumulator(TestMetricsClock())
         val ratesHz = listOf(60f, 90f, 120f, 144f, 165f, 240f)
-        repeat(300) { session.addFrame(totalMs = 10f, isJanky = false, refreshRateHz = 60f) }
-        ratesHz.forEach { session.addFrame(totalMs = 10f, isJanky = false, refreshRateHz = it) }
+        repeat(300) { session.addFrame(totalMs = SMOOTH_MS, refreshRateHz = 60f) }
+        ratesHz.forEach { session.addFrame(totalMs = SMOOTH_MS, refreshRateHz = it) }
 
         val issue = session.stats().confidence.issues.filterIsInstance<ConfidenceIssue.RefreshRateChanged>().single()
         assertEquals(ratesHz.map { it.toInt() }.toSet(), issue.ratesHz)
@@ -149,8 +144,8 @@ class SessionAccumulatorTest {
         session.addDroppedReports(1)
         session.addThermalLevel(ThermalLevel.SEVERE)
         session.addBattery(BatterySample(powerSaveMode = true, levelPercent = 5))
-        session.addFrame(totalMs = 10f, isJanky = false, refreshRateHz = 60f)
-        session.addFrame(totalMs = 10f, isJanky = false, refreshRateHz = 120f)
+        session.addFrame(totalMs = SMOOTH_MS, refreshRateHz = 60f)
+        session.addFrame(totalMs = SMOOTH_MS, refreshRateHz = 120f)
 
         session.clear()
 
@@ -161,9 +156,9 @@ class SessionAccumulatorTest {
     @Test
     fun `lost time sums only late frames`() {
         val session = SessionAccumulator(TestMetricsClock())
-        session.addFrame(totalMs = 20f, isJanky = true, overrunMs = 3.5f)
-        session.addFrame(totalMs = 8f, isJanky = false, overrunMs = -8.3f)
-        session.addFrame(totalMs = 30f, isJanky = true, overrunMs = 13.5f)
+        session.addFrame(totalMs = 20f, frameBudgetMs = 16.5f)
+        session.addFrame(totalMs = 8f, frameBudgetMs = 16.5f)
+        session.addFrame(totalMs = 30f, frameBudgetMs = 16.5f)
         assertEquals(17f, session.stats().lostTimeMs, TOLERANCE)
 
         session.clear()
@@ -173,32 +168,32 @@ class SessionAccumulatorTest {
     @Test
     fun `clear restarts the phase averages`() {
         val session = SessionAccumulator(TestMetricsClock())
-        session.addFrame(totalMs = 10f, isJanky = false, layoutMs = 2f)
-        session.addFrame(totalMs = 10f, isJanky = false, layoutMs = 4f)
-        assertEquals(3f, session.stats().phases.layout, TOLERANCE)
+        session.addFrame(totalMs = SMOOTH_MS, layoutMs = 2f)
+        session.addFrame(totalMs = SMOOTH_MS, layoutMs = 4f)
+        assertEquals(3f, session.stats().phases.layoutMs, TOLERANCE)
 
         session.clear()
-        session.addFrame(totalMs = 10f, isJanky = false, layoutMs = 8f)
-        assertEquals(8f, session.stats().phases.layout, TOLERANCE)
+        session.addFrame(totalMs = SMOOTH_MS, layoutMs = 8f)
+        assertEquals(8f, session.stats().phases.layoutMs, TOLERANCE)
     }
 
     private fun SessionAccumulator.addFrame(
         totalMs: Float,
-        isJanky: Boolean,
-        overrunMs: Float = if (isJanky) 1f else -1f,
         refreshRateHz: Float = DEFAULT_REFRESH_RATE_HZ,
+        frameBudgetMs: Float = MS_PER_SECOND / refreshRateHz,
         layoutMs: Float = 0f,
     ) {
         addFrame(
             durationsMs = phaseDurationsMs(totalMs, layoutMs),
-            overrunMs = overrunMs,
-            refreshRateHz = refreshRateHz,
-            frameBudgetMs = MS_PER_SECOND / refreshRateHz,
+            frameBudgetMs = frameBudgetMs,
+            judgingDisplayRateHz = refreshRateHz,
         )
     }
 
     private companion object {
         const val TOLERANCE = 0.001f
         const val DEFAULT_REFRESH_RATE_HZ = 60f
+        const val SMOOTH_MS = 5f
+        const val LATE_MS = 20f
     }
 }

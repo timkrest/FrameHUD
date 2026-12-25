@@ -62,8 +62,8 @@ class BaselineThresholdsTest {
         val comparison = comparisonOf(
             baseline = 10f,
             current = 14f,
-            baselinePhases = PhaseAverages.of(layout = 4f, draw = 2f),
-            currentPhases = PhaseAverages.of(layout = 7f, draw = 3f),
+            baselinePhases = PhaseAverages.of(layoutMs = 4f, drawMs = 2f),
+            currentPhases = PhaseAverages.of(layoutMs = 7f, drawMs = 3f),
         )
 
         val failed = assertIs<GateVerdict.Fail>(BaselineThresholds().verdict(TAG, comparison, session()))

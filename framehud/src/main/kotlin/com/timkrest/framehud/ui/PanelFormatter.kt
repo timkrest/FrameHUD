@@ -12,7 +12,7 @@ import com.timkrest.framehud.PipelineStage
 import com.timkrest.framehud.ProcessStats
 import com.timkrest.framehud.ThermalStats
 import com.timkrest.framehud.internal.MS_PER_SECOND
-import java.util.Locale
+import com.timkrest.framehud.internal.lowercaseName
 
 private const val LABEL_WIDTH = 8
 private const val VALUE_WIDTH = 5
@@ -120,7 +120,7 @@ internal fun formatGc(memory: MemoryStats): String = "$LABEL_GC x${memory.gcCoun
 internal fun formatDroppedReports(droppedReports: Int): String = "$LABEL_DROPPED x$droppedReports"
 
 internal fun formatThermal(thermal: ThermalStats): String {
-    val level = "$LABEL_THERMAL ${thermal.level.name.lowercase(Locale.US)}"
+    val level = "$LABEL_THERMAL ${thermal.level.lowercaseName()}"
     val headroom = thermal.headroom ?: return level
     return "$level · hr ${fixed(headroom, decimals = 2)}"
 }
@@ -145,7 +145,7 @@ private fun joinParts(vararg parts: String?): String? =
 
 internal fun formatVerdict(verdict: PanelVerdict): String = when (verdict) {
     PanelVerdict.Ok -> LABEL_VERDICT_OK
-    is PanelVerdict.Attention -> "⚠ ${verdict.phaseLabel} ${fixed(verdict.phaseAvgMs, decimals = 1)} ms"
+    is PanelVerdict.Attention -> "⚠ ${verdict.phase.panelLabel()} ${fixed(verdict.lateFrameAverageMs, decimals = 1)} ms"
 }
 
 internal fun formatVerdictShort(phaseLabel: String): String = "⚠$phaseLabel"

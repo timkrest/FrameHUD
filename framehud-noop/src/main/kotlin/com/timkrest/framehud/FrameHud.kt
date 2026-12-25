@@ -44,7 +44,7 @@ public object FrameHud {
     public fun counter(name: String): FrameHudCounter = NoopCounter
 
     @get:AnyThread
-    public val diagnosis: StateFlow<JankDiagnosis> = MutableStateFlow(JankDiagnosis.HEALTHY).asStateFlow()
+    public val diagnosis: StateFlow<JankDiagnosis> = MutableStateFlow(JankDiagnosis.NOT_MEASURED).asStateFlow()
 
     @Volatile
     @get:AnyThread

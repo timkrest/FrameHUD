@@ -27,13 +27,23 @@ class FrameAggregatorTest {
     private val aggregator = FrameAggregator(FrameHudConfig(), clock, isEmulator = false)
 
     @Test
-    fun `a frame is janky only past its deadline`() {
-        aggregator.addFrame(totalMs = 8.3f, deadlineNs = DEADLINE_60HZ_NS, totalDurationNs = DEADLINE_60HZ_NS)
-        assertEquals(0f, aggregator.metrics.value.window.jankPercent, TOLERANCE)
+    fun `a frame that took exactly its deadline is not janky`() {
+        listOf(4_166_667L, 8_333_333L, 11_111_111L, DEADLINE_60HZ_NS, 27_777_777L).forEach { deadlineNs ->
+            aggregator.addFrame(totalMs = deadlineNs / NS_PER_MS, deadlineNs = deadlineNs)
+        }
 
-        advancePastThrottle()
-        aggregator.addFrame(totalMs = 8.3f, deadlineNs = DEADLINE_60HZ_NS, totalDurationNs = DEADLINE_60HZ_NS + 1)
-        assertEquals(50f, aggregator.metrics.value.window.jankPercent, TOLERANCE)
+        val metrics = aggregator.refreshMetricsIgnoringThrottle()
+        assertEquals(0, metrics.window.lateFrames)
+        assertEquals(0f, metrics.session.jankPercent)
+        assertEquals(0f, metrics.session.lostTimeMs)
+    }
+
+    @Test
+    fun `a frame past its deadline is janky`() {
+        aggregator.addFrame(totalMs = 16.67f, deadlineNs = DEADLINE_60HZ_NS)
+
+        assertEquals(1, aggregator.metrics.value.window.lateFrames)
+        assertEquals(100f, aggregator.metrics.value.session.jankPercent)
     }
 
     @Test
@@ -83,7 +93,7 @@ class FrameAggregatorTest {
 
     @Test
     fun `a frame under budget has a negative overrun`() {
-        aggregator.addFrame(totalMs = 10f, deadlineNs = DEADLINE_60HZ_NS, totalDurationNs = 10_000_000L)
+        aggregator.addFrame(totalMs = 10f, deadlineNs = DEADLINE_60HZ_NS)
 
         val overrun = aggregator.metrics.value.phases.overrun
         assertEquals(-6.667f, overrun.currentMs, TOLERANCE)
@@ -537,6 +547,19 @@ class FrameAggregatorTest {
     }
 
     @Test
+    fun `a refresh rate change taints only what the display judged`() {
+        val aggregator = aggregatorBudgeting(IntervalId.Screen("Home") to 8f)
+        aggregator.startCollecting("Home")
+        aggregator.addFrame(totalMs = 5f, refreshRateHz = 60f)
+        aggregator.addFrame(totalMs = 5f, refreshRateHz = 120f)
+
+        fun changedRates(id: IntervalId) =
+            aggregator.interval(id).confidence.issues.filterIsInstance<ConfidenceIssue.RefreshRateChanged>()
+        assertEquals(setOf(60, 120), changedRates(IntervalId.Session).single().ratesHz)
+        assertTrue(changedRates(IntervalId.Screen("Home")).isEmpty())
+    }
+
+    @Test
     fun `the rolling window uses the screen budget`() {
         val aggregator = aggregatorBudgeting(IntervalId.Screen("Home") to 8f)
         aggregator.startCollecting("Home")
@@ -692,13 +715,11 @@ class FrameAggregatorTest {
         totalMs: Float,
         screen: String? = screenName,
         deadlineNs: Long = NO_DEADLINE_NS,
-        totalDurationNs: Long = (totalMs * NS_PER_MS).toLong(),
         refreshRateHz: Float = 60f,
     ) {
         addFrame(
             screen = screen,
             durationsMs = phaseDurationsMs(totalMs),
-            totalDurationNs = totalDurationNs,
             deadlineNs = deadlineNs,
             frameEndNs = clock.nanos,
             refreshRateHz = refreshRateHz,

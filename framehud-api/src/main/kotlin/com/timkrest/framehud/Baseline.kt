@@ -159,7 +159,7 @@ public data class BaselineEntry internal constructor(
         )
     }
 
-    private fun gpuRuns(): Int = if (phases.gpu == null) 0 else trust.gpuRuns ?: runs
+    private fun gpuRuns(): Int = if (phases.gpuMs == null) 0 else trust.gpuRuns ?: runs
 
     private fun mergedPhase(currentRun: BaselineEntry, phase: FramePhase, currentRunWeight: Float): Float? {
         val baseline = phases[phase]
@@ -196,7 +196,7 @@ public data class BaselineEntry internal constructor(
                 val unjudged = figure in BUDGET_FIGURES && frameBudgetMs == null
                 if (unjudged || stats.confidence.issuesAffecting(figure).isNotEmpty()) figure to 0 else null
             }.toMap()
-            val measuredGpu = stats.phases.gpu != null && cleanRuns[IntervalFigure.RENDER_PHASES] != 0
+            val measuredGpu = stats.phases.gpuMs != null && cleanRuns[IntervalFigure.RENDER_PHASES] != 0
             return BaselineEntry(
                 runs = runs,
                 p50FrameMs = stats.p50FrameMs,

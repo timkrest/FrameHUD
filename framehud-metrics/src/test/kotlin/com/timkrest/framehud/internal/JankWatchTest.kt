@@ -5,6 +5,7 @@ package com.timkrest.framehud.internal
 import com.timkrest.framehud.FrameHudConfig
 import com.timkrest.framehud.FrameHudEvent
 import com.timkrest.framehud.FrameHudEventListener
+import com.timkrest.framehud.JankCause
 import com.timkrest.framehud.JankDiagnosis
 import com.timkrest.framehud.JankSeverity
 import com.timkrest.framehud.MainThreadBlock
@@ -83,7 +84,7 @@ class JankWatchTest {
 
         watch.onScreenEnded()
 
-        assertEquals(JankDiagnosis.HEALTHY, watch.diagnosis.value)
+        assertEquals(JankDiagnosis.NOT_MEASURED, watch.diagnosis.value)
     }
 
     @Test
@@ -97,12 +98,37 @@ class JankWatchTest {
         assertIs<FrameHudEvent.JankBurst>(events.single())
     }
 
-    private fun drawFrame(totalMs: Float) {
+    @Test
+    fun `smooth frames around the late ones do not hide a burst`() {
+        repeat(13) { drawFrame(SMOOTH_MS) }
+        repeat(FRAMES_OF_A_BURST) { drawFrame(LATE_MS) }
+
+        sample()
+
+        assertIs<FrameHudEvent.JankBurst>(events.single())
+    }
+
+    @Test
+    fun `a few frames that waited to start are blamed on the wait`() {
+        repeat(114) { drawFrame(SMOOTH_MS) }
+        repeat(6) { drawFrame(totalMs = 46f, unknownDelayMs = 40f) }
+
+        sample()
+
+        val diagnosis = watch.diagnosis.value
+        assertEquals(5f, diagnosis.jankPercent)
+        assertEquals(JankCause.LateStart.of(delayMs = 40f), diagnosis.cause)
+    }
+
+    private fun drawFrame(totalMs: Float, unknownDelayMs: Float = 0f) {
         clock.elapsedMs += FrameHudConfig.DEFAULT_METRICS_THROTTLE_INTERVAL_MS
         aggregator.addFrame(
             screen = SCREEN,
-            durationsMs = phaseDurationsMs(totalMs),
-            totalDurationNs = (totalMs * NS_PER_MS).toLong(),
+            durationsMs = phaseDurationsMs(
+                totalMs = totalMs,
+                layoutMs = LAYOUT_MS,
+                unknownDelayMs = unknownDelayMs,
+            ),
             deadlineNs = NO_DEADLINE_NS,
             frameEndNs = clock.nanos,
             refreshRateHz = 60f,
@@ -127,6 +153,7 @@ class JankWatchTest {
         const val SCREEN = "Home"
         const val TRIGGER = "framehud_incident"
         const val SMOOTH_MS = 8f
+        const val LAYOUT_MS = 5.7f
         const val LATE_MS = 40f
         const val FROZEN_MS = 800f
         const val FRAMES_OF_A_BURST = 6

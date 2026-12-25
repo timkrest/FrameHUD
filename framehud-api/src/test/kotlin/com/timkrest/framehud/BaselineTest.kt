@@ -120,14 +120,14 @@ class BaselineTest {
             environment = ENVIRONMENT,
             entries = mapOf(
                 IntervalId.Session to BaselineEntry.of(
-                    statsOf(phases = PhaseAverages.of(layout = 4f, draw = 2f, input = 1f)),
+                    statsOf(phases = PhaseAverages.of(layoutMs = 4f, drawMs = 2f, inputMs = 1f)),
                 ),
             ),
         )
 
         val comparison = baseline.compare(
             ENVIRONMENT,
-            listOf(IntervalReport.of(IntervalId.Session, statsOf(phases = PhaseAverages.of(layout = 7f, draw = 3f, input = 1f)))),
+            listOf(IntervalReport.of(IntervalId.Session, statsOf(phases = PhaseAverages.of(layoutMs = 7f, drawMs = 3f, inputMs = 1f)))),
         )
 
         val grown = assertIs<BaselineComparison.Compared>(comparison).interval(IntervalId.Session)?.grownPhases
@@ -363,26 +363,26 @@ class BaselineTest {
         val baseline = Baseline(
             environment = ENVIRONMENT,
             entries = mapOf(
-                IntervalId.Session to BaselineEntry.of(statsOf(phases = PhaseAverages.of(layout = 4f, total = 12f))),
+                IntervalId.Session to BaselineEntry.of(statsOf(phases = PhaseAverages.of(layoutMs = 4f, totalMs = 12f))),
             ),
         )
 
-        val tainted = droppedReportsSessionOf(PhaseAverages.of(layout = 100f, total = 300f))
+        val tainted = droppedReportsSessionOf(PhaseAverages.of(layoutMs = 100f, totalMs = 300f))
         val updated = baseline.updatedWith(ENVIRONMENT, listOf(tainted))
 
         val phases = updated.entries.getValue(IntervalId.Session).phases
-        assertEquals(4f, phases.layout)
-        assertEquals(12f, phases.total)
+        assertEquals(4f, phases.layoutMs)
+        assertEquals(12f, phases.totalMs)
     }
 
     @Test
     fun `a tainted phase is dropped when a clean run has no value`() {
         val seeded = Baseline(ENVIRONMENT, emptyMap())
-            .updatedWith(ENVIRONMENT, listOf(droppedReportsSessionOf(PhaseAverages.of(gpu = 40f))))
+            .updatedWith(ENVIRONMENT, listOf(droppedReportsSessionOf(PhaseAverages.of(gpuMs = 40f))))
 
         val cleaned = seeded.updatedWith(ENVIRONMENT, listOf(sessionOf(p95FrameMs = 10f)))
 
-        assertNull(cleaned.entries.getValue(IntervalId.Session).phases.gpu)
+        assertNull(cleaned.entries.getValue(IntervalId.Session).phases.gpuMs)
     }
 
     @Test
@@ -391,7 +391,7 @@ class BaselineTest {
             environment = ENVIRONMENT,
             entries = mapOf(
                 IntervalId.Session to BaselineEntry.of(
-                    statsOf(phases = PhaseAverages.of(layout = 4f, swapBuffers = 2f)),
+                    statsOf(phases = PhaseAverages.of(layoutMs = 4f, swapBuffersMs = 2f)),
                 ),
             ),
         )
@@ -399,7 +399,7 @@ class BaselineTest {
             IntervalId.Session,
             IntervalStats.of(
                 frames = 100,
-                phases = PhaseAverages.of(layout = 5f, swapBuffers = 10f),
+                phases = PhaseAverages.of(layoutMs = 5f, swapBuffersMs = 10f),
                 confidence = MeasurementConfidence.of(listOf(ConfidenceIssue.Emulator)),
             ),
         )
@@ -413,14 +413,14 @@ class BaselineTest {
     @Test
     fun `tainted baseline phases wait for a clean run`() {
         val seeded = Baseline(ENVIRONMENT, emptyMap())
-            .updatedWith(ENVIRONMENT, listOf(droppedReportsSessionOf(PhaseAverages.of(layout = 100f))))
+            .updatedWith(ENVIRONMENT, listOf(droppedReportsSessionOf(PhaseAverages.of(layoutMs = 100f))))
 
-        val current = IntervalReport.of(IntervalId.Session, statsOf(phases = PhaseAverages.of(layout = 7f)))
+        val current = IntervalReport.of(IntervalId.Session, statsOf(phases = PhaseAverages.of(layoutMs = 7f)))
         val before = assertIs<BaselineComparison.Compared>(seeded.compare(ENVIRONMENT, listOf(current)))
         assertTrue(before.interval(IntervalId.Session)?.phases.orEmpty().isEmpty())
 
         val cleaned = seeded.updatedWith(ENVIRONMENT, listOf(current))
-        assertEquals(7f, cleaned.entries.getValue(IntervalId.Session).phases.layout)
+        assertEquals(7f, cleaned.entries.getValue(IntervalId.Session).phases.layoutMs)
     }
 
     @Test
@@ -431,7 +431,7 @@ class BaselineTest {
 
         val averaged = seeded.updatedWith(ENVIRONMENT, listOf(gpuSessionOf(gpuMs = 20f)))
 
-        assertEquals(15f, averaged.entries.getValue(IntervalId.Session).phases.gpu)
+        assertEquals(15f, averaged.entries.getValue(IntervalId.Session).phases.gpuMs)
     }
 
     @Test
@@ -443,16 +443,16 @@ class BaselineTest {
 
         val averaged = seeded.updatedWith(ENVIRONMENT, listOf(gpuSessionOf(gpuMs = 20f)))
 
-        assertEquals(15f, averaged.entries.getValue(IntervalId.Session).phases.gpu)
+        assertEquals(15f, averaged.entries.getValue(IntervalId.Session).phases.gpuMs)
     }
 
     private fun gpuSessionOf(gpuMs: Float) =
-        IntervalReport.of(IntervalId.Session, statsOf(phases = PhaseAverages.of(gpu = gpuMs)))
+        IntervalReport.of(IntervalId.Session, statsOf(phases = PhaseAverages.of(gpuMs = gpuMs)))
 
     private fun emulatorGpuSessionOf(gpuMs: Float) = IntervalReport.of(
         IntervalId.Session,
         statsOf(
-            phases = PhaseAverages.of(gpu = gpuMs),
+            phases = PhaseAverages.of(gpuMs = gpuMs),
             confidence = MeasurementConfidence.of(listOf(ConfidenceIssue.Emulator)),
         ),
     )

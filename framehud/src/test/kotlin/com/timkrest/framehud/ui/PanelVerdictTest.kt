@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.timkrest.framehud.ui
 
-import com.timkrest.framehud.FramePhases
-import com.timkrest.framehud.MetricValue
+import com.timkrest.framehud.FramePhase
+import com.timkrest.framehud.FrameWindowStats
+import com.timkrest.framehud.PhaseAverages
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -18,8 +19,8 @@ class PanelVerdictTest {
     @Test
     fun `the slowest phase is blamed`() {
         val attention = assertIs<PanelVerdict.Attention>(verdict(jankPercent = 10f, drawMs = 9f))
-        assertEquals(LABEL_DRAW, attention.phaseLabel)
-        assertEquals(9f, attention.phaseAvgMs, TOLERANCE)
+        assertEquals(FramePhase.DRAW, attention.phase)
+        assertEquals(9f, attention.lateFrameAverageMs, TOLERANCE)
     }
 
     @Test
@@ -27,13 +28,13 @@ class PanelVerdictTest {
         val attention = assertIs<PanelVerdict.Attention>(
             verdict(jankPercent = 10f, drawMs = 4f, unknownDelayMs = 11f),
         )
-        assertEquals(LABEL_DELAY, attention.phaseLabel)
+        assertEquals(FramePhase.UNKNOWN_DELAY, attention.phase)
     }
 
     @Test
     fun `the render thread can be blamed`() {
         val attention = assertIs<PanelVerdict.Attention>(verdict(jankPercent = 10f, drawMs = 4f, swapMs = 12f))
-        assertEquals(LABEL_SWAP, attention.phaseLabel)
+        assertEquals(FramePhase.SWAP_BUFFERS, attention.phase)
     }
 
     @Test
@@ -41,7 +42,7 @@ class PanelVerdictTest {
         val attention = assertIs<PanelVerdict.Attention>(
             verdict(jankPercent = 10f, drawMs = 4f, swapMs = 12f, isEmulator = true),
         )
-        assertEquals(LABEL_DRAW, attention.phaseLabel)
+        assertEquals(FramePhase.DRAW, attention.phase)
     }
 
     private fun verdict(
@@ -51,12 +52,14 @@ class PanelVerdictTest {
         swapMs: Float = 0f,
         isEmulator: Boolean = false,
     ): PanelVerdict = panelVerdict(
-        phases = FramePhases.of(
-            unknownDelay = MetricValue.of(averageMs = unknownDelayMs),
-            draw = MetricValue.of(averageMs = drawMs),
-            swapBuffers = MetricValue.of(averageMs = swapMs),
+        window = FrameWindowStats.of(
+            jankPercent = jankPercent,
+            lateFramePhases = PhaseAverages.of(
+                unknownDelayMs = unknownDelayMs,
+                drawMs = drawMs,
+                swapBuffersMs = swapMs,
+            ),
         ),
-        jankPercent = jankPercent,
         isEmulator = isEmulator,
     )
 

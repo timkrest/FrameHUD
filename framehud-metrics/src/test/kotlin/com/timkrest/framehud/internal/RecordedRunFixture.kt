@@ -75,6 +75,6 @@ internal fun recordedStats(
     frozenFrames = 1,
     maxJankStreak = 4,
     droppedReports = 2,
-    phases = PhaseAverages.of(layout = 2f, draw = 3f, total = 8f),
+    phases = PhaseAverages.of(layoutMs = 2f, drawMs = 3f, totalMs = 8f),
     confidence = MeasurementConfidence.of(issues),
 )

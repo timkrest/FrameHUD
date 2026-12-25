@@ -7,6 +7,10 @@ import com.timkrest.framehud.ComparisonGap
 import com.timkrest.framehud.FramePhase
 import com.timkrest.framehud.InternalFrameHudApi
 import com.timkrest.framehud.PhaseDelta
+import java.util.Locale
+
+@InternalFrameHudApi
+public fun Enum<*>.lowercaseName(): String = name.lowercase(Locale.US)
 
 @InternalFrameHudApi
 public fun BaselineMetric.label(): String = when (this) {
