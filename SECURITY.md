@@ -6,7 +6,8 @@ rather than a public issue. Fixes land in the latest release; older ones are not
 
 ## What the panel can reach
 
-FrameHUD reads `FrameMetrics`, the thermal status of the device and the state of its own process:
+FrameHUD reads `FrameMetrics`, the thermal status, battery level and power save mode of the device, and
+the state of its own process:
 heap and GC counters, CPU time, PSS, thread and open file counts, the stack of the main thread, and
 from API 30 how earlier runs of the app ended, with the main thread's stack from an ANR trace.
 

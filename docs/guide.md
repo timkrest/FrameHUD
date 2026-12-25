@@ -59,7 +59,7 @@ throws: `framehud-noop` takes anything.
 `choreographerTicksPerSecond` and `diagnosis` are plain `StateFlow`s, so the numbers are readable
 without the panel. A reading groups into
 `phases` (per-stage timings), `window` (fps, jank and p95 over the sampling window, and the budget
-they were judged by), `session` (since the last reset) and `display` (refresh rate and the deadline
+the last frame was judged by), `session` (since the last reset) and `display` (refresh rate and the deadline
 the display hands out).
 
 `sessionStats()` and `intervals()` suspend until the metrics thread answers. The first covers the
@@ -70,6 +70,8 @@ A frame belongs to the screen, the mark and the run that were set when it began 
 input, animation and layout. From Android 12 its report comes a few frames later and still counts
 there. Every read, export included, waits up to half a second for reports still on their way, so it
 covers the frames drawn before the call. A `ScreenEnded` or `MarkEnded` event waits the same way.
+Before API 26 a report does not say when its frame was drawn, so a frame drawn right before a change
+can still count after it.
 
 ## First frame
 
@@ -482,9 +484,9 @@ the baseline it is compared against.
 
 While such a screen is in focus the panel follows the same budget: the number in the header and the
 line across the sparkline. `IntervalReport.frameBudgetMs` says which budget judged a row, and both
-reports print it: the mean of the budgets that judged the interval. An
-interval with no single budget, to the millisecond, behind 95% of its frames reports none: every
-frame there was judged by its own deadline.
+reports print it. Deadlines of one display differ by fractions of a millisecond, so when 95% of the
+frames share a budget to the millisecond, it is the mean of theirs. An interval without such a
+majority reports none: every frame there was judged by its own deadline.
 
 ## Where the time went
 
@@ -567,10 +569,11 @@ screen changes points at a composable that recomposes more than it should.
 
 `IntervalStats.confidence` lists what got in the way while the stats collected: dropped
 `FrameMetrics` reports, thermal throttling, power save or a battery at 15% or below, a refresh-rate
-change, an emulator, a sample too short for its percentiles. Each issue names the figures it taints:
+change, an emulator, a sample too short. Each issue names the figures it taints:
 an emulator only the render-thread and GPU phases, a refresh-rate change jank percent, lost time and
 streak (never for an interval judged by a budget from `frameBudgetsMs`), a short sample the
-percentiles it cannot support (p99 below 300 frames, p95 and jank percent below 60, p50 below 20).
+figures it cannot support (p99 below 300 frames, p95, jank percent and lost time below 60, p50 below
+20).
 The rest taint every figure.
 
 The JSON export carries the issues for the session and the screen, the HTML report lists them, and
@@ -681,8 +684,9 @@ milliseconds and compare under any budget.
 
 A figure a confidence issue taints stays out of the baseline and out of the comparison, and it never
 pushes a clean value out. Thermal throttling taints every figure of a run. A sample too short taints
-only the figures it cannot support, so the rest of that run still counts. The report says how many
-runs stand behind each figure.
+only the figures it cannot support, so the rest of that run still counts. A refresh-rate change taints
+nothing here, because runs are already told apart by the budget that judged them. The report says how
+many runs stand behind each figure.
 
 A baseline file written by an older FrameHUD with another schema is ignored, and logcat says to
 record the baseline again.

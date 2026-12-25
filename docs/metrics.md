@@ -152,7 +152,8 @@ The line under the header:
 Only the late frames choose the phase. When they waited to start longer than their slowest stage took,
 it is `delay`. Otherwise it is the longest phase of that stage, where the stages are the CPU, RENDER
 and GPU sections. `JankDiagnosis` picks between the delay and the stages by the same rule, after it
-has ruled out thermal throttling, GC and a main thread that misses vsyncs.
+has ruled out thermal throttling, GC and a main thread that misses vsyncs. A vsync counts as missed
+against the rate the system asks of the app, which on an adaptive display can be half the display's.
 
 ## Colors
 

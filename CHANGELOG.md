@@ -46,8 +46,11 @@ Record the baseline again after this update: the old file is ignored.
   1.2.0. `framehud-metrics` adds `androidx.activity` 1.7.0, `androidx.core` 1.12.0 and
   `androidx.tracing` 1.0.0 instead of the latest versions.
 - `FrameHud.show()`, `hide()` and `toggle()` are `enable()`, `disable()` and `toggleEnabled()`.
-- The fields of `PhaseAverages` end in `Ms`, `JankDiagnosis.HEALTHY` is `NOT_MEASURED`, and
-  `MemoryStats.gcCount` and `gcTimeMs` are `blockingGcCount` and `blockingGcTimeMs`.
+- The fields of `PhaseAverages` end in `Ms`, `JankDiagnosis.HEALTHY` is `NOT_MEASURED`,
+  `MemoryStats.gcCount` and `gcTimeMs` are `blockingGcCount` and `blockingGcTimeMs`,
+  `JankCause.Gc.timePercent` is `recentTimePercent`, and `BaselineEntry.runs` is `mostRuns`.
+- `BaselineEntry.get` takes the budget of the interval next to the metric.
+- An interval under 60 frames is too short to judge lost time, as it already was for jank percent.
 - `FrameHudCounter` asks for an opt-in to implement it.
 - The export schema is 9, the baseline schema is 4.
 
@@ -64,6 +67,12 @@ Record the baseline again after this update: the old file is ignored.
 - A jank burst exactly as long as the threshold is no longer lost to rounding.
 - A window passed to `measureWindow` that also gets focus no longer counts every frame twice, and a
   frame the system reports twice counts once.
+- A clear regression in `assertNoJank` fails the test even when another check is inconclusive.
+- Renaming a screen no longer stops the count of a dialog measured under the old name.
+- A frozen frame of a window passed to `measureWindow` no longer raises `FrozenFrames` for the activity
+  behind it, and such a window counts nothing while the app's own activities are paused.
+- `VsyncStarvation` is judged against the rate the system asks of the app. An app held at half the
+  display rate is no longer blamed for it.
 - A CPU reading no longer averages over the time the app spent in the background.
 - The panel could stay on screen after the app left it, or stay on the activity that lost focus in
   split screen.

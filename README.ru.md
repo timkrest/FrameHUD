@@ -89,7 +89,7 @@ releaseImplementation("com.timkrest:framehud-noop:0.22.0")
 
 ```
 ui 59/s · 16.7ms   58 FPS
-⚠ layout 8.4 ms
+⚠ layout 13.1 ms
 CPU        now   avg  peak
 input      0.1   0.2   1.1
 anim       0.3   0.4   2.0
@@ -102,12 +102,12 @@ swap       0.2   0.3   1.4
 GPU
 gpu        2.1   2.4   9.8
 delay      0.3   0.4   2.2
-other      0.3   0.3
-TOTAL     11.3  12.6  38.6
-over      -5.4  -4.1  21.9
+other      0.0   0.0
+TOTAL     12.9  14.4  38.6
+over      -3.8  -2.3  21.9
 pipe:cpu   9.5  10.4
 win  jank  7.5%  p95  18.4  max  22.3
-ses  p50  11.8  p95  19.6  p99  28.4
+ses  p50  13.8  p95  19.6  p99  28.4
 ses 4312f 1m12s jank 6.4% frz0 run3
 lost 2.1s
 mem 84/256 ▲96 · nat 37 ▲41 MB
