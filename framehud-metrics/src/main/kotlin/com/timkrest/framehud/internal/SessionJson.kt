@@ -279,13 +279,13 @@ private fun JsonObjectScope.putBaseline(comparison: BaselineComparison) {
 
 private fun JsonObjectScope.putIntervalComparison(interval: IntervalComparison) {
     put("interval", interval.id.key())
-    put("recordedRuns", interval.recordedRuns)
     put("frames", interval.currentFrames)
     putArray("metrics") {
         for (delta in interval.metrics) {
             addObject {
                 put("metric", delta.metric.name)
-                put("baseline", delta.baseline)
+                put("baselineMedian", delta.baselineMedian)
+                put("noise", delta.noise)
                 put("baselineRuns", delta.baselineRuns)
                 put("current", delta.current)
                 put("change", delta.change)
@@ -298,6 +298,7 @@ private fun JsonObjectScope.putIntervalComparison(interval: IntervalComparison) 
             addObject {
                 put("metric", left.metric.name)
                 put("gap", left.gap.name)
+                put("baselineRuns", left.baselineRuns)
             }
         }
     }

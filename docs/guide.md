@@ -476,7 +476,8 @@ the baseline it is compared against.
 While such a screen is in focus the panel follows the same budget: the number in the header and the
 line across the sparkline. `IntervalReport.frameBudgetMs` says which budget judged a row, and both
 reports print it: the mean of the budgets that judged the interval, 16.7 on a 60 Hz display. An
-interval with no single budget, to the millisecond, behind 95% of its frames reports none.
+interval with no single budget, to the millisecond, behind 95% of its frames reports none: every
+frame there was judged by its own deadline.
 
 ## Where the time went
 
@@ -618,8 +619,9 @@ lifecycleScope.launch {
 }
 ```
 
-This is not the baseline. The baseline is one averaged figure per interval and answers whether this
-run is worse than usual. The history is the runs themselves, each with the time it was written.
+This is not the baseline. The baseline keeps the figures of the last runs per interval and answers
+whether this run is worse than usual. The history is the runs themselves, each with the time it was
+written.
 
 ## Comparing with earlier runs
 
@@ -636,7 +638,7 @@ adb pull /sdcard/Android/data/<package>/files/framehud/baseline.json
 adb push baseline.json /sdcard/Android/data/<package>/files/framehud/baseline.json
 ```
 
-The command averages the session into `framehud/baseline.json` and answers with its path, which is
+The command adds the session to `framehud/baseline.json` and answers with its path, which is
 the one to use. A device with no external storage keeps the file inside the app, where `adb pull`
 and `adb push` are refused and the round trip goes through `run-as` instead:
 
@@ -656,22 +658,43 @@ per frame, frozen frames as a percent, and the phase averages, so a run twice as
 as a run twice as bad. A baseline recorded somewhere else is not compared at all, and the report
 says where it came from.
 
-Jank percent and lost time follow the frame budget that judged them. On a display that switches
-refresh rates they move and compare only between runs whose budgets round to the same millisecond,
-and three runs in a
-row under a new one restart them from the latest. Percentiles and phases are milliseconds and
-compare under any rate.
+For every figure the baseline keeps the last ten values, the oldest dropped first. A run is compared
+with their median, so one bad run among them does not move it. The report also shows the noise: how
+far apart the recorded runs usually are, 1.4826 times the median distance from the median. A change
+smaller than the noise says nothing about the app.
 
-Every new run counts for at least a tenth of the baseline, so the baseline keeps up with the app
-instead of freezing on the runs it started with.
+Record ten runs of the same scenario on the same build before trusting the comparison. Five is the
+least the gate judges by. After that add only runs you accept as normal, because a slow run you save
+becomes part of the baseline.
 
-A figure a confidence issue taints stays out of the baseline and out of the comparison. Thermal
-throttling taints every figure of a run. A sample too short taints only the percentiles it cannot
-support, so the rest of that run still counts. The report says how many runs each figure averages.
+Jank percent and lost time depend on the frame budget that judged them, so each budget has its own
+values, rounded to the millisecond. Runs on an adaptive display, where fewer than 95% of the frames
+share a deadline, form one more group and compare with each other. Percentiles and phases are
+milliseconds and compare under any budget.
+
+A figure a confidence issue taints stays out of the baseline and out of the comparison, and it never
+pushes a clean value out. Thermal throttling taints every figure of a run. A sample too short taints
+only the figures it cannot support, so the rest of that run still counts. The report says how many
+runs stand behind each figure.
+
+A baseline file written by an older FrameHUD with another schema is ignored, and logcat says to
+record the baseline again.
 
 In code, `saveBaseline` writes the file, `compareWithBaseline` returns the deltas, and
-`FrameHud.baselineOverride` compares against a baseline of your own instead of the file. Build one
-from `BaselineEntry.of` and `BaselineEnvironment.current()`.
+`FrameHud.baselineOverride` compares against a baseline of your own instead of the file. Start from
+`Baseline(BaselineEnvironment.current(), emptyMap())` and add each run with `updatedWith`, or put the
+values in yourself:
+
+```kotlin
+FrameHud.baselineOverride = Baseline(
+    environment = BaselineEnvironment.current(),
+    entries = mapOf(
+        IntervalId.Session to BaselineEntry(
+            metrics = mapOf(BaselineMetric.P95_MS to BaselineValues(11.8f, 12.1f, 12f, 12.4f, 11.9f)),
+        ),
+    ),
+)
+```
 
 ## Fail tests on jank
 
@@ -699,26 +722,42 @@ too busy to measure blocks nothing, and no regression is called clean. A violate
 clean figure fails in every mode.
 
 A threshold can be relative instead of fixed. `BaselineThresholds` fails a test once a figure grows
-past a share of the baseline for that device:
+too far past the baseline for that device:
 
 ```kotlin
 @get:Rule val noJank = DetectJankAfterTestSuccess(JankThresholds.baselineOnly())
 ```
 
-By default it fails on 10% growth in p95, jank percent or lost time per frame.
-`baselineOnly` turns the fixed limits off and leaves the comparison. Passing `baseline` to
-`JankThresholds` yourself keeps both, and a test then has to clear the fixed limits as well.
+By default it checks p95, jank percent and lost time per frame. `baselineOnly` turns the fixed limits
+off and leaves the comparison. Passing `baseline` to `JankThresholds` yourself keeps both, and a test
+then has to clear the fixed limits as well.
 
-Growth under half a millisecond, or half a percentage point, is noise and never fails; lost time
-counts per frame, and its line is a tenth of a millisecond. With no baseline yet the check logs and
-passes, and a baseline from another device is inconclusive, the same way a tainted figure is.
+A figure fails when it grew past the median by more than each of these:
 
-A chosen metric the comparison could not make is inconclusive too, never a pass on the metrics that
-were left. The message says why: this run measured it with a confidence issue, or the two runs were
-judged under different frame budgets.
+- 10% of the median, `maxRelativeIncreasePercent`;
+- half a millisecond for percentiles, half a percentage point for jank, a tenth of a millisecond per
+  frame for lost time, nothing for frozen frames;
+- 3.5 times the noise between the recorded runs.
+
+The more the runs differ, the larger a change has to be to fail. In a simulation with 10% spread
+between runs, about one unchanged run in seven failed against five baseline runs, one in fifteen
+against eight and one in twenty against ten. Record ten.
+
+A figure with fewer than `minBaselineRuns` values, eight by default, never fails. The check logs
+`p95 has 2 of 8 baseline runs` and still judges the figures that have enough. With no baseline yet,
+or none for this interval, it logs and passes. A baseline from another device is inconclusive, and so
+is a figure this run measured with a confidence issue.
 
 To opt out, annotate a test or class with `@SkipJankDetection`, or call
-`JankAssertions.assertNoJank("scroll")` at a point you choose.
+`JankAssertions.assertNoJank("checkout test")` at a point you choose. The first argument is a caption
+for the message.
+
+Both check the whole session unless you name an interval. The thresholds and the baseline then judge
+that screen or mark, and an interval that was never measured fails with the names that were:
+
+```kotlin
+JankAssertions.assertNoJank("checkout test", interval = IntervalId.Mark("scroll"))
+```
 
 The gate resets the collector, and `FrameHudResetRule` clears what outlives a test on top of that:
 the screen, the mark, the context and the baseline override. A suite that sets any of them starts

@@ -281,7 +281,7 @@ public object FrameHud {
         val baseline = withContext(Dispatchers.IO) { loadedBaseline() }
         val stats = engine.runStats()
         return GateStats(
-            session = stats?.session ?: IntervalStats.EMPTY,
+            intervals = stats?.intervals.orEmpty(),
             comparison = when {
                 baseline == null -> BaselineComparison.NoBaseline
                 stats == null -> BaselineComparison.Compared.of(emptyList())
@@ -293,7 +293,7 @@ public object FrameHud {
 
     @InternalFrameHudApi
     public class GateStats(
-        public val session: IntervalStats,
+        public val intervals: List<IntervalReport>,
         public val comparison: BaselineComparison,
         public val isCollecting: Boolean,
     )

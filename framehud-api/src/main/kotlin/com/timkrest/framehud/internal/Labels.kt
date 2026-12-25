@@ -6,6 +6,7 @@ import com.timkrest.framehud.BaselineMetric
 import com.timkrest.framehud.ComparisonGap
 import com.timkrest.framehud.FramePhase
 import com.timkrest.framehud.InternalFrameHudApi
+import com.timkrest.framehud.MetricDelta
 import com.timkrest.framehud.PhaseDelta
 import java.util.Locale
 
@@ -30,12 +31,15 @@ public fun BaselineMetric.format(value: Float): String = when (this) {
 }
 
 @InternalFrameHudApi
-public fun formatChangePercent(percent: Float): String = formatInvariant("(%+.0f%%)", percent)
+public fun MetricDelta.changeSummary(): String {
+    val signed = if (change > 0f) "+${metric.format(change)}" else metric.format(change)
+    return changePercent?.let { signed + formatInvariant(" (%+.0f%%)", it) } ?: signed
+}
 
 internal fun ComparisonGap.reason(): String = when (this) {
-    ComparisonGap.BASELINE_HAS_NONE -> "has no baseline run to compare against"
+    ComparisonGap.BASELINE_HAS_NONE -> "has no clean baseline run to compare against"
     ComparisonGap.RUN_UNTRUSTED -> "was measured with a confidence issue"
-    ComparisonGap.OTHER_FRAME_BUDGET -> "was judged under another frame budget"
+    ComparisonGap.OTHER_FRAME_BUDGET -> "was only recorded under another frame budget"
 }
 
 @InternalFrameHudApi

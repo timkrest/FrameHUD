@@ -5,8 +5,8 @@ package com.timkrest.framehud
 import android.os.Build
 import androidx.compose.runtime.Immutable
 import com.timkrest.framehud.internal.PERCENT
-import com.timkrest.framehud.internal.sameBudgetToTheMillisecond
-import kotlin.math.min
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 @Immutable
 public data class BaselineEnvironment(
@@ -29,215 +29,112 @@ public data class BaselineEnvironment(
     }
 }
 
-@InternalFrameHudApi
-@Immutable
-public data class BaselineTrust(
-    val cleanRuns: Map<IntervalFigure, Int> = emptyMap(),
-    val gpuRuns: Int? = null,
-    val candidateBudget: BudgetCandidate? = null,
-) {
-    internal fun check(runs: Int, frameBudgetMs: Float?) {
-        require(cleanRuns.values.all { it in 0..runs }) {
-            "A figure cannot be measured cleanly more often than the $runs run(s) recorded, got $cleanRuns"
-        }
-        require(gpuRuns == null || gpuRuns in 0..runs) {
-            "No more than the $runs run(s) recorded can report a GPU duration, got $gpuRuns"
-        }
-        require(candidateBudget == null || !sameBudgetToTheMillisecond(candidateBudget.budgetMs, frameBudgetMs)) {
-            "The budget in effect is not a candidate to replace itself, got $frameBudgetMs"
-        }
-        require(candidateBudget == null || candidateBudget.runs <= runs) {
-            "A candidate cannot be proven by more than the $runs run(s) recorded, got ${candidateBudget?.runs}"
-        }
-    }
-}
+public sealed interface BudgetClass {
 
-@InternalFrameHudApi
-@Immutable
-public data class BudgetCandidate(
-    val budgetMs: Float,
-    val runs: Int,
-) {
-    init {
-        require(budgetMs > 0f) { "A frame budget must be positive, got $budgetMs" }
-        require(runs in 1 until RUNS_THAT_PROVE_A_NEW_BUDGET) {
-            "A candidate replaces the budget on run $RUNS_THAT_PROVE_A_NEW_BUDGET, so it holds fewer, got $runs"
-        }
-    }
-}
-
-@Immutable
-@ConsistentCopyVisibility
-public data class BaselineEntry internal constructor(
-    val runs: Int,
-    val p50FrameMs: Float,
-    val p95FrameMs: Float,
-    val p99FrameMs: Float,
-    val jankPercent: Float,
-    val lostTimeMsPerFrame: Float,
-    val frozenPercent: Float,
-    val phases: PhaseAverages,
-    val frameBudgetMs: Float? = null,
-    @property:InternalFrameHudApi
-    val trust: BaselineTrust = BaselineTrust(),
-) {
-    init {
-        require(runs >= 1) { "A baseline entry holds at least one run, got $runs" }
-        require(p50FrameMs >= 0f && p95FrameMs >= 0f && p99FrameMs >= 0f) {
-            "Percentiles are durations, got $p50FrameMs/$p95FrameMs/$p99FrameMs ms"
-        }
-        require(jankPercent in 0f..PERCENT) { "jankPercent runs 0..100, got $jankPercent" }
-        require(lostTimeMsPerFrame >= 0f) { "lostTimeMsPerFrame is a duration, got $lostTimeMsPerFrame" }
-        require(frozenPercent in 0f..PERCENT) { "frozenPercent runs 0..100, got $frozenPercent" }
-        require(frameBudgetMs == null || frameBudgetMs > 0f) {
-            "A frame budget must be positive, got $frameBudgetMs"
-        }
-        trust.check(runs, frameBudgetMs)
-    }
-
-    public operator fun get(metric: BaselineMetric): Float = when (metric) {
-        BaselineMetric.P50_MS -> p50FrameMs
-        BaselineMetric.P95_MS -> p95FrameMs
-        BaselineMetric.P99_MS -> p99FrameMs
-        BaselineMetric.JANK_PERCENT -> jankPercent
-        BaselineMetric.LOST_TIME_MS_PER_FRAME -> lostTimeMsPerFrame
-        BaselineMetric.FROZEN_PERCENT -> frozenPercent
-    }
-
-    internal fun trustedValue(metric: BaselineMetric): Float? = if (cleanRunsOf(metric) == 0) null else this[metric]
-
-    internal fun cleanRunsOf(metric: BaselineMetric): Int = cleanRunsOf(metric.figure)
-
-    internal fun cleanRunsOfPhase(phase: FramePhase): Int = phase.trustedAs().minOf(::cleanRunsOf)
-
-    private fun cleanRunsOf(figure: IntervalFigure): Int = trust.cleanRuns[figure] ?: runs
-
-    private fun measuredRunsOfPhase(phase: FramePhase): Int = when (phase) {
-        FramePhase.GPU -> trust.gpuRuns ?: runs
-        else -> cleanRunsOfPhase(phase)
-    }
-
-    internal fun averagedWith(currentRun: BaselineEntry): BaselineEntry {
-        val totalRuns = runs + currentRun.runs
-        val currentRunWeight = 1f / min(totalRuns, RUNS_A_BASELINE_REMEMBERS)
-        val budget = budgetMove(currentRun)
-        fun moveOf(figure: IntervalFigure): BudgetMove =
-            if (figure in BUDGET_FIGURES) budget else BudgetMove.Follows
-        fun merged(metric: BaselineMetric): Float = when (moveOf(metric.figure)) {
-            is BudgetMove.Keeps -> this[metric]
-            BudgetMove.Restarts -> currentRun[metric]
-            BudgetMove.Follows -> trustedMean(
-                baseline = this[metric],
-                current = currentRun[metric],
-                trustedBefore = cleanRunsOf(metric),
-                trustedAdded = currentRun.cleanRunsOf(metric),
-                currentRunWeight = currentRunWeight,
-            )
-        }
-        return BaselineEntry(
-            runs = totalRuns,
-            p50FrameMs = merged(BaselineMetric.P50_MS),
-            p95FrameMs = merged(BaselineMetric.P95_MS),
-            p99FrameMs = merged(BaselineMetric.P99_MS),
-            jankPercent = merged(BaselineMetric.JANK_PERCENT),
-            lostTimeMsPerFrame = merged(BaselineMetric.LOST_TIME_MS_PER_FRAME),
-            frozenPercent = merged(BaselineMetric.FROZEN_PERCENT),
-            phases = PhaseAverages.of { phase -> mergedPhase(currentRun, phase, currentRunWeight) },
-            frameBudgetMs = if (budget is BudgetMove.Keeps) frameBudgetMs else currentRun.frameBudgetMs,
-            trust = BaselineTrust(
-                cleanRuns = TRUSTED_FIGURES.mapNotNull { figure ->
-                    val trusted = when (moveOf(figure)) {
-                        is BudgetMove.Keeps -> cleanRunsOf(figure)
-                        BudgetMove.Restarts -> currentRun.cleanRunsOf(figure)
-                        BudgetMove.Follows -> cleanRunsOf(figure) + currentRun.cleanRunsOf(figure)
-                    }
-                    trusted.takeIf { it != totalRuns }?.let { figure to it }
-                }.toMap(),
-                gpuRuns = (gpuRuns() + currentRun.gpuRuns()).takeIf { it != totalRuns },
-                candidateBudget = (budget as? BudgetMove.Keeps)?.candidate,
-            ),
-        )
-    }
-
-    private fun gpuRuns(): Int = if (phases.gpuMs == null) 0 else trust.gpuRuns ?: runs
-
-    private fun mergedPhase(currentRun: BaselineEntry, phase: FramePhase, currentRunWeight: Float): Float? {
-        val baseline = phases[phase]
-        val current = currentRun.phases[phase]
-        val trustedBefore = cleanRunsOfPhase(phase)
-        val trustedAdded = currentRun.cleanRunsOfPhase(phase)
-        return when {
-            baseline == null -> current?.takeIf { trustedAdded > 0 || trustedBefore == 0 }
-            current == null -> baseline.takeIf { trustedBefore > 0 || trustedAdded == 0 }
-            else -> trustedMean(
-                baseline = baseline,
-                current = current,
-                trustedBefore = measuredRunsOfPhase(phase),
-                trustedAdded = currentRun.measuredRunsOfPhase(phase),
-                currentRunWeight = currentRunWeight,
-            )
+    public data class SharedBudget(val roundedMs: Int) : BudgetClass {
+        init {
+            require(roundedMs >= 0) { "A frame budget must not be negative, got $roundedMs ms" }
         }
     }
 
-    private fun budgetMove(currentRun: BaselineEntry): BudgetMove {
-        val hasHistory = BUDGET_FIGURES.any { cleanRunsOf(it) > 0 }
-        val matches = sameBudgetToTheMillisecond(frameBudgetMs, currentRun.frameBudgetMs)
-        if (!hasHistory || matches) return BudgetMove.Follows
-        val budgetMs = currentRun.frameBudgetMs ?: return BudgetMove.Keeps(trust.candidateBudget)
-        val provenRuns = (trust.candidateBudget?.takeIf { sameBudgetToTheMillisecond(it.budgetMs, budgetMs) }?.runs ?: 0) + 1
-        if (provenRuns >= RUNS_THAT_PROVE_A_NEW_BUDGET) return BudgetMove.Restarts
-        return BudgetMove.Keeps(BudgetCandidate(budgetMs, provenRuns))
-    }
+    public data object OwnDeadlines : BudgetClass
 
     public companion object {
-
-        public fun of(stats: IntervalStats, frameBudgetMs: Float? = null, runs: Int = 1): BaselineEntry {
-            val cleanRuns = TRUSTED_FIGURES.mapNotNull { figure ->
-                val unjudged = figure in BUDGET_FIGURES && frameBudgetMs == null
-                if (unjudged || stats.confidence.issuesAffecting(figure).isNotEmpty()) figure to 0 else null
-            }.toMap()
-            val measuredGpu = stats.phases.gpuMs != null && cleanRuns[IntervalFigure.RENDER_PHASES] != 0
-            return BaselineEntry(
-                runs = runs,
-                p50FrameMs = stats.p50FrameMs,
-                p95FrameMs = stats.p95FrameMs,
-                p99FrameMs = stats.p99FrameMs,
-                jankPercent = stats.jankPercent,
-                lostTimeMsPerFrame = stats.lostTimeMs.per(stats.frames),
-                frozenPercent = stats.frozenFrames.toFloat().per(stats.frames) * PERCENT,
-                phases = stats.phases,
-                frameBudgetMs = frameBudgetMs,
-                trust = BaselineTrust(cleanRuns = cleanRuns, gpuRuns = if (measuredGpu) null else 0),
-            )
-        }
-
-        @InternalFrameHudApi
-        public fun restored(
-            runs: Int,
-            p50FrameMs: Float = 0f,
-            p95FrameMs: Float = 0f,
-            p99FrameMs: Float = 0f,
-            jankPercent: Float = 0f,
-            lostTimeMsPerFrame: Float = 0f,
-            frozenPercent: Float = 0f,
-            phases: PhaseAverages = PhaseAverages.EMPTY,
-            frameBudgetMs: Float? = null,
-            trust: BaselineTrust = BaselineTrust(),
-        ): BaselineEntry = BaselineEntry(
-            runs = runs,
-            p50FrameMs = p50FrameMs,
-            p95FrameMs = p95FrameMs,
-            p99FrameMs = p99FrameMs,
-            jankPercent = jankPercent,
-            lostTimeMsPerFrame = lostTimeMsPerFrame,
-            frozenPercent = frozenPercent,
-            phases = phases,
-            frameBudgetMs = frameBudgetMs,
-            trust = trust,
-        )
-
-        private fun Float.per(frames: Int): Float = if (frames == 0) 0f else this / frames
+        public fun of(frameBudgetMs: Float?): BudgetClass =
+            if (frameBudgetMs == null) OwnDeadlines else SharedBudget(frameBudgetMs.roundToInt())
     }
+}
+
+@Immutable
+public data class BaselineValues(val oldestFirst: List<Float>) {
+
+    public constructor(vararg oldestFirst: Float) : this(oldestFirst.toList())
+
+    init {
+        require(oldestFirst.size in 1..MAX_RUNS) {
+            "A baseline remembers from 1 to $MAX_RUNS runs, got ${oldestFirst.size}"
+        }
+        require(oldestFirst.all { it.isFinite() && it >= 0f }) {
+            "A baseline holds finite values of zero or more, got $oldestFirst"
+        }
+    }
+
+    public val runs: Int get() = oldestFirst.size
+
+    public val median: Float = oldestFirst.median()
+
+    public val noise: Float = NORMAL_DEVIATIONS_PER_MEDIAN_DEVIATION * oldestFirst.map { abs(it - median) }.median()
+
+    internal fun followedBy(value: Float): BaselineValues = BaselineValues((oldestFirst + value).takeLast(MAX_RUNS))
+
+    public companion object {
+        public const val MAX_RUNS: Int = 10
+    }
+}
+
+@Immutable
+public data class BaselineEntry(
+    val metrics: Map<BaselineMetric, BaselineValues> = emptyMap(),
+    val budgetMetrics: Map<BudgetClass, Map<BaselineMetric, BaselineValues>> = emptyMap(),
+    val phases: Map<FramePhase, BaselineValues> = emptyMap(),
+) {
+    init {
+        require(metrics.keys.none { it.isJudgedByBudget }) {
+            "Jank and lost time belong to the budget that judged them, got ${metrics.keys}"
+        }
+        require(budgetMetrics.values.all { judged -> judged.keys.all { it.isJudgedByBudget } }) {
+            "Only jank and lost time depend on a budget, got ${budgetMetrics.values.flatMap { it.keys }}"
+        }
+    }
+
+    public val mostRuns: Int
+        get() = (budgetMetrics.values.flatMap { it.values } + metrics.values + phases.values).maxOfOrNull { it.runs } ?: 0
+
+    public operator fun get(metric: BaselineMetric, budget: BudgetClass): BaselineValues? =
+        if (metric.isJudgedByBudget) budgetMetrics[budget]?.get(metric) else metrics[metric]
+
+    internal fun followedBy(run: IntervalReport): BaselineEntry {
+        val (budgeted, independent) = BaselineMetric.entries.partition { it.isJudgedByBudget }
+        val budget = run.budgetClass
+        val judged = budgetMetrics[budget].orEmpty().followedBy(budgeted, run::cleanValue)
+        return BaselineEntry(
+            metrics = metrics.followedBy(independent, run::cleanValue),
+            budgetMetrics = if (judged.isEmpty()) budgetMetrics else budgetMetrics + (budget to judged),
+            phases = phases.followedBy(FramePhase.entries, run::cleanPhaseMs),
+        )
+    }
+
+    internal fun compareWith(run: IntervalReport): IntervalComparison {
+        val deltas = mutableListOf<MetricDelta>()
+        val gaps = mutableListOf<UncomparedMetric>()
+        for (metric in BaselineMetric.entries) {
+            val baseline = this[metric, run.budgetClass]
+            val current = run.cleanValue(metric)
+            when {
+                baseline == null -> gaps += UncomparedMetric.of(metric, gapWithoutValues(metric), baselineRuns = 0)
+                current == null -> gaps += UncomparedMetric.of(metric, ComparisonGap.RUN_UNTRUSTED, baseline.runs)
+                else -> deltas += MetricDelta.of(metric = metric, baseline = baseline, current = current)
+            }
+        }
+        return IntervalComparison.of(
+            id = run.id,
+            currentFrames = run.stats.frames,
+            metrics = deltas,
+            uncompared = gaps,
+            phases = FramePhase.entries.mapNotNull { phase ->
+                val baseline = phases[phase] ?: return@mapNotNull null
+                val current = run.cleanPhaseMs(phase) ?: return@mapNotNull null
+                PhaseDelta.of(phase = phase, baselineMs = baseline.median, currentMs = current)
+            },
+        )
+    }
+
+    private fun gapWithoutValues(metric: BaselineMetric): ComparisonGap =
+        if (budgetMetrics.values.any { metric in it }) {
+            ComparisonGap.OTHER_FRAME_BUDGET
+        } else {
+            ComparisonGap.BASELINE_HAS_NONE
+        }
 }
 
 @Immutable
@@ -247,12 +144,11 @@ public data class Baseline(
 ) {
 
     public fun updatedWith(environment: BaselineEnvironment, intervals: List<IntervalReport>): Baseline {
-        val recorded = intervals.withFrames().associate { it.id to BaselineEntry.of(it.stats, it.frameBudgetMs) }
-        if (environment != this.environment) return Baseline(environment, recorded)
-        return Baseline(
-            environment = environment,
-            entries = entries + recorded.mapValues { (id, entry) -> entries[id]?.averagedWith(entry) ?: entry },
-        )
+        val kept = if (environment == this.environment) entries else emptyMap()
+        val updated = intervals.withFrames()
+            .associate { run -> run.id to (kept[run.id] ?: BaselineEntry()).followedBy(run) }
+            .filterValues { it.mostRuns > 0 }
+        return Baseline(environment = environment, entries = kept + updated)
     }
 
     public fun compare(environment: BaselineEnvironment, intervals: List<IntervalReport>): BaselineComparison {
@@ -260,96 +156,61 @@ public data class Baseline(
             return BaselineComparison.OtherEnvironment.of(recorded = this.environment, current = environment)
         }
         return BaselineComparison.Compared.of(
-            intervals.withFrames().mapNotNull { report -> entries[report.id]?.compareWith(report) },
+            intervals.withFrames().mapNotNull { run -> entries[run.id]?.compareWith(run) },
         )
     }
 }
 
+private const val NORMAL_DEVIATIONS_PER_MEDIAN_DEVIATION = 1.4826f
+
+private fun List<Float>.median(): Float {
+    val sorted = sorted()
+    val middle = size / 2
+    return if (size % 2 == 1) sorted[middle] else (sorted[middle - 1] + sorted[middle]) / 2
+}
+
 private fun List<IntervalReport>.withFrames(): List<IntervalReport> = filter { it.stats.frames > 0 }
 
-private val BUDGET_FIGURES = setOf(IntervalFigure.JANK_PERCENT, IntervalFigure.LOST_TIME)
+private fun <K> Map<K, BaselineValues>.followedBy(measured: List<K>, valueOf: (K) -> Float?): Map<K, BaselineValues> =
+    this + measured.mapNotNull { key ->
+        val value = valueOf(key) ?: return@mapNotNull null
+        key to (this[key]?.followedBy(value) ?: BaselineValues(value))
+    }
 
-private val PHASE_FIGURES = setOf(IntervalFigure.UI_THREAD_PHASES, IntervalFigure.RENDER_PHASES)
+private val BaselineMetric.isJudgedByBudget: Boolean
+    get() = this == BaselineMetric.JANK_PERCENT || this == BaselineMetric.LOST_TIME_MS_PER_FRAME
 
-private val COMPARED_PHASES = FramePhase.entries - FramePhase.TOTAL
+private val IntervalReport.budgetClass: BudgetClass get() = BudgetClass.of(frameBudgetMs)
 
-private val TRUSTED_FIGURES = BaselineMetric.entries.mapTo(mutableSetOf()) { it.figure } + PHASE_FIGURES
+private fun IntervalReport.cleanValue(metric: BaselineMetric): Float? = when (metric) {
+    BaselineMetric.P50_MS -> stats.p50FrameMs
+    BaselineMetric.P95_MS -> stats.p95FrameMs
+    BaselineMetric.P99_MS -> stats.p99FrameMs
+    BaselineMetric.JANK_PERCENT -> stats.jankPercent
+    BaselineMetric.LOST_TIME_MS_PER_FRAME -> stats.lostTimeMs / stats.frames
+    BaselineMetric.FROZEN_PERCENT -> stats.frozenFrames * PERCENT / stats.frames
+}.takeIf { stats.measuredCleanly(metric.figure) }
 
-private const val RUNS_A_BASELINE_REMEMBERS = 10
-
-private const val RUNS_THAT_PROVE_A_NEW_BUDGET = 3
-
-private fun trustedMean(
-    baseline: Float,
-    current: Float,
-    trustedBefore: Int,
-    trustedAdded: Int,
-    currentRunWeight: Float,
-): Float = when {
-    trustedBefore == 0 && trustedAdded == 0 -> mean(baseline, current, currentRunWeight)
-    trustedBefore == 0 -> current
-    trustedAdded == 0 -> baseline
-    else -> mean(baseline, current, 1f / min(trustedBefore + trustedAdded, RUNS_A_BASELINE_REMEMBERS))
+private fun IntervalReport.cleanPhaseMs(phase: FramePhase): Float? {
+    val figure = phase.figureUnlessTotal() ?: return null
+    return stats.phases[phase]?.takeIf { stats.measuredCleanly(figure) }
 }
 
-private sealed interface BudgetMove {
-    data object Follows : BudgetMove
-    data class Keeps(val candidate: BudgetCandidate?) : BudgetMove
-    data object Restarts : BudgetMove
-}
+private fun IntervalStats.measuredCleanly(figure: IntervalFigure): Boolean = confidence.issuesAffecting(figure).isEmpty()
 
-private fun FramePhase.trustedAs(): Set<IntervalFigure> = when (this) {
+private fun FramePhase.figureUnlessTotal(): IntervalFigure? = when (this) {
     FramePhase.UNKNOWN_DELAY,
     FramePhase.INPUT,
     FramePhase.ANIMATION,
     FramePhase.LAYOUT,
     FramePhase.DRAW,
-    -> setOf(IntervalFigure.UI_THREAD_PHASES)
+    -> IntervalFigure.UI_THREAD_PHASES
 
     FramePhase.SYNC,
     FramePhase.COMMAND_ISSUE,
     FramePhase.SWAP_BUFFERS,
     FramePhase.GPU,
-    -> setOf(IntervalFigure.RENDER_PHASES)
+    -> IntervalFigure.RENDER_PHASES
 
-    FramePhase.TOTAL -> PHASE_FIGURES
-}
-
-private fun mean(baseline: Float, current: Float, weight: Float): Float = baseline + (current - baseline) * weight
-
-private fun BaselineEntry.compareWith(report: IntervalReport): IntervalComparison {
-    val stats = report.stats
-    val current = BaselineEntry.of(stats, report.frameBudgetMs)
-    val budgetsMatch = sameBudgetToTheMillisecond(frameBudgetMs, report.frameBudgetMs)
-    val deltas = mutableListOf<MetricDelta>()
-    val gaps = mutableListOf<UncomparedMetric>()
-    for (metric in BaselineMetric.entries) {
-        val baseline = trustedValue(metric)
-        val measured = current.trustedValue(metric)
-        when {
-            metric.figure in BUDGET_FIGURES && !budgetsMatch ->
-                gaps += UncomparedMetric.of(metric, ComparisonGap.OTHER_FRAME_BUDGET)
-            baseline == null -> gaps += UncomparedMetric.of(metric, ComparisonGap.BASELINE_HAS_NONE)
-            measured == null -> gaps += UncomparedMetric.of(metric, ComparisonGap.RUN_UNTRUSTED)
-            else -> deltas += MetricDelta.of(
-                metric = metric,
-                baseline = baseline,
-                current = measured,
-                baselineRuns = cleanRunsOf(metric),
-            )
-        }
-    }
-    return IntervalComparison.of(
-        id = report.id,
-        recordedRuns = runs,
-        currentFrames = stats.frames,
-        metrics = deltas,
-        uncompared = gaps,
-        phases = COMPARED_PHASES.mapNotNull { phase ->
-            if (cleanRunsOfPhase(phase) == 0 || current.cleanRunsOfPhase(phase) == 0) return@mapNotNull null
-            val baseline = phases[phase] ?: return@mapNotNull null
-            val measured = current.phases[phase] ?: return@mapNotNull null
-            PhaseDelta.of(phase = phase, baselineMs = baseline, currentMs = measured)
-        },
-    )
+    FramePhase.TOTAL -> null
 }

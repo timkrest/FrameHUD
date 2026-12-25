@@ -3,12 +3,16 @@
 package com.timkrest.framehud.internal
 
 import com.timkrest.framehud.Baseline
+import com.timkrest.framehud.BaselineComparison
+import com.timkrest.framehud.BaselineMetric
 import com.timkrest.framehud.IntervalId
+import com.timkrest.framehud.IntervalReport
 import org.junit.Test
 import java.io.File
 import java.io.IOException
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 import kotlin.test.assertSame
 
 class SavedBaselineTest {
@@ -44,18 +48,45 @@ class SavedBaselineTest {
 
         val saved = baseline.updated(FILE, statsOf(runNumber = 2))
 
-        assertEquals(2, saved.entries.getValue(IntervalId.Session).runs)
+        assertEquals(2, saved.entries.getValue(IntervalId.Session).mostRuns)
     }
 
-    private fun statsOf(runNumber: Int) = RunStats(
+    @Test
+    fun `a session under jumping deadlines records and compares its jank`() {
+        val saved = baseline.updated(FILE, statsOf(runNumber = 1, interval = adaptiveDisplaySession(jankyFrames = 30)))
+
+        val compared = saved.compare(RECORDED_ENVIRONMENT, listOf(adaptiveDisplaySession(jankyFrames = 60)))
+
+        val jank = assertIs<BaselineComparison.Compared>(compared)
+            .interval(IntervalId.Session)
+            ?.delta(BaselineMetric.JANK_PERCENT)
+        assertEquals(10f, jank?.baselineMedian)
+        assertEquals(20f, jank?.current)
+    }
+
+    private fun adaptiveDisplaySession(jankyFrames: Int): IntervalReport {
+        val session = SessionAccumulator(TestMetricsClock())
+        repeat(300) { frame ->
+            session.addFrame(
+                durationsMs = phaseDurationsMs(10f, 4f),
+                overrunMs = if (frame < jankyFrames) 2f else -1f,
+                refreshRateHz = 120f,
+                frameBudgetMs = JUMPING_DEADLINES_MS[frame % JUMPING_DEADLINES_MS.size],
+            )
+        }
+        return IntervalReport.of(IntervalId.Session, session.stats(), session.frameBudgetMs())
+    }
+
+    private fun statsOf(runNumber: Int, interval: IntervalReport = recordedInterval(IntervalId.Session)) = RunStats(
         runNumber = runNumber,
         runId = "0a1b2c3d:$runNumber",
-        session = recordedStats(),
+        session = interval.stats,
         environment = RECORDED_ENVIRONMENT,
-        intervals = listOf(recordedInterval(IntervalId.Session)),
+        intervals = listOf(interval),
     )
 
     private companion object {
         val FILE = File("baseline.json")
+        val JUMPING_DEADLINES_MS = listOf(8.3f, 16.6f, 33.3f)
     }
 }

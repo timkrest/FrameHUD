@@ -3,9 +3,11 @@
 package com.timkrest.framehud.instrumentation
 
 import com.timkrest.framehud.BaselineMetric
+import com.timkrest.framehud.BaselineValues
 
 public data class BaselineThresholds(
     val maxRelativeIncreasePercent: Float = 10f,
+    val minBaselineRuns: Int = 8,
     val metrics: Set<BaselineMetric> = setOf(
         BaselineMetric.P95_MS,
         BaselineMetric.JANK_PERCENT,
@@ -15,6 +17,10 @@ public data class BaselineThresholds(
     init {
         require(maxRelativeIncreasePercent >= 0f) {
             "maxRelativeIncreasePercent must be zero or more, got $maxRelativeIncreasePercent"
+        }
+        require(minBaselineRuns in 1..BaselineValues.MAX_RUNS) {
+            "A baseline remembers ${BaselineValues.MAX_RUNS} runs, so minBaselineRuns is 1..${BaselineValues.MAX_RUNS}, " +
+                "got $minBaselineRuns"
         }
         require(metrics.isNotEmpty()) { "A baseline check needs a metric to compare" }
     }

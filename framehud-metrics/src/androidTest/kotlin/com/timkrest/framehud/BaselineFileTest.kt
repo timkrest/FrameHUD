@@ -67,7 +67,7 @@ class BaselineFileTest {
 
             val again = assertNotNull(await { FrameHud.saveBaseline() }, "the baseline was not read back")
 
-            assertEquals(1, again.entries.getValue(IntervalId.Session).runs)
+            assertEquals(1, again.entries.getValue(IntervalId.Session).mostRuns)
         }
     }
 

@@ -4,53 +4,54 @@ package com.timkrest.framehud.internal
 
 import com.timkrest.framehud.Baseline
 import com.timkrest.framehud.BaselineEntry
-import com.timkrest.framehud.BaselineTrust
-import com.timkrest.framehud.BudgetCandidate
-import com.timkrest.framehud.IntervalFigure
+import com.timkrest.framehud.BaselineMetric
+import com.timkrest.framehud.BaselineValues
+import com.timkrest.framehud.BudgetClass
 import com.timkrest.framehud.IntervalId
 
-internal const val BASELINE_SCHEMA_VERSION = 3
+internal const val BASELINE_SCHEMA_VERSION = 4
 
-private const val OLDEST_READABLE_BASELINE_SCHEMA = 2
-
-internal fun Baseline.toJson(): String = buildJsonObject {
+internal fun Baseline.toJson(): String = buildIndentedJsonObject {
     put(SCHEMA, BASELINE_SCHEMA_VERSION)
     putObject(ENVIRONMENT) { putEnvironment(environment) }
     putArray(INTERVALS) {
         for ((id, entry) in entries) {
             addObject {
                 put(INTERVAL, id.key())
-                put(RUNS, entry.runs)
-                put(P50_MS, entry.p50FrameMs)
-                put(P95_MS, entry.p95FrameMs)
-                put(P99_MS, entry.p99FrameMs)
-                put(JANK_PERCENT, entry.jankPercent)
-                put(LOST_TIME_MS_PER_FRAME, entry.lostTimeMsPerFrame)
-                put(FROZEN_PERCENT, entry.frozenPercent)
-                if (entry.trust.cleanRuns.isNotEmpty()) {
-                    putObject(CLEAN_RUNS) {
-                        for ((figure, count) in entry.trust.cleanRuns) put(figure.name, count)
+                putValues(METRICS, entry.metrics)
+                putArray(BUDGETS) {
+                    for ((budget, metrics) in entry.budgetMetrics) {
+                        addObject {
+                            putBudget(budget)
+                            putValues(METRICS, metrics)
+                        }
                     }
                 }
-                entry.trust.gpuRuns?.let { put(GPU_RUNS, it) }
-                entry.frameBudgetMs?.let { put(FRAME_BUDGET_MS, it) }
-                entry.trust.candidateBudget?.let { candidate ->
-                    putObject(CANDIDATE_BUDGET) {
-                        put(BUDGET_MS, candidate.budgetMs)
-                        put(RUNS, candidate.runs)
-                    }
-                }
-                putObject(PHASES) { putPhaseAverages(entry.phases) }
+                putValues(PHASES, entry.phases)
             }
         }
+    }
+}
+
+private fun JsonObjectScope.putBudget(budget: BudgetClass) = when (budget) {
+    is BudgetClass.SharedBudget -> put(FRAME_BUDGET_MS, budget.roundedMs)
+    BudgetClass.OwnDeadlines -> put(FRAME_BUDGET_MS, OWN_DEADLINES)
+}
+
+private fun JsonObjectScope.putValues(name: String, values: Map<out Enum<*>, BaselineValues>) = putObject(name) {
+    for ((figure, recorded) in values) {
+        putArray(figure.name) { recorded.oldestFirst.forEach(::add) }
     }
 }
 
 internal fun parseBaseline(text: String): Parsed<Baseline?> {
     val root = parseJson(text) ?: return rejected("it is not valid JSON")
     val schema = root.int(SCHEMA) ?: return rejected("it names no schema")
-    if (schema !in OLDEST_READABLE_BASELINE_SCHEMA..BASELINE_SCHEMA_VERSION) {
-        return Parsed.Unreadable("it holds schema $schema, this build reads up to $BASELINE_SCHEMA_VERSION")
+    if (schema < BASELINE_SCHEMA_VERSION) {
+        return rejected("an older FrameHUD wrote it with schema $schema, record the baseline again")
+    }
+    if (schema > BASELINE_SCHEMA_VERSION) {
+        return Parsed.Unreadable("it holds schema $schema, this build reads $BASELINE_SCHEMA_VERSION")
     }
     val environment = root.obj(ENVIRONMENT)?.environment() ?: return rejected("it names no environment")
     val intervals = (root.member(INTERVALS) as? JsonValue.Arr)?.items ?: return rejected("it lists no intervals")
@@ -66,67 +67,43 @@ internal fun parseBaseline(text: String): Parsed<Baseline?> {
 }
 
 private fun JsonValue.entry(): BaselineEntry? = readOrNull {
-    val candidateBudget = when (val candidate = member(CANDIDATE_BUDGET)) {
-        null -> null
-        is JsonValue.Obj -> BudgetCandidate(
-            budgetMs = candidate.float(BUDGET_MS) ?: return@readOrNull null,
-            runs = candidate.int(RUNS) ?: return@readOrNull null,
-        )
-        else -> return@readOrNull null
+    val budgets = (member(BUDGETS) as? JsonValue.Arr)?.items ?: return@readOrNull null
+    val budgetMetrics = budgets.associate { judged ->
+        val budget = judged.budget() ?: return@readOrNull null
+        budget to (judged.values<BaselineMetric>(METRICS) ?: return@readOrNull null)
     }
-    BaselineEntry.restored(
-        runs = int(RUNS) ?: return@readOrNull null,
-        p50FrameMs = float(P50_MS) ?: return@readOrNull null,
-        p95FrameMs = float(P95_MS) ?: return@readOrNull null,
-        p99FrameMs = float(P99_MS) ?: return@readOrNull null,
-        jankPercent = float(JANK_PERCENT) ?: return@readOrNull null,
-        lostTimeMsPerFrame = float(LOST_TIME_MS_PER_FRAME) ?: return@readOrNull null,
-        frozenPercent = float(FROZEN_PERCENT) ?: return@readOrNull null,
-        phases = obj(PHASES)?.phaseAverages() ?: return@readOrNull null,
-        frameBudgetMs = optionalFloat(FRAME_BUDGET_MS),
-        trust = BaselineTrust(
-            cleanRuns = cleanRuns() ?: return@readOrNull null,
-            gpuRuns = optionalInt(GPU_RUNS),
-            candidateBudget = candidateBudget,
-        ),
+    if (budgetMetrics.size != budgets.size) return@readOrNull null
+    BaselineEntry(
+        metrics = values(METRICS) ?: return@readOrNull null,
+        budgetMetrics = budgetMetrics,
+        phases = values(PHASES) ?: return@readOrNull null,
     )
 }
 
-private fun JsonValue.optionalFloat(name: String): Float? {
-    if (member(name) == null) return null
-    return requireNotNull(float(name)) { "$name holds no number" }
-}
-
-private fun JsonValue.optionalInt(name: String): Int? {
-    if (member(name) == null) return null
-    return requireNotNull(int(name)) { "$name holds no whole number" }
-}
-
-private fun JsonValue.cleanRuns(): Map<IntervalFigure, Int>? {
-    val listed = member(CLEAN_RUNS) ?: return emptyMap()
-    if (listed !is JsonValue.Obj) return null
-    return buildMap {
-        for (name in listed.members.keys) {
-            val figure = enumNamed<IntervalFigure>(name) ?: return null
-            put(figure, listed.int(name) ?: return null)
-        }
+private fun JsonValue.budget(): BudgetClass? =
+    if (string(FRAME_BUDGET_MS) == OWN_DEADLINES) {
+        BudgetClass.OwnDeadlines
+    } else {
+        int(FRAME_BUDGET_MS)?.let(BudgetClass::SharedBudget)
     }
+
+private inline fun <reified E : Enum<E>> JsonValue.values(name: String): Map<E, BaselineValues>? =
+    obj(name)?.members?.entries?.associate { (figureName, recorded) ->
+        val figure = enumNamed<E>(figureName) ?: return null
+        figure to (recorded.baselineValues() ?: return null)
+    }
+
+private fun JsonValue.baselineValues(): BaselineValues? {
+    val numbers = (this as? JsonValue.Arr)?.items ?: return null
+    return BaselineValues(numbers.map { number -> (number as? JsonValue.Num)?.value?.toFloat() ?: return null })
 }
 
 private const val SCHEMA = "schema"
 private const val ENVIRONMENT = "environment"
 private const val INTERVALS = "intervals"
 private const val INTERVAL = "interval"
-private const val RUNS = "runs"
-private const val P50_MS = "p50FrameMs"
-private const val P95_MS = "p95FrameMs"
-private const val P99_MS = "p99FrameMs"
-private const val JANK_PERCENT = "jankPercent"
-private const val LOST_TIME_MS_PER_FRAME = "lostTimeMsPerFrame"
-private const val FROZEN_PERCENT = "frozenPercent"
-private const val CLEAN_RUNS = "cleanRuns"
-private const val GPU_RUNS = "gpuRuns"
+private const val METRICS = "metrics"
+private const val BUDGETS = "budgets"
 private const val FRAME_BUDGET_MS = "frameBudgetMs"
-private const val CANDIDATE_BUDGET = "candidateBudget"
-private const val BUDGET_MS = "budgetMs"
+private const val OWN_DEADLINES = "each frame its own"
 private const val PHASES = "phases"

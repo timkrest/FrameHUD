@@ -227,7 +227,8 @@ class SessionJsonTest {
         assertContains(json, """"baseline":{"comparable":true""")
         assertContains(
             json,
-            """{"metric":"P95_MS","baseline":10.0,"baselineRuns":3,"current":12.0,"change":2.0,"changePercent":20.0}""",
+            """{"metric":"P95_MS","baselineMedian":10.0,"noise":1.4826,"baselineRuns":3,"current":12.0,""" +
+                """"change":2.0,"changePercent":20.0}""",
         )
         assertContains(json, """{"phase":"LAYOUT","baselineMs":4.0,"currentMs":7.0,"changeMs":3.0}""")
     }
