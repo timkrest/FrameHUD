@@ -485,10 +485,11 @@ and the stage it was bound by.
 
 The panel's phase rows cover the last `metricsSampleWindowFrames` frames, so a screen that stuttered
 for two seconds can look fine again by the time you read them; `IntervalStats.phases` covers every
-frame of the interval. Both reports carry the breakdown per session and per screen, and the HTML
-report puts the two side by side.
+frame of the interval. The jank cause comes from neither: it reads `window.lateFramePhases`, the
+same averages over only the late frames of the window. Both reports carry the breakdown per session
+and per screen, and the HTML report puts the two side by side.
 
-`PhaseAverages.gpu` is null until the driver reports GPU time, which needs API 31+.
+`PhaseAverages.gpuMs` is null until the driver reports GPU time, which needs API 31+.
 
 ## Process health
 
@@ -557,8 +558,9 @@ screen changes points at a composable that recomposes more than it should.
 `FrameMetrics` reports, thermal throttling, power save or a battery at 15% or below, a refresh-rate
 change, an emulator, a sample too short for its percentiles. Each issue names the figures it taints:
 an emulator only the render-thread and GPU phases, a refresh-rate change jank percent, lost time and
-streak, a short sample the percentiles it cannot support (p99 below 300 frames, p95 and jank percent
-below 60, p50 below 20). The rest taint every figure.
+streak (never for an interval judged by a budget from `frameBudgetsMs`), a short sample the
+percentiles it cannot support (p99 below 300 frames, p95 and jank percent below 60, p50 below 20).
+The rest taint every figure.
 
 The JSON export carries the issues for the session and the screen, the HTML report lists them, and
 `ScreenEnded`/`MarkEnded` summaries end with `(suspect measurement)`.
