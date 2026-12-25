@@ -18,6 +18,7 @@ import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @RunWith(AndroidJUnit4::class)
@@ -64,10 +65,11 @@ class BaselineFileTest {
         ActivityScenario.launch(BlankActivity::class.java).use { scenario ->
             scenario.drawFrames(FRAMES)
             assertNotNull(await { FrameHud.saveBaseline() }, "nothing was collecting")
+            val afterTheFirstSave = baselineFile(application).readText()
 
-            val again = assertNotNull(await { FrameHud.saveBaseline() }, "the baseline was not read back")
+            assertNull(await { FrameHud.saveBaseline() }, "the run joined the baseline twice")
 
-            assertEquals(1, again.entries.getValue(IntervalId.Session).mostRuns)
+            assertEquals(afterTheFirstSave, baselineFile(application).readText())
         }
     }
 

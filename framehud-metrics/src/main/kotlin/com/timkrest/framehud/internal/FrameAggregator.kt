@@ -23,6 +23,7 @@ internal class FrameAggregator(
     private var config: FrameHudConfig,
     private val clock: MetricsClock,
     isEmulator: Boolean,
+    freezeSwitch: FreezeSwitch,
 ) {
 
     private val frameWindow = FrameWindow(config.metricsSampleWindowFrames)
@@ -39,7 +40,7 @@ internal class FrameAggregator(
         keptIncidents = KEPT_INCIDENTS,
     )
 
-    private val metricsReadings = FreezableReading(PerformanceMetrics.EMPTY)
+    private val metricsReadings = freezeSwitch.reading(PerformanceMetrics.EMPTY)
 
     @get:AnyThread
     val metrics: StateFlow<PerformanceMetrics> = metricsReadings.published
@@ -61,16 +62,20 @@ internal class FrameAggregator(
 
     private var frozenFramesToReport = 0
 
+    private var startedOverAtNs = Long.MIN_VALUE
+
     fun addFrame(
         screen: String?,
         durationsMs: FloatArray,
         deadlineNs: Long,
+        drawStartNs: Long,
         frameEndNs: Long,
         refreshRateHz: Float,
     ) {
-        if (!accumulators.isCollecting) return
+        val belongsToAnEarlierRun = drawStartNs < startedOverAtNs
+        if (!accumulators.isCollecting || belongsToAnEarlierRun) return
         val frameRefreshRateHz =
-            if (refreshRateHz > UNKNOWN_REFRESH_RATE_HZ) refreshRateHz else config.fallbackRefreshRateHz
+            if (refreshRateHz.isFinite() && refreshRateHz > 0f) refreshRateHz else config.fallbackRefreshRateHz
         val displayBudgetMs = displayBudgetMs(deadlineNs, frameRefreshRateHz)
 
         accumulators.addFrame(
@@ -119,11 +124,6 @@ internal class FrameAggregator(
 
     private fun refreshLiveSession() {
         metricsReadings.updateLive(metricsReadings.live.withSession(accumulators.sessionStats(clock.nanoTime())))
-    }
-
-    @AnyThread
-    fun setFrozen(frozen: Boolean) {
-        metricsReadings.setFrozen(frozen)
     }
 
     fun startCollecting(label: String?, atNs: Long) {
@@ -178,6 +178,7 @@ internal class FrameAggregator(
     fun incidents(): List<Incident> = incidents.incidents()
 
     fun reset(atNs: Long) {
+        startedOverAtNs = atNs
         frameWindow.clear()
         accumulators.clear(atNs)
         worstFrames.clear()
@@ -185,7 +186,7 @@ internal class FrameAggregator(
         incidents.clear()
         isDrainingToIdle = false
         lastPublishedMs = 0L
-        metricsReadings.reset(
+        metricsReadings.update(
             PerformanceMetrics.of(
                 window = FrameWindowStats.of(frameBudgetMs = budgetInForceMs()),
                 display = display,

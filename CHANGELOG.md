@@ -57,6 +57,8 @@ Record the baseline again after this update: the old `baseline.json` and `histor
 - `assertNoJank` and `compareWithBaseline` throw when `baseline.json` is damaged or cannot be read, and
   `history` when `history.json` is. The gate used to pass as if there were no baseline.
 - Calling `measureWindow` again with another name renames the window. It used to do nothing.
+- `saveBaseline` returns `null` when the run added nothing. It used to return the baseline as if the run
+  had joined it, and `BASELINE` over adb answered with a file that might not exist.
 - `FrameHudResetRule` clears before a test and no longer after it, which wiped the session before
   `DetectJankAfterTestSuccess` could judge it.
 - The panel colors FPS against the rate the system asks of the app, so an app held at half the display
@@ -106,6 +108,12 @@ Record the baseline again after this update: the old `baseline.json` and `histor
 - A reset while the app was in the background left the old GC share, and the memory readings were zero
   until the next sample.
 - The screens table changed while the readings were frozen, and the first tap over it did nothing.
+- Calling `setFrozen` from a collector of FrameHUD's own flows could deadlock the app. A pending reset no
+  longer moves readings frozen after it, and leaving an activity no longer zeroes the frozen tick rate.
+- `measureWindow` called before the first activity resumed did nothing.
+- An idle list with `MarkWhileScrolling` ended the mark of another list with the same name.
+- An incident right after a reset could show the main thread stack from before it.
+- `history()` could list the run in progress when a reset came while the file was being read.
 
 ## [0.22.0] - 2026-12-23
 

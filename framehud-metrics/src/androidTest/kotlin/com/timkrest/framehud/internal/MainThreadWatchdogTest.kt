@@ -123,6 +123,21 @@ class MainThreadWatchdogTest {
     }
 
     @Test
+    fun aResetForgetsABlockThatEndedBeforeIt() {
+        awaitStackTakenHere()
+        lastTickMs.set(SystemClock.uptimeMillis())
+        SystemClock.sleep(POLL_INTERVAL_MS)
+
+        watchdog.reset()
+
+        repeat(TICKS_TO_KEEP_DRAWING) {
+            assertEquals(MainThreadBlock.NONE, watchdog.latestBlock, "a block of the run before explains jank of this one")
+            lastTickMs.set(SystemClock.uptimeMillis())
+            SystemClock.sleep(POLL_INTERVAL_MS)
+        }
+    }
+
+    @Test
     fun theWatchdogWorksAfterAStop() {
         awaitStackTakenHere()
 

@@ -92,19 +92,15 @@ internal class FrameMetricsCollector(
                 screen = screen,
                 durationsMs = scratchDurationsMs,
                 deadlineNs = frameDeadlineNs(frameMetrics),
+                drawStartNs = drawStartNs,
                 frameEndNs = frameEndNs,
-                refreshRateHz = refreshRateHzOf(measured),
+                refreshRateHz = measured.refreshRate.hz,
             )
         }
     }
 
     private fun frameDeadlineNs(frameMetrics: FrameMetrics): Long =
         if (hasApi31FrameMetrics) frameMetrics.getMetric(FrameMetrics.DEADLINE) else NO_DEADLINE_NS
-
-    private fun refreshRateHzOf(measured: MeasuredWindows.Measured<Window>): Float {
-        val refreshRateHz = measured.refreshRate.hz
-        return if (refreshRateHz.isFinite() && refreshRateHz > 0f) refreshRateHz else UNKNOWN_REFRESH_RATE_HZ
-    }
 
     private fun frameEndTimestampNs(frameMetrics: FrameMetrics): Long = if (hasApi26FrameMetrics) {
         frameMetrics.getMetric(FrameMetrics.INTENDED_VSYNC_TIMESTAMP) +

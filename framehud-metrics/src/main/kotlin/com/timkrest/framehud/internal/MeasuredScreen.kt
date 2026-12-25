@@ -24,43 +24,33 @@ internal class MeasuredScreen {
     var screenOverride: String? = null
         private set
 
-    @Volatile
     @get:AnyThread
-    var active: String? = null
-        private set
+    val active: String? get() = bound?.let { screenOverride ?: it.name }
 
     fun bind(screen: String?): String? {
         bound = BoundScreen(screen)
-        active = screenOverride ?: screen
         return active
     }
 
     fun unbind(): String? {
         val ended = active
         bound = null
-        active = null
         return ended
     }
 
-    fun rebind(screen: String?): Rename {
-        val boundScreen = bound ?: return Rename.None
-        if (boundScreen.name == screen) return Rename.None
-        bound = BoundScreen(screen)
-        if (screenOverride != null) return Rename.None
-        val previous = active
-        active = screen
-        return if (screen == previous) Rename.None else Rename.Renamed(previous = previous, current = screen)
-    }
+    fun rebind(screen: String?): Rename =
+        if (bound == null) Rename.None else renaming { bound = BoundScreen(screen) }
 
     fun rename(name: String?): Rename {
-        if (screenOverride == name) return Rename.None
+        val namesTheNextScreen = bound == null && name != null && name != screenOverride
+        val rename = renaming { screenOverride = name }
+        return if (namesTheNextScreen) Rename.WhileUnbound else rename
+    }
+
+    private inline fun renaming(change: () -> Unit): Rename {
         val previous = active
-        screenOverride = name
-        val boundScreen = bound
-        val current = name ?: boundScreen?.name
-        if (current == previous) return Rename.None
-        if (boundScreen == null) return Rename.WhileUnbound
-        active = current
-        return Rename.Renamed(previous = previous, current = current)
+        change()
+        val current = active
+        return if (current == previous) Rename.None else Rename.Renamed(previous = previous, current = current)
     }
 }

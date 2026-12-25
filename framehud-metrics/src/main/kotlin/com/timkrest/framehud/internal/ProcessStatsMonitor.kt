@@ -11,10 +11,11 @@ import kotlinx.coroutines.flow.StateFlow
 internal class ProcessStatsMonitor(
     clock: MetricsClock,
     private val sampleIntervalMs: Long,
+    freezeSwitch: FreezeSwitch,
     probe: ProcessProbe = SystemProcessProbe,
 ) {
 
-    private val readings = FreezableReading(ProcessStats.EMPTY)
+    private val readings = freezeSwitch.reading(ProcessStats.EMPTY)
 
     private val sampler = ProcessSampler(clock, probe, sampleIntervalMs)
 
@@ -39,13 +40,9 @@ internal class ProcessStatsMonitor(
         poller.quit()
     }
 
-    fun setFrozen(frozen: Boolean) {
-        readings.setFrozen(frozen)
-    }
-
     fun reset() = poller.discardPollInFlight {
         latest = latest.afterReset()
-        readings.reset(ProcessStats.EMPTY)
+        readings.update(ProcessStats.EMPTY)
     }
 
     @WorkerThread

@@ -7,6 +7,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import java.io.File
@@ -77,14 +78,29 @@ class RunHistoryTest {
     fun `reading an unreadable history fails`() {
         isReadable = false
 
-        assertFailsWith<IOException> { runBlocking { history.recorded(FILE, runId = runId(1)) } }
+        assertFailsWith<IOException> { runBlocking { history.recorded(FILE) { runId(1) } } }
     }
 
     @Test
     fun `the current run is not in the history`() {
         history.record(runNumber = 1, recordedAtEpochMs = 100L)
 
-        assertEquals(emptyList(), runBlocking { history.recorded(FILE, runId = runId(1)) })
+        assertEquals(emptyList(), runBlocking { history.recorded(FILE) { runId(1) } })
+    }
+
+    @Test
+    fun `a run started and saved while the history is read is not in it`() {
+        history.record(runNumber = 1, recordedAtEpochMs = 100L)
+        var current = 1
+        val queued = Queued()
+        val reading = runHistory(queued)
+        val read = CoroutineScope(Dispatchers.Unconfined).async { reading.recorded(FILE) { runId(current) } }
+
+        current = 2
+        history.record(runNumber = 2, recordedAtEpochMs = 200L)
+        queued.runAll()
+
+        assertEquals(listOf(100L), runBlocking { read.await() }.map { it.recordedAtEpochMs })
     }
 
     @Test
@@ -92,7 +108,7 @@ class RunHistoryTest {
         history.record(runNumber = 1, recordedAtEpochMs = 100L)
         val nextProcess = runHistory(Dispatchers.Unconfined)
 
-        val read = runBlocking { nextProcess.recorded(FILE, runId = "4e5f6a7b:1") }
+        val read = runBlocking { nextProcess.recorded(FILE) { "4e5f6a7b:1" } }
 
         assertEquals(listOf(100L), read.map { it.recordedAtEpochMs })
     }
@@ -103,7 +119,7 @@ class RunHistoryTest {
         val exit = processExit(endedAtEpochMs = 300L)
         ended = { listOf(RunExit(runId = "before:1", exit = exit)) }
 
-        val read = runBlocking { history.recorded(FILE, runId = runId(1)) }
+        val read = runBlocking { history.recorded(FILE) { runId(1) } }
 
         assertEquals(exit, read.single().exit)
         assertEquals(exit, stored.single().run.exit)

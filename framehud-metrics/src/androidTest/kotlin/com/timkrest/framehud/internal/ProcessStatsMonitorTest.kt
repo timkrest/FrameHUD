@@ -17,7 +17,7 @@ class ProcessStatsMonitorTest {
 
     private val probe = CountingProbe()
 
-    private val monitor = ProcessStatsMonitor(SystemMetricsClock, sampleIntervalMs = INTERVAL_MS, probe = probe)
+    private val monitor = ProcessStatsMonitor(SystemMetricsClock, INTERVAL_MS, FreezeSwitch(), probe)
 
     @After
     fun stopMonitor() {

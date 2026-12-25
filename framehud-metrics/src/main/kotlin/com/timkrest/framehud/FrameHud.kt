@@ -34,11 +34,10 @@ import com.timkrest.framehud.internal.measuredRun
 import com.timkrest.framehud.internal.oneAtATime
 import com.timkrest.framehud.internal.requireNameStandsApart
 import com.timkrest.framehud.internal.sessionSnapshot
+import com.timkrest.framehud.internal.worstScreensFirst
 import com.timkrest.framehud.internal.writeTo
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
@@ -71,10 +70,6 @@ public object FrameHud {
 
     private val screenNames = ScreenNames(config = ::currentConfig, fragmentOf = { fragmentScreens?.screenOf(it) })
 
-    private val _isFrozen = MutableStateFlow(false)
-
-    private val freezeLock = Any()
-
     private val savedBaseline = SavedBaseline()
 
     private val runHistory = RunHistory(queue = historyQueue, exits = processExits::read)
@@ -93,7 +88,7 @@ public object FrameHud {
         set(value) = applyConfig(value)
 
     @get:AnyThread
-    public val isFrozen: StateFlow<Boolean> = _isFrozen.asStateFlow()
+    public val isFrozen: StateFlow<Boolean> get() = engine.isFrozen
 
     @get:AnyThread
     public val metrics: StateFlow<PerformanceMetrics> get() = engine.metrics
@@ -154,6 +149,7 @@ public object FrameHud {
     public fun measureWindow(window: Window, screen: String) {
         checkMainThread()
         requireNameStandsApart("A screen name", screen)
+        if (currentConfig.enabled) application?.let(engine::start)
         engine.measureWindow(window, screen)
     }
 
@@ -222,10 +218,7 @@ public object FrameHud {
 
     @AnyThread
     public fun setFrozen(frozen: Boolean) {
-        synchronized(freezeLock) {
-            _isFrozen.value = frozen
-            engine.setFrozen(frozen)
-        }
+        engine.setFrozen(frozen)
     }
 
     @AnyThread
@@ -235,7 +228,7 @@ public object FrameHud {
     public suspend fun intervals(): List<IntervalReport> = engine.intervals().orEmpty()
 
     @AnyThread
-    public suspend fun worstScreens(): List<IntervalReport> = engine.worstScreens().orEmpty()
+    public suspend fun worstScreens(): List<IntervalReport> = intervals().worstScreensFirst()
 
     @AnyThread
     public suspend fun incidents(): List<Incident> = engine.incidents().orEmpty()
@@ -249,7 +242,7 @@ public object FrameHud {
                 application = application,
                 stats = stats,
                 isEnabled = currentConfig.enabled,
-                isFrozen = _isFrozen.value,
+                isFrozen = isFrozen.value,
                 baseline = baselineForExport(),
             )
             snapshot.writeTo(exportDirectory(application))
@@ -259,8 +252,8 @@ public object FrameHud {
     @AnyThread
     public suspend fun saveBaseline(): Baseline? {
         val application = installedApplication("save a baseline")
-        val stats = engine.runStats()?.takeIf { it.session.frames > 0 } ?: return null
-        return withContext(Dispatchers.IO) { savedBaseline.updated(baselineFile(application), stats) }
+        val stats = engine.runStats() ?: return null
+        return withContext(Dispatchers.IO) { savedBaseline.add(stats, baselineFile(application)) }
     }
 
     @AnyThread
@@ -275,8 +268,9 @@ public object FrameHud {
     @AnyThread
     public suspend fun history(): List<RecordedRun> {
         val application = installedApplication("read the run history")
-        val runId = engine.runIdAfterPendingReset()
-        return withContext(Dispatchers.IO) { runHistory.recorded(historyFile(application), runId) }
+        return withContext(Dispatchers.IO) {
+            runHistory.recorded(historyFile(application), currentRunId = engine::runIdAfterPendingReset)
+        }
     }
 
     public fun shareSession(activity: Activity, export: SessionExport) {
@@ -365,7 +359,7 @@ public object FrameHud {
         val keptRuns = currentConfig.keptRuns
         if (keptRuns == 0) return
         engine.postRunStats { stats ->
-            if (stats.session.frames == 0) return@postRunStats
+            if (!stats.hasFrames) return@postRunStats
             if (!historyWriteLimit.allows(write, stats.runId)) return@postRunStats
             runHistory.record(
                 keptRuns = keptRuns,

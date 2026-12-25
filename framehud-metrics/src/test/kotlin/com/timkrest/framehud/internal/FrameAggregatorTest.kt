@@ -20,7 +20,9 @@ import kotlin.test.assertTrue
 class FrameAggregatorTest {
 
     private val clock = TestMetricsClock().apply { elapsedMs = FIRST_SAMPLE_TIME_MS }
-    private val aggregator = FrameAggregator(FrameHudConfig(), clock, isEmulator = false)
+    private val freezeSwitch = FreezeSwitch()
+
+    private val aggregator = FrameAggregator(FrameHudConfig(), clock, isEmulator = false, freezeSwitch)
 
     @Test
     fun `a frame that took exactly its deadline is not janky`() {
@@ -58,7 +60,7 @@ class FrameAggregatorTest {
     @Test
     fun `an unknown refresh rate uses the configured one`() {
         aggregator.startCollecting()
-        aggregator.addFrame(totalMs = 10f, refreshRateHz = UNKNOWN_REFRESH_RATE_HZ)
+        aggregator.addFrame(totalMs = 10f, refreshRateHz = 0f)
 
         assertEquals(60f, aggregator.metrics.value.display.refreshRateHz, TOLERANCE)
     }
@@ -93,7 +95,7 @@ class FrameAggregatorTest {
     fun `freezing holds the published reading until unfrozen`() {
         aggregator.startCollecting()
         aggregator.addFrame(totalMs = 10f)
-        aggregator.setFrozen(true)
+        freezeSwitch.setFrozen(true)
 
         advancePastThrottle()
         aggregator.addFrame(totalMs = 40f)
@@ -101,7 +103,7 @@ class FrameAggregatorTest {
         assertEquals(10f, aggregator.metrics.value.phases.total.currentMs, TOLERANCE)
         assertEquals(40f, aggregator.liveMetrics.phases.total.currentMs, TOLERANCE)
 
-        aggregator.setFrozen(false)
+        freezeSwitch.setFrozen(false)
 
         assertEquals(40f, aggregator.metrics.value.phases.total.currentMs, TOLERANCE)
     }
@@ -509,7 +511,7 @@ class FrameAggregatorTest {
     @Test
     fun `the interval budget comes from the deadline`() {
         aggregator.startCollecting("Home")
-        aggregator.addFrame(totalMs = 5f, deadlineNs = DEADLINE_60HZ_NS / 2, refreshRateHz = UNKNOWN_REFRESH_RATE_HZ)
+        aggregator.addFrame(totalMs = 5f, deadlineNs = DEADLINE_60HZ_NS / 2, refreshRateHz = 0f)
 
         assertEquals(8.33f, assertNotNull(aggregator.intervals().first { it.id == IntervalId.Session }.frameBudgetMs), 0.01f)
     }
@@ -677,7 +679,7 @@ class FrameAggregatorTest {
     }
 
     private fun aggregatorBudgeting(vararg budgets: Pair<IntervalId, Float>) =
-        FrameAggregator(FrameHudConfig(frameBudgetsMs = budgets.toMap()), clock, isEmulator = false)
+        FrameAggregator(FrameHudConfig(frameBudgetsMs = budgets.toMap()), clock, isEmulator = false, freezeSwitch)
 
     private fun FrameAggregator.interval(id: IntervalId): IntervalStats =
         assertNotNull(intervals().firstOrNull { it.id == id }, "no interval for $id").stats
@@ -730,6 +732,7 @@ class FrameAggregatorTest {
             screen = screen,
             durationsMs = phaseDurationsMs(totalMs),
             deadlineNs = deadlineNs,
+            drawStartNs = clock.nanos,
             frameEndNs = clock.nanos,
             refreshRateHz = refreshRateHz,
         )

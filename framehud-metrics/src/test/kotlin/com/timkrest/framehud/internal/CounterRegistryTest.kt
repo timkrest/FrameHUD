@@ -10,7 +10,7 @@ import kotlin.test.assertNull
 
 class CounterRegistryTest {
 
-    private val registry = CounterRegistry()
+    private val registry = CounterRegistry(FreezeSwitch())
 
     @Test
     fun `the same name returns the same counter`() {

@@ -45,7 +45,7 @@ internal class FrameHudCommandReceiver : BroadcastReceiver() {
             }
             ACTION_BASELINE -> respondAsync("baseline") {
                 when (FrameHud.saveBaseline()) {
-                    null -> "nothing collected"
+                    null -> "this run added nothing to the baseline"
                     else -> baselineFile(context).absolutePath
                 }
             }

@@ -7,48 +7,30 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-internal class FreezableReading<T : Any>(initial: T) {
+@AnyThread
+internal class FreezableReading<T : Any>(initial: T, private val isFrozen: StateFlow<Boolean>) {
 
     private val _published = MutableStateFlow(initial)
 
-    @get:AnyThread
     val published: StateFlow<T> = _published.asStateFlow()
 
     @Volatile
-    @get:AnyThread
     var live: T = initial
         private set
 
-    private val lock = Any()
-
-    private var isFrozen = false
-
-    @AnyThread
     fun update(value: T) {
-        synchronized(lock) {
-            live = value
-            if (!isFrozen) _published.value = value
-        }
+        live = value
+        if (!isFrozen.value) _published.value = value
     }
 
-    @AnyThread
     fun updateLive(value: T) {
-        synchronized(lock) { live = value }
+        live = value
     }
 
-    @AnyThread
-    fun setFrozen(frozen: Boolean) {
-        synchronized(lock) {
-            isFrozen = frozen
-            if (!frozen) _published.value = live
-        }
-    }
-
-    @AnyThread
-    fun reset(value: T) {
-        synchronized(lock) {
-            live = value
-            _published.value = value
-        }
+    fun publishLive() {
+        do {
+            val latest = live
+            _published.value = latest
+        } while (latest !== live)
     }
 }

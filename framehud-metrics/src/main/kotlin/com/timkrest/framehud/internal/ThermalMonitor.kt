@@ -13,9 +13,9 @@ import com.timkrest.framehud.ThermalStats
 import kotlinx.coroutines.flow.StateFlow
 
 @WorkerThread
-internal class ThermalMonitor(clock: MetricsClock) {
+internal class ThermalMonitor(clock: MetricsClock, freezeSwitch: FreezeSwitch) {
 
-    private val readings = FreezableReading(ThermalStats.EMPTY)
+    private val readings = freezeSwitch.reading(ThermalStats.EMPTY)
 
     @get:AnyThread
     val stats: StateFlow<ThermalStats> = readings.published
@@ -38,11 +38,6 @@ internal class ThermalMonitor(clock: MetricsClock) {
         if (!hasThermalStatus) return
         powerManager = context.applicationContext.getSystemService(PowerManager::class.java)
         sampleLimit.clear()
-    }
-
-    @AnyThread
-    fun setFrozen(frozen: Boolean) {
-        readings.setFrozen(frozen)
     }
 
     fun sample() {

@@ -8,9 +8,9 @@ import androidx.annotation.MainThread
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.roundToInt
 
-internal class ChoreographerTickMonitor(private val clock: MetricsClock) {
+internal class ChoreographerTickMonitor(private val clock: MetricsClock, freezeSwitch: FreezeSwitch) {
 
-    private val readings = FreezableReading(0)
+    private val readings = freezeSwitch.reading(0)
 
     @get:AnyThread
     val ticksPerSecond: StateFlow<Int> = readings.published
@@ -48,12 +48,7 @@ internal class ChoreographerTickMonitor(private val clock: MetricsClock) {
     fun stop() {
         activeCallback?.let(Choreographer.getInstance()::removeFrameCallback)
         activeCallback = null
-        readings.reset(0)
-    }
-
-    @AnyThread
-    fun setFrozen(frozen: Boolean) {
-        readings.setFrozen(frozen)
+        readings.update(0)
     }
 
     private fun onTick(frameTimeNanos: Long) {

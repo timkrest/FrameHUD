@@ -41,7 +41,8 @@ internal class MetricsEngine(
     leaveSummary: (ByteArray) -> Unit = {},
 ) {
 
-    private val aggregator = FrameAggregator(config(), clock, isEmulator = isEmulatorDevice)
+    private val freezeSwitch = FreezeSwitch()
+    private val aggregator = FrameAggregator(config(), clock, isEmulator = isEmulatorDevice, freezeSwitch)
     private val eventDispatcher = EventDispatcher(config = config, delivery = eventDelivery)
     private val tracer = FrameHudTracer()
     private val runIds = RunIds()
@@ -62,14 +63,15 @@ internal class MetricsEngine(
         onFirstFrame = { onFirstFrame(it, config().eventListeners) },
         onUsableFrame = ::onUsableFrame,
     )
-    private val choreographerTickMonitor = ChoreographerTickMonitor(clock)
-    private val monitors = Monitors(clock)
+    private val choreographerTickMonitor = ChoreographerTickMonitor(clock, freezeSwitch)
+    private val monitors = Monitors(clock, freezeSwitch)
     private val jankWatch = JankWatch(
         config = config,
         aggregator = aggregator,
         eventDispatcher = eventDispatcher,
         flightRecorder = FlightRecorder(clock),
         tracer = tracer,
+        freezeSwitch = freezeSwitch,
     )
     private val mainThreadWatchdog = MainThreadWatchdog(
         mainThread = Looper.getMainLooper().thread,
@@ -80,10 +82,9 @@ internal class MetricsEngine(
     private val measuredScreen = MeasuredScreen()
 
     @Volatile
-    var runNumber = 0
-        private set
+    private var runNumber = 0
 
-    val runId: String get() = runIds.of(runNumber)
+    private val runId: String get() = runIds.of(runNumber)
 
     private val reportedFailures = mutableSetOf<String>()
 
@@ -121,6 +122,9 @@ internal class MetricsEngine(
     private var countedFocus: Focus? = null
 
     private var isRunning = false
+
+    @get:AnyThread
+    val isFrozen: StateFlow<Boolean> get() = freezeSwitch.isFrozen
 
     @get:AnyThread
     val metrics: StateFlow<PerformanceMetrics> get() = aggregator.metrics
@@ -317,15 +321,11 @@ internal class MetricsEngine(
     }
 
     @AnyThread
-    fun setFrozen(frozen: Boolean) {
-        jankWatch.setFrozen(frozen)
-        aggregator.setFrozen(frozen)
-        choreographerTickMonitor.setFrozen(frozen)
-        monitors.setFrozen(frozen)
-    }
+    fun setFrozen(frozen: Boolean) = freezeSwitch.setFrozen(frozen)
 
     @AnyThread
     fun reset() {
+        mainThreadWatchdog.reset()
         metricsThread.atBoundaryOrHere { atNs ->
             runNumber++
             shownState.runChanged(runId)
@@ -345,9 +345,6 @@ internal class MetricsEngine(
 
     @AnyThread
     suspend fun incidents(): List<Incident>? = readAtBoundary { aggregator.incidents() }
-
-    @AnyThread
-    suspend fun worstScreens(): List<IntervalReport>? = readAtBoundary { atNs -> aggregator.intervals(atNs).worstScreensFirst() }
 
     @AnyThread
     suspend fun exportStats(): ExportStats? = readAtBoundary { atNs ->
@@ -382,9 +379,7 @@ internal class MetricsEngine(
 
     @WorkerThread
     private fun runStatsHere(atNs: Long): RunStats = RunStats(
-        runNumber = runNumber,
         runId = runId,
-        session = aggregator.sessionStats(atNs),
         environment = BaselineEnvironment.current(),
         intervals = aggregator.intervals(atNs),
     )

@@ -3,18 +3,17 @@
 package com.timkrest.framehud.internal
 
 import android.content.Context
-import androidx.annotation.AnyThread
 import androidx.annotation.WorkerThread
 import com.timkrest.framehud.MainThreadBlock
 
 @WorkerThread
-internal class Monitors(clock: MetricsClock) {
+internal class Monitors(clock: MetricsClock, freezeSwitch: FreezeSwitch) {
 
-    val memory = MemoryStatsMonitor(clock)
-    val thermal = ThermalMonitor(clock)
+    val memory = MemoryStatsMonitor(clock, freezeSwitch)
+    val thermal = ThermalMonitor(clock, freezeSwitch)
     val battery = BatteryMonitor(clock)
-    val process = ProcessStatsMonitor(clock, PROCESS_SAMPLE_INTERVAL_MS)
-    val counterRegistry = CounterRegistry()
+    val process = ProcessStatsMonitor(clock, PROCESS_SAMPLE_INTERVAL_MS, freezeSwitch)
+    val counterRegistry = CounterRegistry(freezeSwitch)
 
     fun bind(context: Context) {
         thermal.bind(context)
@@ -46,14 +45,6 @@ internal class Monitors(clock: MetricsClock) {
         counters = counterRegistry.liveCounters,
         mainThreadBlock = mainThreadBlock,
     )
-
-    @AnyThread
-    fun setFrozen(frozen: Boolean) {
-        memory.setFrozen(frozen)
-        thermal.setFrozen(frozen)
-        process.setFrozen(frozen)
-        counterRegistry.setFrozen(frozen)
-    }
 
     fun reset() {
         memory.reset()

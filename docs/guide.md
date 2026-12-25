@@ -114,6 +114,9 @@ fragment, an Activity returned to, an Activity without the reporter.
 adapter.submitList(rows) { FrameHud.reportUsable() }
 ```
 
+Report once the screen is resumed. A call made inside `onCreate` belongs to no screen yet and is
+dropped, while `reportFullyDrawn()` is kept until the screen starts.
+
 Time to usable counts from the start of the screen. A new Activity counts from its creation: before
 `onCreate` on API 29+, from the `super.onCreate` call below. A renamed screen counts from the
 rename. Repeating a report changes nothing, and a new screen measures again.
@@ -696,7 +699,8 @@ says, so record the baseline again. A file FrameHUD cannot read, or one a newer 
 it is: the gate, `saveBaseline`, `compareWithBaseline` and `history` throw, and an export leaves the
 comparison out. Delete the file to start over.
 
-In code, `saveBaseline` writes the file, `compareWithBaseline` returns the deltas, and
+In code, `saveBaseline` writes the file, or returns `null` when this run added nothing: it is in the
+baseline already, or too short or tainted. `compareWithBaseline` returns the deltas, and
 `FrameHud.baselineOverride` compares against a baseline of your own instead of the file. Start from
 `Baseline(BaselineEnvironment.current(), emptyMap())` and add each run with `updatedWith`, or put the
 values in yourself:

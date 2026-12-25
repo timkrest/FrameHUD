@@ -22,8 +22,14 @@ internal class MainThreadWatchdog(
     @Volatile
     private var latestAtMs = 0L
 
+    @Volatile
+    private var startedOverAtMs = 0L
+
     val latestBlock: MainThreadBlock
-        get() = if (clock.uptimeMs() - latestAtMs > BLOCK_EXPLAINS_JANK_FOR_MS) MainThreadBlock.NONE else latest
+        get() {
+            val explainsSinceMs = maxOf(startedOverAtMs, clock.uptimeMs() - BLOCK_EXPLAINS_JANK_FOR_MS)
+            return if (latestAtMs < explainsSinceMs) MainThreadBlock.NONE else latest
+        }
 
     fun startWatching() {
         poller.startPolling(Watch()::pollOnce)
@@ -35,6 +41,10 @@ internal class MainThreadWatchdog(
 
     fun stop() {
         poller.quit()
+    }
+
+    fun reset() {
+        startedOverAtMs = clock.uptimeMs()
     }
 
     private fun explainJankWith(block: MainThreadBlock, endedMs: Long) {

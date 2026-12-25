@@ -4,12 +4,11 @@ package com.timkrest.framehud.internal
 
 import com.timkrest.framehud.BaselineEnvironment
 import com.timkrest.framehud.IntervalReport
-import com.timkrest.framehud.IntervalStats
 
 internal class RunStats(
-    val runNumber: Int,
     val runId: String,
-    val session: IntervalStats,
     val environment: BaselineEnvironment,
     val intervals: List<IntervalReport>,
-)
+) {
+    val hasFrames: Boolean get() = intervals.any { it.stats.frames > 0 }
+}

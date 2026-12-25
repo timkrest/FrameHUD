@@ -10,9 +10,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.max
 
 @WorkerThread
-internal class MemoryStatsMonitor(clock: MetricsClock) {
+internal class MemoryStatsMonitor(clock: MetricsClock, freezeSwitch: FreezeSwitch) {
 
-    private val readings = FreezableReading(MemoryStats.EMPTY)
+    private val readings = freezeSwitch.reading(MemoryStats.EMPTY)
 
     private val gcMeter = BlockingGcMeter(clock, ::blockingGcSinceProcessStart)
 
@@ -48,14 +48,9 @@ internal class MemoryStatsMonitor(clock: MetricsClock) {
         )
     }
 
-    @AnyThread
-    fun setFrozen(frozen: Boolean) {
-        readings.setFrozen(frozen)
-    }
-
     fun reset() {
         gcMeter.reset()
-        readings.reset(read(peaks = MemoryStats.EMPTY))
+        readings.update(read(peaks = MemoryStats.EMPTY))
     }
 
     private fun blockingGcSinceProcessStart() = BlockingGc(

@@ -17,7 +17,7 @@ class FrameAttributionTest {
 
     private val graceEnds = ArrayDeque<() -> Unit>()
 
-    private val aggregator = FrameAggregator(FrameHudConfig(), clock, isEmulator = false)
+    private val aggregator = FrameAggregator(FrameHudConfig(), clock, isEmulator = false, FreezeSwitch())
 
     private val windows = MeasuredWindows<Any>(
         refreshRateOf = { RefreshRate(displayId = 0, readHz = { 60f }) },
@@ -79,6 +79,29 @@ class FrameAttributionTest {
         val session = stats(IntervalId.Session)
         assertEquals(1, session.frames)
         assertEquals(0, session.frozenFrames)
+    }
+
+    @Test
+    fun `a dialog frame drawn before a reset stays out of the new run though the activity reported first`() {
+        val dialog = Any()
+        bind(activity, "Home", atMs = 0)
+        measureDialog(dialog, "Promo", atMs = 10)
+        atBoundary(ms(100)) { aggregator.reset(it) }
+
+        report(activity, drawStartMs = 110)
+        report(dialog, drawStartMs = 90, totalMs = 800f)
+
+        assertEquals(1, stats(IntervalId.Session).frames)
+        assertEquals(0, stats(IntervalId.Screen("Promo")).frames)
+    }
+
+    @Test
+    fun `a dialog handed over before the first screen counts its time from that screen`() {
+        measureDialog(Any(), "Promo", atMs = 0)
+        bind(activity, "Home", atMs = 500)
+        endEveryGrace(atMs = 1_000)
+
+        assertEquals(500L, stats(IntervalId.Screen("Promo")).durationMs)
     }
 
     @Test
@@ -208,6 +231,7 @@ class FrameAttributionTest {
             screen = counted.name,
             durationsMs = phaseDurationsMs(totalMs),
             deadlineNs = NO_DEADLINE_NS,
+            drawStartNs = ms(drawStartMs),
             frameEndNs = ms(drawStartMs),
             refreshRateHz = 60f,
         )

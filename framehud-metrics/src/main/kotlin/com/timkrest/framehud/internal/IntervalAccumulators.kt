@@ -22,9 +22,9 @@ internal class IntervalAccumulators(
 
     private var activeMark: ActiveMark? = null
 
-    private val screenTotals = IntervalTotals(isEmulator, IntervalId::Screen)
+    private val screenTotals = IntervalTotals(isEmulator, IntervalId::Screen, isRunning = { isCollecting })
 
-    private val markTotals = IntervalTotals(isEmulator, IntervalId::Mark)
+    private val markTotals = IntervalTotals(isEmulator, IntervalId::Mark, isRunning = { true })
 
     private var sessionBudgetMs: Float? = null
 

@@ -11,7 +11,7 @@ import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.max
 
 @AnyThread
-internal class CounterRegistry {
+internal class CounterRegistry(freezeSwitch: FreezeSwitch) {
 
     private val lock = Any()
 
@@ -20,7 +20,7 @@ internal class CounterRegistry {
 
     private var hasWarnedAboutNames = false
 
-    private val readings = FreezableReading(emptyList<CounterReading>())
+    private val readings = freezeSwitch.reading(emptyList<CounterReading>())
 
     val counters: StateFlow<List<CounterReading>> = readings.published
 
@@ -44,11 +44,9 @@ internal class CounterRegistry {
 
     fun sample() = readings.update(readCounters())
 
-    fun setFrozen(frozen: Boolean) = readings.setFrozen(frozen)
-
     fun reset() {
         byName.values.forEach { it.reset() }
-        readings.reset(readCounters())
+        sample()
     }
 
     private fun readCounters(): List<CounterReading> = byName.values.map { it.read() }

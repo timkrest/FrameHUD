@@ -29,7 +29,9 @@ class JankWatchTest {
         perfettoTrigger = TRIGGER,
     )
 
-    private val aggregator = FrameAggregator(config, clock, isEmulator = false).apply { startCollecting(SCREEN, atNs = 0L) }
+    private val freezeSwitch = FreezeSwitch()
+
+    private val aggregator = FrameAggregator(config, clock, isEmulator = false, freezeSwitch).apply { startCollecting(SCREEN, atNs = 0L) }
 
     private val watch = JankWatch(
         config = { config },
@@ -37,6 +39,7 @@ class JankWatchTest {
         eventDispatcher = EventDispatcher(config = { config }, delivery = Runnable::run),
         flightRecorder = FlightRecorder(clock) { askedTraces += it },
         tracer = FrameHudTracer(),
+        freezeSwitch = freezeSwitch,
     )
 
     @Test
@@ -151,6 +154,7 @@ class JankWatchTest {
                 unknownDelayMs = unknownDelayMs,
             ),
             deadlineNs = NO_DEADLINE_NS,
+            drawStartNs = clock.nanos,
             frameEndNs = clock.nanos,
             refreshRateHz = 60f,
         )

@@ -17,23 +17,23 @@ internal class SavedBaseline(
 
     private val lock = Any()
 
-    private val savedRunNumbers = mutableSetOf<Int>()
+    private val savedRunIds = mutableSetOf<String>()
 
     @WorkerThread
-    fun updated(file: File, stats: RunStats): Baseline = synchronized(lock) {
+    fun add(stats: RunStats, file: File): Baseline? = synchronized(lock) {
         val kept = read(file)
-        if (stats.runNumber in savedRunNumbers && kept != null) {
+        if (stats.runId in savedRunIds && kept != null) {
             Log.w(LOG_TAG, "This session is already in the baseline; reset before measuring the next run")
-            return@synchronized kept
+            return@synchronized null
         }
         val updated = (kept ?: Baseline(stats.environment, emptyMap()))
             .updatedWith(stats.environment, stats.intervals)
         if (updated.entries.isEmpty() || updated == kept) {
             Log.w(LOG_TAG, "This session has nothing long and clean enough for the baseline yet")
-            return@synchronized kept ?: updated
+            return@synchronized null
         }
         write(file, updated)
-        savedRunNumbers += stats.runNumber
+        savedRunIds += stats.runId
         updated
     }
 

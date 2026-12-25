@@ -34,12 +34,12 @@ internal class RunHistory(
         }
     }
 
-    suspend fun recorded(file: File, runId: String): List<RecordedRun> = queue.async {
+    suspend fun recorded(file: File, currentRunId: suspend () -> String): List<RecordedRun> = queue.async {
         val stored = read(file)
         val runs = withExitsOnce(stored)
         if (runs !== stored) guarded("keeping how earlier processes ended") { write(file, runs) }
         runs
-    }.await().withoutTheRun(runId).map { it.run }
+    }.await().withoutTheRun(currentRunId()).map { it.run }
 
     private fun withExitsOnce(stored: List<StoredRun>): List<StoredRun> {
         if (exitsRead) return stored

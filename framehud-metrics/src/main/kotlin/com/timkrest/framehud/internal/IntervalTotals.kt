@@ -11,13 +11,12 @@ import com.timkrest.framehud.IntervalReport
 internal class IntervalTotals(
     private val isEmulator: Boolean,
     private val idOf: (String) -> IntervalId,
+    private val isRunning: () -> Boolean,
 ) {
 
     private val byName = LinkedHashMap<String, SessionAccumulator>()
 
     private val collectingByName = LinkedHashMap<String, SessionAccumulator?>()
-
-    private var isPaused = false
 
     private var hasWarnedAboutNames = false
 
@@ -25,7 +24,7 @@ internal class IntervalTotals(
         if (name == null) return null
         val accumulator = accumulatorFor(name)
         collectingByName[name] = accumulator
-        if (!isPaused) accumulator?.startCollecting(atNs)
+        if (isRunning()) accumulator?.startCollecting(atNs)
         return accumulator
     }
 
@@ -34,15 +33,9 @@ internal class IntervalTotals(
         collectingByName.remove(name)?.stopCollecting(atNs)
     }
 
-    fun pause(atNs: Long) {
-        isPaused = true
-        forEachCollecting { it.stopCollecting(atNs) }
-    }
+    fun pause(atNs: Long) = forEachCollecting { it.stopCollecting(atNs) }
 
-    fun resume(atNs: Long) {
-        isPaused = false
-        forEachCollecting { it.startCollecting(atNs) }
-    }
+    fun resume(atNs: Long) = forEachCollecting { it.startCollecting(atNs) }
 
     fun collecting(name: String?): SessionAccumulator? = if (name == null) null else collectingByName[name]
 

@@ -17,9 +17,10 @@ internal class JankWatch(
     private val eventDispatcher: EventDispatcher,
     private val flightRecorder: FlightRecorder,
     private val tracer: FrameHudTracer,
+    freezeSwitch: FreezeSwitch,
 ) {
 
-    private val diagnosisReadings = FreezableReading(JankDiagnosis.NOT_MEASURED)
+    private val diagnosisReadings = freezeSwitch.reading(JankDiagnosis.NOT_MEASURED)
 
     @get:AnyThread
     val diagnosis: StateFlow<JankDiagnosis> = diagnosisReadings.published
@@ -65,13 +66,8 @@ internal class JankWatch(
         tracer.jankBurstChanged(false)
     }
 
-    @AnyThread
-    fun setFrozen(frozen: Boolean) {
-        diagnosisReadings.setFrozen(frozen)
-    }
-
     fun reset() {
         flightRecorder.reset()
-        diagnosisReadings.reset(JankDiagnosis.NOT_MEASURED)
+        diagnosisReadings.update(JankDiagnosis.NOT_MEASURED)
     }
 }

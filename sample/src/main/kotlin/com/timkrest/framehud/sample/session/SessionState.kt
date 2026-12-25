@@ -64,7 +64,7 @@ class SessionState(private val scope: CoroutineScope) {
         scope.launch {
             message = try {
                 when (val baseline = FrameHud.saveBaseline()) {
-                    null -> "This session recorded no frame, so the baseline is unchanged."
+                    null -> "This run added nothing, so the baseline is unchanged."
                     else -> "This run joined the baseline for ${baseline.environment.label}."
                 }
             } catch (e: IOException) {
