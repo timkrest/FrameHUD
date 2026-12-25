@@ -3,10 +3,8 @@
 package com.timkrest.framehud
 
 import androidx.compose.runtime.Immutable
-import com.timkrest.framehud.internal.MS_PER_SECOND
 import com.timkrest.framehud.internal.formatInvariant
 import com.timkrest.framehud.internal.lowercaseName
-import kotlin.math.min
 
 public sealed interface JankCause {
 
@@ -169,11 +167,6 @@ public data class JankDiagnosis private constructor(
 
         private fun isVsyncStarved(choreographerTicksPerSecond: Int, display: DisplayInfo): Boolean =
             choreographerTicksPerSecond > 0 &&
-                choreographerTicksPerSecond < frameRateAskedOfTheAppHz(display) * VSYNC_STARVATION_RATIO
-
-        private fun frameRateAskedOfTheAppHz(display: DisplayInfo): Float {
-            if (display.frameBudgetMs <= 0f) return display.refreshRateHz
-            return min(display.refreshRateHz, MS_PER_SECOND / display.frameBudgetMs)
-        }
+                choreographerTicksPerSecond < display.frameRateAskedOfTheAppHz * VSYNC_STARVATION_RATIO
     }
 }

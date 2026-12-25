@@ -4,6 +4,7 @@ package com.timkrest.framehud
 
 import androidx.compose.runtime.Immutable
 import com.timkrest.framehud.internal.MS_PER_SECOND
+import kotlin.math.min
 
 @Immutable
 @ConsistentCopyVisibility
@@ -15,6 +16,10 @@ public data class DisplayInfo private constructor(
         require(refreshRateHz > 0f) { "refreshRateHz must be positive, was $refreshRateHz" }
         require(frameBudgetMs > 0f) { "frameBudgetMs must be positive, was $frameBudgetMs" }
     }
+
+    @InternalFrameHudApi
+    public val frameRateAskedOfTheAppHz: Float
+        get() = min(refreshRateHz, MS_PER_SECOND / frameBudgetMs)
 
     public companion object {
         public const val DEFAULT_REFRESH_RATE_HZ: Float = 60f
