@@ -6,7 +6,6 @@ import com.timkrest.framehud.IntervalId
 import com.timkrest.framehud.IntervalReport
 import org.junit.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class HistoryStoreTest {
@@ -17,7 +16,7 @@ class HistoryStoreTest {
             storedRun(runId = "run:$index", recordedAtEpochMs = index + 1L, intervals = crowdedIntervals())
         }
 
-        val written = parsedRuns(assertNotNull(runs.fittingHistoryJson()).decodeToString()).orEmpty()
+        val written = parsedRuns(runs.fittingHistoryJson().decodeToString()).orEmpty()
 
         assertTrue(written.size in 1..<RUNS, "kept ${written.size} of $RUNS runs")
         assertEquals(runs.take(written.size), written)

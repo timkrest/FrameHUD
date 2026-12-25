@@ -74,12 +74,8 @@ class BaselineJsonTest {
     }
 
     @Test
-    fun `an older file is ignored with the advice to record again`() {
-        for (schema in 2 until BASELINE_SCHEMA_VERSION) {
-            val rejected = assertIs<Parsed.Rejected>(parseBaseline(jsonWith(""""schema":4""", """"schema":$schema""")))
-
-            assertContains(rejected.reason, "record the baseline again")
-        }
+    fun `a file with an older schema starts over`() {
+        assertIs<Parsed.Rejected>(parseBaseline(jsonWith(""""schema":4""", """"schema":3""")))
     }
 
     @Test
@@ -157,7 +153,7 @@ class BaselineJsonTest {
         val ENTRY = BaselineEntry(
             metrics = mapOf(BaselineMetric.P95_MS to BaselineValues(10f, 12.5f)),
             budgetMetrics = mapOf(
-                BudgetClass.SharedBudget(17) to mapOf(BaselineMetric.JANK_PERCENT to BaselineValues(2f)),
+                BudgetClass.of(17f) to mapOf(BaselineMetric.JANK_PERCENT to BaselineValues(2f)),
                 BudgetClass.OwnDeadlines to mapOf(
                     BaselineMetric.JANK_PERCENT to BaselineValues(6f, 7f),
                     BaselineMetric.LOST_TIME_MS_PER_FRAME to BaselineValues(0.5f),

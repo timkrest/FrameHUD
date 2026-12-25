@@ -15,8 +15,7 @@ internal fun JsonObjectScope.putConfidence(confidence: MeasurementConfidence) {
 
 internal fun JsonValue.confidence(): MeasurementConfidence? {
     val listed = member(ISSUES) as? JsonValue.Arr ?: return null
-    val known = listed.items.filterNot { it.string(TYPE) == SLOW_LISTENER_UNTIL_0_21 }
-    return MeasurementConfidence.of(known.map { it.issue() ?: return null })
+    return MeasurementConfidence.of(listed.items.map { it.issue() ?: return null })
 }
 
 private fun JsonObjectScope.putIssue(issue: ConfidenceIssue) {
@@ -84,4 +83,3 @@ private const val LOW_BATTERY = "lowBattery"
 private const val REFRESH_RATE_CHANGED = "refreshRateChanged"
 private const val EMULATOR = "emulator"
 private const val SHORT_SAMPLE = "shortSample"
-private const val SLOW_LISTENER_UNTIL_0_21 = "slowListener"

@@ -8,11 +8,6 @@ import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
 
-internal sealed interface Stored<out T> {
-    class Read<T>(val value: T) : Stored<T>
-    class Unreadable(val reason: String, val cause: IOException? = null) : Stored<Nothing>
-}
-
 internal sealed interface Parsed<out T> {
     class Read<T>(val value: T) : Parsed<T>
     class Unreadable(val reason: String) : Parsed<Nothing>
@@ -21,34 +16,41 @@ internal sealed interface Parsed<out T> {
 
 internal fun rejected(reason: String): Parsed<Nothing> = Parsed.Rejected(reason)
 
-@WorkerThread
-internal fun <T> readJson(file: File, maxBytes: Long, empty: T, parse: (String) -> Parsed<T>): Stored<T> {
-    try {
-        restoreAtomicFileBackup(file)
-    } catch (e: IOException) {
-        return Stored.Unreadable("the copy an interrupted write left cannot be moved back", e)
+internal fun <T> parseVersioned(text: String, schema: Int, read: (JsonValue) -> Parsed<T>): Parsed<T> {
+    val root = parseJson(text) ?: return rejected("it is not valid JSON")
+    val written = root.int(SCHEMA) ?: return rejected("it names no schema")
+    return when {
+        written < schema -> rejected("an older FrameHUD wrote it with schema $written, so it starts over")
+        written > schema -> Parsed.Unreadable("it holds schema $written, this build reads $schema")
+        else -> read(root)
     }
+}
+
+@WorkerThread
+internal fun <T> readJson(file: File, maxBytes: Long, empty: T, parse: (String) -> Parsed<T>): T {
     if (file.length() > maxBytes) {
         Log.w(LOG_TAG, "Ignoring ${file.path}: it is over $maxBytes bytes")
-        return Stored.Read(empty)
+        return empty
     }
     val text = try {
         file.readBytes().decodeToString()
     } catch (e: IOException) {
-        if (e is FileNotFoundException && !file.exists()) return Stored.Read(empty)
-        return Stored.Unreadable("it cannot be opened", e)
+        if (e is FileNotFoundException && !file.exists()) return empty
+        throw IOException("Cannot open ${file.path}", e)
     }
     return when (val parsed = parse(text)) {
-        is Parsed.Read -> Stored.Read(parsed.value)
-        is Parsed.Unreadable -> Stored.Unreadable(parsed.reason)
+        is Parsed.Read -> parsed.value
+        is Parsed.Unreadable -> throw IOException("Cannot read ${file.path}: ${parsed.reason}")
         is Parsed.Rejected -> {
             Log.w(LOG_TAG, "Ignoring ${file.path}: ${parsed.reason}")
-            Stored.Read(empty)
+            empty
         }
     }
 }
 
-internal fun <T : Any> jsonThatFits(value: T, maxBytes: Long, json: (T) -> String, smaller: (T) -> T?): ByteArray? =
+internal fun <T : Any> jsonThatFits(value: T, maxBytes: Long, json: (T) -> String, smaller: (T) -> T): ByteArray =
     generateSequence(value, smaller)
         .map { json(it).encodeToByteArray() }
-        .firstOrNull { it.size <= maxBytes }
+        .first { it.size <= maxBytes }
+
+internal const val SCHEMA = "schema"

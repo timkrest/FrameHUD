@@ -20,17 +20,17 @@ public object JankAssertions {
         onInconclusive: OnInconclusive = OnInconclusive.FAIL,
         interval: IntervalId = IntervalId.Session,
     ) {
-        val gate = runBlocking { withTimeoutOrNull(STATS_TIMEOUT_MS) { FrameHud.gateStats() } }
+        val intervals = runBlocking { withTimeoutOrNull(STATS_TIMEOUT_MS) { FrameHud.intervals() } }
             ?: throw AssertionError("$tag: the metrics thread did not answer within $STATS_TIMEOUT_MS ms")
-        if (!gate.isCollecting) {
-            throw AssertionError("$tag: FrameHud is not collecting. Enable it and resume an activity first.")
+        if (intervals.isEmpty()) {
+            throw AssertionError("$tag: FrameHud never collected. Enable it and resume an activity first.")
         }
-        val judged = gate.intervals.judged(interval, tag)
+        val judged = intervals.judged(interval, tag)
         val caption = if (interval == IntervalId.Session) tag else "$tag (${interval.label})"
 
         listOfNotNull(
             thresholds.verdict(caption, judged.stats),
-            thresholds.baseline?.verdict(caption, gate.comparison, judged),
+            thresholds.baseline?.verdict(caption, runBlocking { FrameHud.compareWithBaseline(intervals) }, judged),
         ).throwOrWarn(onInconclusive, ::warn)
     }
 

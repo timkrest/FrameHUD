@@ -13,30 +13,31 @@ import java.io.IOException
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
-import kotlin.test.assertSame
+import kotlin.test.assertNull
 
 class SavedBaselineTest {
 
-    private var stored: Stored<Baseline?> = Stored.Read(null)
+    private var stored: Baseline? = null
+
+    private var isReadable = true
 
     private var writesFail = false
 
     private val baseline = SavedBaseline(
-        read = { stored },
+        read = { if (isReadable) stored else throw IOException("a newer schema") },
         write = { _, written ->
             if (writesFail) throw IOException("no room on the device")
-            stored = Stored.Read(written)
+            stored = written
         },
     )
 
     @Test
     fun `an unreadable baseline is not overwritten`() {
-        val unreadable: Stored<Baseline?> = Stored.Unreadable("it holds a schema this build does not read")
-        stored = unreadable
+        isReadable = false
 
         assertFailsWith<IOException> { baseline.updated(FILE, statsOf(runNumber = 1)) }
 
-        assertSame(unreadable, stored)
+        assertNull(stored)
     }
 
     @Test

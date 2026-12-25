@@ -4,9 +4,7 @@ package com.timkrest.framehud.internal
 
 import com.timkrest.framehud.RecordedRun
 
-internal const val HISTORY_SCHEMA_VERSION = 2
-
-private const val OLDEST_READABLE_HISTORY_SCHEMA = 1
+internal const val HISTORY_SCHEMA_VERSION = 3
 
 internal data class StoredRun(val runId: String, val run: RecordedRun)
 
@@ -17,12 +15,10 @@ internal fun List<StoredRun>.toHistoryJson(): String = buildJsonObject {
     }
 }
 
-internal fun parseHistory(text: String): Parsed<List<StoredRun>> {
-    val root = parseJson(text) ?: return rejected("it is not valid JSON")
-    val schema = root.int(SCHEMA) ?: return rejected("it names no schema")
-    if (schema !in OLDEST_READABLE_HISTORY_SCHEMA..HISTORY_SCHEMA_VERSION) {
-        return Parsed.Unreadable("it holds schema $schema, this build reads up to $HISTORY_SCHEMA_VERSION")
-    }
+internal fun parseHistory(text: String): Parsed<List<StoredRun>> =
+    parseVersioned(text, HISTORY_SCHEMA_VERSION, ::historyIn)
+
+private fun historyIn(root: JsonValue): Parsed<List<StoredRun>> {
     val listed = root.member(RUNS) as? JsonValue.Arr ?: return rejected("it lists no runs")
     val runs = listed.items.map { item ->
         item.run() ?: return rejected("it holds a broken run")
@@ -60,7 +56,6 @@ private fun JsonValue.run(): StoredRun? = readOrNull {
     StoredRun(runId, run)
 }
 
-private const val SCHEMA = "schema"
 private const val RUNS = "runs"
 private const val RUN_ID = "runId"
 private const val RECORDED_AT_MS = "recordedAtMs"

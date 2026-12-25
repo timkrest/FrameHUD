@@ -23,11 +23,3 @@ internal fun writeAtomically(file: File, bytes: ByteArray) {
         if (!moved) writing.delete()
     }
 }
-
-@WorkerThread
-internal fun restoreAtomicFileBackup(file: File) {
-    val copy = File("${file.path}.bak")
-    if (copy.exists() && !copy.renameTo(file)) {
-        throw IOException("Cannot move ${copy.path} onto ${file.path}")
-    }
-}

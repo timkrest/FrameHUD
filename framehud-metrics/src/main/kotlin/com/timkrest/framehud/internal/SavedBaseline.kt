@@ -11,7 +11,7 @@ import java.io.IOException
 
 @AnyThread
 internal class SavedBaseline(
-    private val read: (File) -> Stored<Baseline?> = ::readBaseline,
+    private val read: (File) -> Baseline? = ::readBaseline,
     private val write: (File, Baseline) -> Unit = ::writeBaseline,
 ) {
 
@@ -21,7 +21,7 @@ internal class SavedBaseline(
 
     @WorkerThread
     fun updated(file: File, stats: RunStats): Baseline = synchronized(lock) {
-        val kept = baselineIn(file)
+        val kept = read(file)
         if (stats.runNumber in savedRunNumbers && kept != null) {
             Log.w(LOG_TAG, "This session is already in the baseline; reset before measuring the next run")
             return@synchronized kept
@@ -34,19 +34,6 @@ internal class SavedBaseline(
     }
 
     @WorkerThread
-    fun stored(file: File): Baseline? = synchronized(lock) {
-        when (val stored = read(file)) {
-            is Stored.Read -> stored.value
-            is Stored.Unreadable -> {
-                Log.w(LOG_TAG, "Ignoring the baseline at ${file.path}: ${stored.reason}", stored.cause)
-                null
-            }
-        }
-    }
-
-    private fun baselineIn(file: File): Baseline? = when (val stored = read(file)) {
-        is Stored.Read -> stored.value
-        is Stored.Unreadable ->
-            throw IOException("Not saving a baseline over the one at ${file.path}: ${stored.reason}", stored.cause)
-    }
+    @Throws(IOException::class)
+    fun stored(file: File): Baseline? = synchronized(lock) { read(file) }
 }

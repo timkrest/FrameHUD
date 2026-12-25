@@ -41,6 +41,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.IOException
 
 @MainThread
 public object FrameHud {
@@ -250,7 +251,7 @@ public object FrameHud {
                 stats = stats,
                 isEnabled = currentConfig.enabled,
                 isFrozen = _isFrozen.value,
-                baseline = loadedBaseline(),
+                baseline = baselineForExport(),
             )
             snapshot.writeTo(exportDirectory(application))
         }
@@ -264,7 +265,13 @@ public object FrameHud {
     }
 
     @AnyThread
-    public suspend fun compareWithBaseline(): BaselineComparison = gateStats().comparison
+    public suspend fun compareWithBaseline(): BaselineComparison = compareWithBaseline(intervals())
+
+    @InternalFrameHudApi
+    @AnyThread
+    public suspend fun compareWithBaseline(intervals: List<IntervalReport>): BaselineComparison =
+        withContext(Dispatchers.IO) { baseline() }?.compare(BaselineEnvironment.current(), intervals)
+            ?: BaselineComparison.NoBaseline
 
     @AnyThread
     public suspend fun history(): List<RecordedRun> {
@@ -272,29 +279,6 @@ public object FrameHud {
         val runId = engine.runIdAfterPendingReset()
         return withContext(Dispatchers.IO) { runHistory.recorded(historyFile(application), runId) }
     }
-
-    @InternalFrameHudApi
-    @AnyThread
-    public suspend fun gateStats(): GateStats {
-        val baseline = withContext(Dispatchers.IO) { loadedBaseline() }
-        val stats = engine.runStats()
-        return GateStats(
-            intervals = stats?.intervals.orEmpty(),
-            comparison = when {
-                baseline == null -> BaselineComparison.NoBaseline
-                stats == null -> BaselineComparison.Compared.of(emptyList())
-                else -> baseline.compare(stats.environment, stats.intervals)
-            },
-            isCollecting = stats != null,
-        )
-    }
-
-    @InternalFrameHudApi
-    public class GateStats(
-        public val intervals: List<IntervalReport>,
-        public val comparison: BaselineComparison,
-        public val isCollecting: Boolean,
-    )
 
     public fun shareSession(activity: Activity, export: SessionExport) {
         checkMainThread()
@@ -311,8 +295,16 @@ public object FrameHud {
     }
 
     @WorkerThread
-    private fun loadedBaseline(): Baseline? =
-        baselineOverride ?: application?.let { savedBaseline.stored(baselineFile(it)) }
+    @Throws(IOException::class)
+    private fun baseline(): Baseline? = baselineOverride ?: application?.let { savedBaseline.stored(baselineFile(it)) }
+
+    @WorkerThread
+    private fun baselineForExport(): Baseline? = try {
+        baseline()
+    } catch (e: IOException) {
+        Log.w(LOG_TAG, "Exporting without a baseline comparison", e)
+        null
+    }
 
     @AnyThread
     private fun installedApplication(action: String): Application =

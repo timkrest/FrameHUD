@@ -2,8 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.timkrest.framehud.internal
 
-import android.app.Application
-import android.util.Log
+import android.content.Context
 import androidx.annotation.WorkerThread
 import com.timkrest.framehud.Baseline
 import com.timkrest.framehud.BaselineEntry
@@ -16,28 +15,21 @@ internal const val BASELINE_FILE_NAME = "baseline.json"
 private const val MAX_BASELINE_BYTES = 1L shl 20
 
 @InternalFrameHudApi
-public fun baselineFile(application: Application): File = File(exportDirectory(application), BASELINE_FILE_NAME)
+public fun baselineFile(context: Context): File = File(exportDirectory(context), BASELINE_FILE_NAME)
 
 @WorkerThread
-internal fun readBaseline(file: File): Stored<Baseline?> =
+internal fun readBaseline(file: File): Baseline? =
     readJson(file, MAX_BASELINE_BYTES, empty = null, parse = ::parseBaseline)
 
 @WorkerThread
-internal fun writeBaseline(file: File, baseline: Baseline) {
-    val json = baseline.fittingJson()
-    if (json == null) {
-        Log.w(LOG_TAG, "Keeping the baseline at ${file.path}: one interval alone is over $MAX_BASELINE_BYTES bytes")
-        return
-    }
-    writeAtomically(file, json)
-}
+internal fun writeBaseline(file: File, baseline: Baseline) = writeAtomically(file, baseline.fittingJson())
 
-internal fun Baseline.fittingJson(): ByteArray? = jsonThatFits(
+internal fun Baseline.fittingJson(): ByteArray = jsonThatFits(
     value = entries,
     maxBytes = MAX_BASELINE_BYTES,
     json = { kept -> Baseline(environment, kept).toJson() },
     smaller = { kept -> kept.withoutTheLeastMeasured() },
 )
 
-private fun Map<IntervalId, BaselineEntry>.withoutTheLeastMeasured(): Map<IntervalId, BaselineEntry>? =
-    if (size <= 1) null else this - keys.minWith(compareBy({ getValue(it).mostRuns }, { it.key() }))
+private fun Map<IntervalId, BaselineEntry>.withoutTheLeastMeasured(): Map<IntervalId, BaselineEntry> =
+    this - keys.minWith(compareBy({ getValue(it).mostRuns }, { it.key() }))

@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.timkrest.framehud
 
-import android.app.Application
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -47,20 +46,18 @@ internal class FrameHudCommandReceiver : BroadcastReceiver() {
             ACTION_BASELINE -> respondAsync("baseline") {
                 when (FrameHud.saveBaseline()) {
                     null -> "nothing collected"
-                    else -> context.application?.let(::baselineFile)?.absolutePath ?: "baseline updated"
+                    else -> baselineFile(context).absolutePath
                 }
             }
             ACTION_HISTORY -> respondAsync("history") {
                 when {
                     FrameHud.config.keptRuns == 0 -> "no runs kept, keptRuns is 0"
                     FrameHud.history().isEmpty() -> "no earlier run recorded"
-                    else -> context.application?.let(::historyFile)?.absolutePath ?: "history read"
+                    else -> historyFile(context).absolutePath
                 }
             }
         }
     }
-
-    private val Context.application: Application? get() = applicationContext as? Application
 
     private fun setName(command: String, name: String?, set: (String?) -> Unit): String = try {
         set(name)

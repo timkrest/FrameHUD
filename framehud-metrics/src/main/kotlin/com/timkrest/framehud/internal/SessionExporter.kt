@@ -3,6 +3,7 @@
 package com.timkrest.framehud.internal
 
 import android.app.Application
+import android.content.Context
 import androidx.annotation.WorkerThread
 import com.timkrest.framehud.Baseline
 import com.timkrest.framehud.BaselineComparison
@@ -61,5 +62,5 @@ private fun unusedName(directory: File, stamp: String): String {
     }
 }
 
-internal fun exportDirectory(application: Application): File =
-    File(application.getExternalFilesDir(null) ?: application.filesDir, EXPORT_DIRECTORY)
+internal fun exportDirectory(context: Context): File =
+    File(context.getExternalFilesDir(null) ?: context.filesDir, EXPORT_DIRECTORY)

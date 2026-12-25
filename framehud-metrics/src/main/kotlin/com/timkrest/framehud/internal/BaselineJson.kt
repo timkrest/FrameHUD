@@ -44,15 +44,10 @@ private fun JsonObjectScope.putValues(name: String, values: Map<out Enum<*>, Bas
     }
 }
 
-internal fun parseBaseline(text: String): Parsed<Baseline?> {
-    val root = parseJson(text) ?: return rejected("it is not valid JSON")
-    val schema = root.int(SCHEMA) ?: return rejected("it names no schema")
-    if (schema < BASELINE_SCHEMA_VERSION) {
-        return rejected("an older FrameHUD wrote it with schema $schema, record the baseline again")
-    }
-    if (schema > BASELINE_SCHEMA_VERSION) {
-        return Parsed.Unreadable("it holds schema $schema, this build reads $BASELINE_SCHEMA_VERSION")
-    }
+internal fun parseBaseline(text: String): Parsed<Baseline?> =
+    parseVersioned(text, BASELINE_SCHEMA_VERSION, ::baselineIn)
+
+private fun baselineIn(root: JsonValue): Parsed<Baseline?> {
     val environment = root.obj(ENVIRONMENT)?.environment() ?: return rejected("it names no environment")
     val intervals = (root.member(INTERVALS) as? JsonValue.Arr)?.items ?: return rejected("it lists no intervals")
     val entries = LinkedHashMap<IntervalId, BaselineEntry>()
@@ -84,7 +79,7 @@ private fun JsonValue.budget(): BudgetClass? =
     if (string(FRAME_BUDGET_MS) == OWN_DEADLINES) {
         BudgetClass.OwnDeadlines
     } else {
-        int(FRAME_BUDGET_MS)?.let(BudgetClass::SharedBudget)
+        int(FRAME_BUDGET_MS)?.let { roundedMs -> BudgetClass.of(roundedMs.toFloat()) }
     }
 
 private inline fun <reified E : Enum<E>> JsonValue.values(name: String): Map<E, BaselineValues>? =
@@ -98,7 +93,6 @@ private fun JsonValue.baselineValues(): BaselineValues? {
     return BaselineValues(numbers.map { number -> (number as? JsonValue.Num)?.value?.toFloat() ?: return null })
 }
 
-private const val SCHEMA = "schema"
 private const val ENVIRONMENT = "environment"
 private const val INTERVALS = "intervals"
 private const val INTERVAL = "interval"

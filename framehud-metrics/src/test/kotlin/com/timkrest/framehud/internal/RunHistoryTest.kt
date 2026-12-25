@@ -15,11 +15,12 @@ import kotlin.coroutines.CoroutineContext
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
-import kotlin.test.assertSame
 
 class RunHistoryTest {
 
-    private var stored: Stored<List<StoredRun>> = Stored.Read(emptyList())
+    private var stored = emptyList<StoredRun>()
+
+    private var isReadable = true
 
     private var failure: Throwable? = null
 
@@ -64,18 +65,17 @@ class RunHistoryTest {
 
     @Test
     fun `an unreadable history is not overwritten`() {
-        val unreadable = Stored.Unreadable("it cannot be opened", IOException("the file is busy"))
-        stored = unreadable
+        isReadable = false
 
         history.record(runNumber = 1, recordedAtEpochMs = 100L)
 
-        assertSame(unreadable, stored)
+        assertEquals(emptyList(), stored)
         assertIs<IOException>(failure)
     }
 
     @Test
     fun `reading an unreadable history fails`() {
-        stored = Stored.Unreadable("it cannot be opened", IOException("the file is busy"))
+        isReadable = false
 
         assertFailsWith<IOException> { runBlocking { history.recorded(FILE, runId = runId(1)) } }
     }
@@ -99,24 +99,24 @@ class RunHistoryTest {
 
     @Test
     fun `reading the history adds and saves exits`() {
-        stored = Stored.Read(listOf(storedRun(runId = "before:1", recordedAtEpochMs = 100L)))
+        stored = listOf(storedRun(runId = "before:1", recordedAtEpochMs = 100L))
         val exit = processExit(endedAtEpochMs = 300L)
         ended = { listOf(RunExit(runId = "before:1", exit = exit)) }
 
         val read = runBlocking { history.recorded(FILE, runId = runId(1)) }
 
         assertEquals(exit, read.single().exit)
-        assertEquals(exit, (stored as Stored.Read).value.single().run.exit)
+        assertEquals(exit, stored.single().run.exit)
     }
 
     @Test
     fun `the first write saves exits of earlier runs`() {
-        stored = Stored.Read(listOf(storedRun(runId = "before:1", recordedAtEpochMs = 100L)))
+        stored = listOf(storedRun(runId = "before:1", recordedAtEpochMs = 100L))
         ended = { listOf(RunExit(runId = "before:1", exit = processExit(endedAtEpochMs = 300L))) }
 
         history.record(runNumber = 1, recordedAtEpochMs = 400L)
 
-        assertEquals(listOf(null, ExitReason.ANR), (stored as Stored.Read).value.map { it.run.exit?.reason })
+        assertEquals(listOf(null, ExitReason.ANR), stored.map { it.run.exit?.reason })
     }
 
     @Test
@@ -130,8 +130,8 @@ class RunHistoryTest {
 
     private fun runHistory(dispatcher: CoroutineDispatcher) = RunHistory(
         queue = CoroutineScope(dispatcher + CoroutineExceptionHandler { _, error -> failure = error }),
-        read = { stored },
-        write = { _, runs -> stored = Stored.Read(runs) },
+        read = { if (isReadable) stored else throw IOException("the file is busy") },
+        write = { _, runs -> stored = runs },
         exits = { ended() },
     )
 
@@ -146,7 +146,7 @@ class RunHistoryTest {
 
     private fun runId(runNumber: Int): String = "$PROCESS:$runNumber"
 
-    private fun recordedAt(): List<Long> = (stored as Stored.Read).value.map { it.run.recordedAtEpochMs }
+    private fun recordedAt(): List<Long> = stored.map { it.run.recordedAtEpochMs }
 
     private class Queued : CoroutineDispatcher() {
 

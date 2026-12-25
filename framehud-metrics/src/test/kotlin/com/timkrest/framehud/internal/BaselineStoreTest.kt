@@ -25,7 +25,7 @@ class BaselineStoreTest {
             },
         )
 
-        val written = assertNotNull(parsedBaseline(assertNotNull(baseline.fittingJson()).decodeToString()))
+        val written = assertNotNull(parsedBaseline(baseline.fittingJson().decodeToString()))
 
         assertTrue(written.entries.size < baseline.entries.size, "nothing was dropped")
         assertEquals(

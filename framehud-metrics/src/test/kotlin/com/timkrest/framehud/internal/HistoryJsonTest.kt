@@ -63,23 +63,11 @@ class HistoryJsonTest {
     }
 
     @Test
-    fun `a slow listener an earlier version recorded does not cost the history`() {
-        val issues = listOf(ConfidenceIssue.DroppedReports.of(count = 4))
-        val json = listOf(storedRun(intervals = listOf(recordedInterval(IntervalId.Session, recordedStats(issues = issues)))))
-            .toHistoryJson()
-            .replace(""""issues":[""", """"issues":[{"type":"slowListener","longestCallMs":80.0,"affected":[]},""")
-
-        assertEquals(issues, parsedRuns(json)?.single()?.run?.interval(IntervalId.Session)?.stats?.confidence?.issues)
-    }
-
-    @Test
-    fun `a file with the previous schema still reads`() {
-        val runs = listOf(storedRun(intervals = listOf(recordedInterval(IntervalId.Session, frameBudgetMs = 17f))))
-        val json = runs.toHistoryJson()
+    fun `a file with an older schema starts over`() {
+        val json = listOf(storedRun()).toHistoryJson()
             .replace(""""schema":$HISTORY_SCHEMA_VERSION""", """"schema":${HISTORY_SCHEMA_VERSION - 1}""")
-            .replace(""""frameBudgetMs":17.0""", """"frameBudgetMs":17""")
 
-        assertEquals(runs, parsedRuns(json))
+        assertIs<Parsed.Rejected>(parseHistory(json))
     }
 
     @Test
