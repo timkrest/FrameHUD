@@ -83,6 +83,17 @@ class JankDiagnosisTest {
     }
 
     @Test
+    fun `an app the system runs at half the display rate is not starved`() {
+        val halfRate = PerformanceMetrics.of(
+            window = metrics(jankPercent = 30f, busiestStageMs = 12f).window,
+            display = DisplayInfo.of(refreshRateHz = 120f, frameBudgetMs = 16.6f),
+        )
+
+        assertIs<JankCause.Stage>(diagnose(halfRate, choreographerTicksPerSecond = 60).cause)
+        assertIs<JankCause.VsyncStarvation>(diagnose(halfRate, choreographerTicksPerSecond = 30).cause)
+    }
+
+    @Test
     fun `late start comes before the slowest stage`() {
         val diagnosis = diagnose(metrics = metrics(jankPercent = 30f, unknownDelayMs = 14f, busiestStageMs = 9f))
         assertEquals(JankCause.LateStart.of(delayMs = 14f), diagnosis.cause)

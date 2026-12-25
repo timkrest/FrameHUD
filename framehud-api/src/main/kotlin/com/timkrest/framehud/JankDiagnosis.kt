@@ -3,8 +3,10 @@
 package com.timkrest.framehud
 
 import androidx.compose.runtime.Immutable
+import com.timkrest.framehud.internal.MS_PER_SECOND
 import com.timkrest.framehud.internal.formatInvariant
 import com.timkrest.framehud.internal.lowercaseName
+import kotlin.math.min
 
 public sealed interface JankCause {
 
@@ -142,15 +144,15 @@ public data class JankDiagnosis private constructor(
         ): JankDiagnosis {
             val severity = JankSeverity.of(metrics.window.jankPercent)
             val latePhases = metrics.window.lateFramePhases
-            val refreshRateHz = metrics.display.refreshRateHz
+            val display = metrics.display
             val cause = when {
                 severity == JankSeverity.NONE -> JankCause.None
                 thermal.level.isThrottling -> JankCause.Thermal.of(thermal.level)
                 memory.recentBlockingGcPercent >= MIN_RECENT_GC_PERCENT ->
                     JankCause.Gc.of(memory.recentBlockingGcPercent)
 
-                isVsyncStarved(choreographerTicksPerSecond, refreshRateHz) ->
-                    JankCause.VsyncStarvation.of(choreographerTicksPerSecond, refreshRateHz)
+                isVsyncStarved(choreographerTicksPerSecond, display) ->
+                    JankCause.VsyncStarvation.of(choreographerTicksPerSecond, display.refreshRateHz)
 
                 latePhases.culprit == FramePhase.UNKNOWN_DELAY -> JankCause.LateStart.of(latePhases.unknownDelayMs)
 
@@ -165,8 +167,13 @@ public data class JankDiagnosis private constructor(
             )
         }
 
-        private fun isVsyncStarved(choreographerTicksPerSecond: Int, refreshRateHz: Float): Boolean =
+        private fun isVsyncStarved(choreographerTicksPerSecond: Int, display: DisplayInfo): Boolean =
             choreographerTicksPerSecond > 0 &&
-                choreographerTicksPerSecond < refreshRateHz * VSYNC_STARVATION_RATIO
+                choreographerTicksPerSecond < frameRateAskedOfTheAppHz(display) * VSYNC_STARVATION_RATIO
+
+        private fun frameRateAskedOfTheAppHz(display: DisplayInfo): Float {
+            if (display.frameBudgetMs <= 0f) return display.refreshRateHz
+            return min(display.refreshRateHz, MS_PER_SECOND / display.frameBudgetMs)
+        }
     }
 }
