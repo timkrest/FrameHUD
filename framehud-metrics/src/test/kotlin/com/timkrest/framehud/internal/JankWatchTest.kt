@@ -31,7 +31,7 @@ class JankWatchTest {
         perfettoTrigger = TRIGGER,
     )
 
-    private val aggregator = FrameAggregator(config, clock, isEmulator = false).apply { startCollecting(SCREEN) }
+    private val aggregator = FrameAggregator(config, clock, isEmulator = false).apply { startCollecting(SCREEN, atNs = 0L) }
 
     private val watch = JankWatch(
         config = { config },
@@ -96,6 +96,18 @@ class JankWatchTest {
         drawFrame(LATE_MS)
         sample()
         assertIs<FrameHudEvent.JankBurst>(events.single())
+    }
+
+    @Test
+    fun `a frozen frame is reported on the next tick however long the throttle is`() {
+        aggregator.refreshMetricsIgnoringThrottle()
+        aggregator.updateConfig(config.copy(metricsThrottleIntervalMs = Long.MAX_VALUE))
+        drawFrame(FROZEN_MS)
+
+        aggregator.onTick()
+        sample()
+
+        assertIs<FrameHudEvent.FrozenFrames>(events.first())
     }
 
     @Test

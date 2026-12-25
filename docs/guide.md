@@ -40,10 +40,9 @@ FrameHud.config = FrameHud.config.copy(metricsSampleWindowFrames = 240)
 | `overlayMode` | `PREFER_SYSTEM` | `APP_WINDOW` keeps the panel inside the app window and never uses the permission. `NONE` collects without a panel. |
 | `eventListeners` | `[LogcatEventListener]` | Who receives first-frame, usable-frame, jank, frozen-frame, thermal, screen, interaction and internal-failure events. |
 | `metricsSampleWindowFrames` | `120` | How much history `avg` and the percentiles cover. |
-| `metricsThrottleIntervalMs` | `400` | How often the panel may redraw. Lower values cost more to render. |
+| `metricsThrottleIntervalMs` | `400` | How often `metrics` is published and the panel may redraw. Lower values cost more to render. Jank is looked for every 250 ms whatever this says. |
 | `fallbackRefreshRateHz` | `60` | Refresh rate assumed when the display reports none. |
 | `frameBudgetsMs` | `{}` | Milliseconds a frame may take on an interval, in place of the display deadline. |
-| `metricsThreadName` | `framehud-metrics` | Name of the collecting thread, as it shows up in traces. |
 | `perfettoTrigger` | `null` | Perfetto trigger an incident activates, so a ring-buffer trace keeps the seconds around it. |
 | `keptRuns` | `0` | Runs kept in `framehud/history.json`, the run in progress included. Zero writes no file. |
 | `nameScreensByFragment` | `true` | Names a screen after the fragment on it instead of its activity. |
@@ -67,6 +66,11 @@ the display hands out).
 session since the last reset; the second adds every screen and every mark, each with the frame
 budget that judged it.
 
+A frame belongs to the screen, the mark and the run that were set when it began to draw, after its
+input, animation and layout. From Android 12 its report comes a few frames later and still counts
+there. Every read, export included, waits up to half a second for reports still on their way, so it
+covers the frames drawn before the call. A `ScreenEnded` or `MarkEnded` event waits the same way.
+
 ## First frame
 
 `FrameHudEvent.FirstFrame` reports how long an Activity instance took to reach its first displayed
@@ -88,7 +92,7 @@ two off.
 
 A skeleton draws fast, so the first frame says little about when the screen became useful.
 `FrameHudEvent.UsableFrame` reports when the app itself says the screen is ready. The measurement
-ends at the end of the next displayed frame. The default listener writes
+ends at the end of the first frame that begins to draw after the call. The default listener writes
 `MainActivity: usable in 456.7 ms` to logcat.
 
 The first screen of a `ComponentActivity` created while FrameHUD collects needs no call. FrameHUD
@@ -283,6 +287,7 @@ dialog.setOnDismissListener { FrameHud.forgetWindow(dialog.window!!) }
 Its frames count towards the session and towards that screen, so it stands next to the activity
 screens in `screens()`, in both reports and in the baseline comparison. The live panel readings,
 marks and jank events stay with the activity, because that is the window the panel draws over.
+While a window you handed over is itself the one in focus, its frames count on the focused screen.
 Disabling FrameHUD forgets every window handed over, so hand them over again after `enable()`.
 
 ## Screen history
@@ -342,7 +347,7 @@ It takes any `ScrollableState`, and leaves alone a mark set elsewhere while the 
 It needs Compose 1.7 or later and runs on whichever FrameHUD build the variant has, so a release
 build that calls it needs `framehud-noop`.
 
-Frames drawn while the mark is set belong to it. The header reads `▸ scroll` instead of the timing
+Frames that begin to draw while the mark is set belong to it. The header reads `▸ scroll` instead of the timing
 and every event fired meanwhile carries the name; clearing the mark reports a `MarkEnded` whose
 stats cover that stretch alone. The panel's own rows keep covering the usual window and session, and
 the header only labels them.

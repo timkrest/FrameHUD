@@ -2,16 +2,16 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.timkrest.framehud.internal
 
-import android.util.Log
 import android.view.Window
 import androidx.annotation.AnyThread
-import androidx.annotation.MainThread
+import androidx.annotation.WorkerThread
 
 @AnyThread
 internal class MetricsThread(
     private val listener: Window.OnFrameMetricsAvailableListener,
-    private val tickIntervalMs: () -> Long,
+    private val clock: MetricsClock,
     private val onTick: () -> Unit,
+    reportsMayCome: () -> Boolean,
 ) {
 
     private val lock = Any()
@@ -19,48 +19,44 @@ internal class MetricsThread(
     @Volatile
     private var sampler: MetricsSampler? = null
 
+    private val boundaries = FrameBoundaries(
+        reportsMayCome = reportsMayCome,
+        runAfterGrace = { action -> sampler?.postDelayed(REPORT_GRACE_MS, action) },
+    )
+
     val started: MetricsSampler? get() = sampler
 
-    fun require(threadName: String): MetricsSampler = synchronized(lock) {
-        sampler ?: start(threadName, replacing = null)
+    fun start(): MetricsSampler = synchronized(lock) {
+        sampler ?: MetricsSampler(listener, TICK_INTERVAL_MS, onTick).also { sampler = it }
     }
 
-    fun post(threadName: String, action: () -> Unit) {
-        synchronized(lock) { postOrWarn(sampler ?: start(threadName, replacing = null), action) }
+    fun atBoundary(action: (atNs: Long) -> Unit) {
+        synchronized(lock) { addBoundary(start(), action) }
     }
 
-    fun postIfStarted(action: () -> Unit): Boolean = synchronized(lock) { sampler?.post(action) ?: false }
+    fun atBoundaryIfStarted(action: (atNs: Long) -> Unit): Boolean = synchronized(lock) {
+        val running = sampler ?: return false
+        addBoundary(running, action)
+        true
+    }
 
-    fun postOrRunHere(action: () -> Unit) {
+    fun atBoundaryOrHere(action: (atNs: Long) -> Unit) {
         synchronized(lock) {
-            val running = sampler ?: return action()
-            postOrWarn(running, action)
+            val running = sampler ?: return action(clock.nanoTime())
+            addBoundary(running, action)
         }
     }
 
-    @MainThread
-    fun renameTo(threadName: String, rebind: () -> List<Window>, keepTicking: Boolean) {
-        synchronized(lock) {
-            val previous = sampler ?: return
-            if (previous.threadName == threadName) return
-            val running = start(threadName, replacing = previous)
-            val rebound = rebind()
-            rebound.forEach(previous::unbind)
-            previous.quit()
-            rebound.forEach(running::bind)
-            if (keepTicking) running.startTicking()
-        }
+    @WorkerThread
+    fun runBoundariesBefore(drawStartNs: Long) = boundaries.beforeFrame(drawStartNs)
+
+    private fun addBoundary(running: MetricsSampler, action: (atNs: Long) -> Unit) {
+        val atNs = clock.nanoTime()
+        running.post { boundaries.add(atNs, action) }
     }
 
-    private fun start(threadName: String, replacing: MetricsSampler?): MetricsSampler = MetricsSampler(
-        threadName = threadName,
-        listener = listener,
-        tickIntervalMs = tickIntervalMs,
-        onTick = onTick,
-        previousSampler = replacing,
-    ).also { sampler = it }
-
-    private fun postOrWarn(sampler: MetricsSampler, action: () -> Unit) {
-        if (!sampler.post(action)) Log.w(LOG_TAG, "The metrics thread is gone, dropped a metrics task")
+    private companion object {
+        const val TICK_INTERVAL_MS = 250L
+        const val REPORT_GRACE_MS = FirstFrameWatch.REPORT_FOLLOWS_COMMIT_WITHIN_NS / NS_PER_MS_LONG
     }
 }

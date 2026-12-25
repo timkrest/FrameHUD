@@ -3,11 +3,13 @@
 package com.timkrest.framehud.internal
 
 import android.content.Context
+import android.os.Handler
 import android.os.Looper
 import android.view.Window
 import androidx.annotation.AnyThread
 import androidx.annotation.MainThread
 import androidx.annotation.WorkerThread
+import androidx.core.content.ContextCompat
 import com.timkrest.framehud.BaselineEnvironment
 import com.timkrest.framehud.CounterReading
 import com.timkrest.framehud.FrameHudConfig
@@ -17,10 +19,13 @@ import com.timkrest.framehud.Incident
 import com.timkrest.framehud.IntervalReport
 import com.timkrest.framehud.IntervalStats
 import com.timkrest.framehud.JankDiagnosis
+import com.timkrest.framehud.MainThreadBlock
 import com.timkrest.framehud.MemoryStats
 import com.timkrest.framehud.PerformanceMetrics
 import com.timkrest.framehud.ProcessStats
 import com.timkrest.framehud.ThermalStats
+import com.timkrest.framehud.internal.MeasuredWindows.CountedScreen
+import com.timkrest.framehud.internal.MeasuredWindows.Measured
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -31,7 +36,7 @@ import kotlin.coroutines.resume
 @MainThread
 internal class MetricsEngine(
     private val config: () -> FrameHudConfig,
-    clock: MetricsClock = SystemMetricsClock,
+    private val clock: MetricsClock = SystemMetricsClock,
     eventDelivery: Executor = EventThread(),
     leaveSummary: (ByteArray) -> Unit = {},
 ) {
@@ -42,12 +47,17 @@ internal class MetricsEngine(
     private val runIds = RunIds()
     private val shownState = ProcessStateSummary(firstRun = runIds.of(0), publish = leaveSummary)
     private val shownListeners = listOf<ShownListener>(tracer, shownState)
-    private val windows = MeasuredWindows()
+    private val windows = MeasuredWindows<Window>(
+        refreshRateOf = { RefreshRate.of(ContextCompat.getDisplayOrDefault(it.context)) },
+        listen = ::startListening,
+        stopListening = ::stopListening,
+    )
     private val displayChanges = DisplayChanges(windows)
     private val collector = FrameMetricsCollector(
         aggregator = aggregator,
         clock = clock,
         windows = windows,
+        runBoundariesBefore = ::runBoundariesBefore,
         originOnScreen = ::originOnScreen,
         onFirstFrame = { onFirstFrame(it, config().eventListeners) },
         onUsableFrame = ::onUsableFrame,
@@ -83,21 +93,30 @@ internal class MetricsEngine(
     var context: Map<String, String> = emptyMap()
         private set
 
+    private var countedContext: Map<String, String> = emptyMap()
+
     fun setContext(value: Map<String, String>) {
         reportJankBeforeItsOriginChanges()
-        context = value.toMap()
+        val changed = value.toMap()
+        context = changed
+        metricsThread.atBoundaryOrHere { countedContext = changed }
     }
 
     private val _activeMark = MutableStateFlow<String?>(null)
 
     private val metricsThread = MetricsThread(
         listener = collector,
-        tickIntervalMs = ::tickIntervalMs,
+        clock = clock,
         onTick = ::onTick,
+        reportsMayCome = windows::mayReport,
     )
 
+    private val mainThread = Handler(Looper.getMainLooper())
+
+    private class Focus(val window: Window, val measured: Measured<Window>)
+
     @Volatile
-    private var focusedWindow: Window? = null
+    private var focus: Focus? = null
 
     private var isRunning = false
 
@@ -129,62 +148,68 @@ internal class MetricsEngine(
         if (isRunning) return
         isRunning = true
         displayChanges.bind(context)
-        metricsThread.require(config().metricsThreadName).post { monitors.bind(context) }
+        metricsThread.atBoundary { monitors.bind(context) }
     }
 
     fun stop() {
         isRunning = false
         unbindWindow()
-        forgetAllWindows()
+        windows.windows().forEach(::forgetWindow)
         displayChanges.unbind()
         mainThreadWatchdog.stop()
-        metricsThread.started?.post { monitors.unbind() }
+        metricsThread.atBoundaryIfStarted { monitors.unbind() }
     }
 
     fun bindWindow(window: Window, screen: String?, start: ScreenStart?) {
-        val sampler = metricsThread.started?.takeIf { isRunning } ?: return
-        if (focusedWindow === window) return
-        unbindFocusedWindow()
+        if (!isRunning || focus?.window === window) return
+        unbindWindow()
         val label = measuredScreen.bind(screen)
         screenChanged(label)
-        collector.expectScreen(window = window, screen = label, start = start)
-        focusedWindow = window
-        windows.add(window, label)
-        sampler.post {
+        if (start != null && start.precedesCreation) collector.expectFirstFrame(window, creation = start)
+        val measured = windows.claim(window)
+        focus = Focus(window, measured)
+        metricsThread.atBoundary { atNs ->
             monitors.startCollecting()
             sampleMonitors()
-            aggregator.startCollecting(label)
+            aggregator.startCollecting(label, atNs)
+            count(measured, on = CountedScreen(label), atNs)
+            collector.expectUsable(measured, label, start ?: ScreenStart(atNs))
+            metricsThread.started?.startTicking()
         }
-        sampler.bind(window)
-        sampler.startTicking()
         choreographerTickMonitor.start()
         mainThreadWatchdog.startWatching()
     }
 
     fun measureWindow(window: Window, screen: String) {
-        val sampler = metricsThread.started?.takeIf { isRunning } ?: return
-        if (windows[window] != null) return
-        windows.add(window, screen)
-        sampler.post { aggregator.beginWindow(screen) }
-        sampler.bind(window)
+        if (!isRunning || windows[window]?.handedOverAs != null) return
+        val measured = windows.claim(window)
+        measured.handedOverAs = screen
+        if (window === focus?.window) return
+        metricsThread.atBoundary { atNs -> countHandedOver(measured, screen, atNs) }
     }
 
     fun forgetWindow(window: Window) {
-        val sampler = metricsThread.started ?: return
-        if (window === focusedWindow) return
-        val screen = (windows.remove(window) ?: return).screen
-        sampler.unbind(window)
-        if (windows.stillMeasures(screen)) return
-        sampler.post { aggregator.endWindow(screen) }
+        val measured = windows[window] ?: return
+        if (measured.handedOverAs == null) return
+        measured.handedOverAs = null
+        if (window === focus?.window) return
+        val release = windows.releaseUnlessClaimedAgain(measured)
+        metricsThread.atBoundary { atNs ->
+            count(measured, on = null, atNs)
+            mainThread.post(release)
+        }
     }
 
-    private fun forgetAllWindows() {
-        val sampler = metricsThread.started ?: return
-        val forgotten = windows.clear()
-        if (forgotten.isEmpty()) return
-        forgotten.mapNotNull { it.get() }.forEach(sampler::unbind)
-        val screens = forgotten.map { it.screen }
-        sampler.post { screens.forEach(aggregator::endWindow) }
+    @WorkerThread
+    private fun countHandedOver(measured: Measured<Window>, screen: String, atNs: Long) {
+        if (measured.get() == null) return
+        count(measured, on = CountedScreen(screen), atNs)
+        aggregator.beginWindow(screen, atNs)
+    }
+
+    @WorkerThread
+    private fun count(measured: Measured<Window>, on: CountedScreen?, atNs: Long) {
+        windows.count(measured, on)?.let { aggregator.endWindow(it, atNs) }
     }
 
     fun setScreen(name: String?) {
@@ -204,20 +229,19 @@ internal class MetricsEngine(
         reportFirstFrameBeforeItsScreenEnds()
         reportJankBeforeItsOriginChanges()
         endMark(endedScreen = rename.previous)
-        val sampler = metricsThread.started ?: return
-        val measured = focusedWindow?.let(windows::get) ?: return
+        val measured = focus?.measured ?: return
         screenChanged(rename.current)
-        collector.restartScreen(rename.current)
         val listeners = config().eventListeners
-        val endedContext = context
-        sampler.post {
-            measured.screen = rename.current
+        metricsThread.atBoundary { atNs ->
             jankWatch.onScreenEnded()
+            val ended = aggregator.restartScreen(rename.current, atNs)
+            count(measured, on = CountedScreen(rename.current), atNs)
+            collector.restartUsable(rename.current, atNs)
             eventDispatcher.onScreenEnded(
                 listenersWhenItEnded = listeners,
-                stats = aggregator.restartScreen(rename.current),
+                stats = ended,
                 screen = rename.previous,
-                context = endedContext,
+                context = countedContext,
             )
         }
     }
@@ -229,7 +253,7 @@ internal class MetricsEngine(
         if (name == null) return
         _activeMark.value = name
         markChanged(name)
-        onAggregates { aggregator.beginMark(name) }
+        metricsThread.atBoundaryOrHere { atNs -> aggregator.beginMark(name, atNs) }
     }
 
     @AnyThread
@@ -237,48 +261,51 @@ internal class MetricsEngine(
 
     @AnyThread
     fun reportUsable(start: ScreenStart? = null) {
-        collector.reportUsable(start)
+        metricsThread.atBoundaryIfStarted { atNs -> collector.reportUsable(atNs, start) }
     }
 
     @AnyThread
     fun retainTrace() {
-        onAggregates(jankWatch::retainTrace)
+        metricsThread.atBoundaryOrHere { jankWatch.retainTrace() }
     }
 
     fun unbindWindow() {
+        val measured = focus?.measured ?: return
         reportFirstFrameBeforeItsScreenEnds()
         reportJankBeforeItsOriginChanges()
-        val sampler = metricsThread.started ?: return
-        if (!unbindFocusedWindow()) return
-        sampler.stopTicking()
-        collector.forgetScreen()
+        focus = null
+        collector.forgetFirstFrame()
         endMark()
         val endedScreen = measuredScreen.unbind()
         screenChanged(null)
         val listeners = config().eventListeners
-        val endedContext = context
-        sampler.post {
+        val handedOverAs = measured.handedOverAs
+        val release = windows.releaseUnlessClaimedAgain(measured)
+        metricsThread.atBoundary { atNs ->
+            metricsThread.started?.stopTicking()
             jankWatch.onScreenEnded()
-            aggregator.stopCollecting()
+            aggregator.stopCollecting(atNs)
             monitors.stopCollecting()
+            collector.forgetUsable()
             eventDispatcher.onScreenEnded(
                 listenersWhenItEnded = listeners,
-                stats = aggregator.screenStats(),
+                stats = aggregator.screenStats(atNs),
                 screen = endedScreen,
-                context = endedContext,
+                context = countedContext,
             )
+            if (handedOverAs != null) {
+                countHandedOver(measured, handedOverAs, atNs)
+            } else {
+                count(measured, on = null, atNs)
+                mainThread.post(release)
+            }
         }
         choreographerTickMonitor.stop()
         mainThreadWatchdog.stopWatching()
     }
 
     fun applyConfig(newConfig: FrameHudConfig) {
-        metricsThread.renameTo(
-            threadName = newConfig.metricsThreadName,
-            rebind = windows::windows,
-            keepTicking = focusedWindow != null,
-        )
-        onAggregates { aggregator.updateConfig(newConfig) }
+        metricsThread.atBoundaryOrHere { aggregator.updateConfig(newConfig) }
         shownState.setPublishing(newConfig.keptRuns > 0)
     }
 
@@ -292,10 +319,10 @@ internal class MetricsEngine(
 
     @AnyThread
     fun reset() {
-        onAggregates {
+        metricsThread.atBoundaryOrHere { atNs ->
             runNumber++
             shownState.runChanged(runId)
-            aggregator.reset()
+            aggregator.reset(atNs)
             monitors.reset()
             eventDispatcher.reset()
             jankWatch.reset()
@@ -304,23 +331,23 @@ internal class MetricsEngine(
     }
 
     @AnyThread
-    suspend fun sessionStats(): IntervalStats? = readOnMetricsThread(aggregator::sessionStats)
+    suspend fun sessionStats(): IntervalStats? = readAtBoundary(aggregator::sessionStats)
 
     @AnyThread
-    suspend fun intervals(): List<IntervalReport>? = readOnMetricsThread(aggregator::intervals)
+    suspend fun intervals(): List<IntervalReport>? = readAtBoundary(aggregator::intervals)
 
     @AnyThread
-    suspend fun incidents(): List<Incident>? = readOnMetricsThread(aggregator::incidents)
+    suspend fun incidents(): List<Incident>? = readAtBoundary { aggregator.incidents() }
 
     @AnyThread
-    suspend fun screens(): List<IntervalReport>? = readOnMetricsThread { aggregator.intervals().worstScreensFirst() }
+    suspend fun screens(): List<IntervalReport>? = readAtBoundary { atNs -> aggregator.intervals(atNs).worstScreensFirst() }
 
     @AnyThread
-    suspend fun exportStats(): ExportStats? = readOnMetricsThread {
+    suspend fun exportStats(): ExportStats? = readAtBoundary { atNs ->
         ExportStats(
-            session = aggregator.sessionStats(),
-            screen = aggregator.screenStats(),
-            intervals = aggregator.intervals(),
+            session = aggregator.sessionStats(atNs),
+            screen = aggregator.screenStats(atNs),
+            intervals = aggregator.intervals(atNs),
             metrics = aggregator.refreshMetricsIgnoringThrottle(),
             memory = monitors.memory.liveStats,
             thermal = monitors.thermal.liveStats,
@@ -330,34 +357,37 @@ internal class MetricsEngine(
             incidents = aggregator.incidents(),
             screenName = aggregator.screenName,
             mark = aggregator.markName,
-            context = context,
+            context = countedContext,
             flightRecording = jankWatch.flightRecording,
         )
     }
 
     @AnyThread
-    suspend fun runStats(): RunStats? = readOnMetricsThread(::runStatsHere)
+    suspend fun runStats(): RunStats? = readAtBoundary(::runStatsHere)
+
+    @AnyThread
+    suspend fun runIdAfterPendingReset(): String = readAtBoundary { runId } ?: runId
 
     @AnyThread
     fun postRunStats(onRead: (RunStats) -> Unit) {
-        metricsThread.postIfStarted { onRead(runStatsHere()) }
+        metricsThread.atBoundaryIfStarted { atNs -> onRead(runStatsHere(atNs)) }
     }
 
     @WorkerThread
-    private fun runStatsHere(): RunStats = RunStats(
+    private fun runStatsHere(atNs: Long): RunStats = RunStats(
         runNumber = runNumber,
         runId = runId,
-        session = aggregator.sessionStats(),
+        session = aggregator.sessionStats(atNs),
         environment = BaselineEnvironment.current(),
-        intervals = aggregator.intervals(),
+        intervals = aggregator.intervals(atNs),
     )
 
     @AnyThread
-    private suspend fun <T : Any> readOnMetricsThread(read: () -> T): T? = suspendCancellableCoroutine { waiting ->
-        val posted = metricsThread.postIfStarted {
-            if (waiting.isActive) waiting.resumeWith(runCatching(read))
+    private suspend fun <T : Any> readAtBoundary(read: (atNs: Long) -> T): T? = suspendCancellableCoroutine { waiting ->
+        val isStarted = metricsThread.atBoundaryIfStarted { atNs ->
+            if (waiting.isActive) waiting.resumeWith(runCatching { read(atNs) })
         }
-        if (!posted) waiting.resume(null)
+        if (!isStarted) waiting.resume(null)
     }
 
     private fun screenChanged(screen: String?) = shownListeners.forEach { it.screenChanged(screen) }
@@ -369,15 +399,14 @@ internal class MetricsEngine(
         _activeMark.value = null
         markChanged(null)
         val listeners = config().eventListeners
-        val endedContext = context
-        onMetricsThread {
-            aggregator.endMark()?.let { stats ->
+        metricsThread.atBoundary { atNs ->
+            aggregator.endMark(atNs)?.let { stats ->
                 eventDispatcher.onMarkEnded(
                     listenersWhenItEnded = listeners,
                     stats = stats,
                     mark = ended,
                     screen = endedScreen,
-                    context = endedContext,
+                    context = countedContext,
                 )
             }
         }
@@ -385,9 +414,9 @@ internal class MetricsEngine(
 
     @AnyThread
     fun onInternalFailure(what: String, error: Throwable) {
-        onMetricsThread {
-            if (!reportedFailures.add(what)) return@onMetricsThread
-            eventDispatcher.onInternalFailure(what = what, error = error, origin = eventOrigin(context))
+        metricsThread.atBoundary {
+            if (!reportedFailures.add(what)) return@atBoundary
+            eventDispatcher.onInternalFailure(what = what, error = error, origin = countedOrigin())
         }
     }
 
@@ -396,7 +425,7 @@ internal class MetricsEngine(
         eventDispatcher.onFirstFrame(
             listeners = listeners,
             timeToDisplayMs = firstFrame.timeToDisplayMs,
-            origin = firstFrame.originAtCommit ?: eventOrigin(context),
+            origin = firstFrame.originAtCommit ?: countedOrigin(),
         )
     }
 
@@ -405,27 +434,18 @@ internal class MetricsEngine(
         eventDispatcher.onUsableFrame(
             timeToUsableMs = timeToUsableMs,
             screen = screen,
-            context = context,
+            context = countedContext,
         )
     }
 
-    private fun unbindFocusedWindow(): Boolean {
-        val window = focusedWindow ?: return false
-        focusedWindow = null
-        windows.remove(window)
+    private fun startListening(window: Window): Unit = metricsThread.start().bind(window)
+
+    private fun stopListening(window: Window) {
         metricsThread.started?.unbind(window)
-        return true
     }
 
-    @AnyThread
-    private fun onMetricsThread(action: () -> Unit) {
-        metricsThread.post(config().metricsThreadName, action)
-    }
-
-    @AnyThread
-    private fun onAggregates(action: () -> Unit) {
-        metricsThread.postOrRunHere(action)
-    }
+    @WorkerThread
+    private fun runBoundariesBefore(drawStartNs: Long): Unit = metricsThread.runBoundariesBefore(drawStartNs)
 
     @WorkerThread
     private fun sampleMonitors() {
@@ -436,47 +456,42 @@ internal class MetricsEngine(
 
     @WorkerThread
     private fun onTick() {
-        windows.takeEndedScreens().forEach(aggregator::endWindow)
+        val nowNs = clock.nanoTime()
+        windows.takeEndedScreens().forEach { aggregator.endWindow(it, nowNs) }
         collector.onTick()
         aggregator.onTick()
         sampleMonitors()
-        if (focusedWindow == null) return
-        reportJank(choreographerTickMonitor.liveTicksPerSecond, eventOrigin(context))
+        if (focus == null) return
+        reportJank(choreographerTickMonitor.liveTicksPerSecond, mainThreadWatchdog.latestBlock)
     }
 
     private fun reportFirstFrameBeforeItsScreenEnds() {
         val firstFrame = collector.committedFirstFrame() ?: return
         val listeners = config().eventListeners
-        metricsThread.postIfStarted { onFirstFrame(firstFrame, listeners) }
+        metricsThread.atBoundaryIfStarted { onFirstFrame(firstFrame, listeners) }
     }
 
     private fun reportJankBeforeItsOriginChanges() {
-        if (focusedWindow == null) return
+        if (focus == null) return
         val ticksPerSecond = choreographerTickMonitor.liveTicksPerSecond
-        val contextBefore = context
-        metricsThread.postIfStarted {
+        val mainThreadBlock = mainThreadWatchdog.latestBlock
+        metricsThread.atBoundaryIfStarted {
             aggregator.refreshMetricsIgnoringThrottle()
-            reportJank(ticksPerSecond, eventOrigin(contextBefore))
+            reportJank(ticksPerSecond, mainThreadBlock)
         }
     }
 
     @WorkerThread
-    private fun reportJank(ticksPerSecond: Int, origin: EventOrigin) = jankWatch.onSample(
-        readings = monitors.readings(mainThreadWatchdog.latestBlock),
+    private fun reportJank(ticksPerSecond: Int, mainThreadBlock: MainThreadBlock) = jankWatch.onSample(
+        readings = monitors.readings(mainThreadBlock),
         choreographerTicksPerSecond = ticksPerSecond,
-        origin = origin,
+        origin = countedOrigin(),
     )
 
     @WorkerThread
-    private fun eventOrigin(context: Map<String, String>) =
-        EventOrigin(screen = aggregator.screenName, mark = aggregator.markName, context = context)
+    private fun countedOrigin() =
+        EventOrigin(screen = aggregator.screenName, mark = aggregator.markName, context = countedContext)
 
     private fun originOnScreen() =
         EventOrigin(screen = measuredScreen.active, mark = _activeMark.value, context = context)
-
-    private fun tickIntervalMs(): Long = maxOf(config().metricsThrottleIntervalMs, MIN_TICK_INTERVAL_MS)
-
-    private companion object {
-        const val MIN_TICK_INTERVAL_MS = 250L
-    }
 }

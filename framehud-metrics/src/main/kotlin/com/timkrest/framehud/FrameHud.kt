@@ -51,10 +51,7 @@ public object FrameHud {
     private val historyQueue = oneAtATime { error -> GuardedFailures.report("writing the run history", error) }
 
     private val processExits = ProcessExits(
-        post = { task ->
-            historyQueue.launch { task() }
-            true
-        },
+        post = { task -> historyQueue.launch { task() } },
     )
 
     private val engine = MetricsEngine(::currentConfig, leaveSummary = processExits::leave)
@@ -272,7 +269,8 @@ public object FrameHud {
     @AnyThread
     public suspend fun history(): List<RecordedRun> {
         val application = installedApplication("read the run history")
-        return withContext(Dispatchers.IO) { runHistory.recorded(historyFile(application), engine.runId) }
+        val runId = engine.runIdAfterPendingReset()
+        return withContext(Dispatchers.IO) { runHistory.recorded(historyFile(application), runId) }
     }
 
     @InternalFrameHudApi

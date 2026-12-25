@@ -9,7 +9,6 @@ public data class FrameHudConfig(
     val metricsSampleWindowFrames: Int = DEFAULT_METRICS_SAMPLE_WINDOW_FRAMES,
     val metricsThrottleIntervalMs: Long = DEFAULT_METRICS_THROTTLE_INTERVAL_MS,
     val fallbackRefreshRateHz: Float = DisplayInfo.DEFAULT_REFRESH_RATE_HZ,
-    val metricsThreadName: String = DEFAULT_METRICS_THREAD_NAME,
     val frameBudgetsMs: Map<IntervalId, Float> = emptyMap(),
     val perfettoTrigger: String? = null,
     val keptRuns: Int = 0,
@@ -35,7 +34,6 @@ public data class FrameHudConfig(
     }
 
     public companion object {
-        public const val DEFAULT_METRICS_THREAD_NAME: String = "framehud-metrics"
         public const val DEFAULT_METRICS_SAMPLE_WINDOW_FRAMES: Int = 120
         public const val DEFAULT_METRICS_THROTTLE_INTERVAL_MS: Long = 400L
     }

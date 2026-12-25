@@ -8,19 +8,21 @@ import androidx.annotation.AnyThread
 import androidx.annotation.MainThread
 
 @AnyThread
-internal class RefreshRate(private val display: Display) {
+internal class RefreshRate(private val displayId: Int, private val readHz: () -> Float) {
 
     @Volatile
-    private var heldHz = display.refreshRate
+    private var heldHz = readHz()
 
-    val hz: Float get() = if (READING_A_DISPLAY_IS_IPC) heldHz else display.refreshRate
+    val hz: Float get() = if (READING_A_DISPLAY_IS_IPC) heldHz else readHz()
 
     @MainThread
     fun displayChanged(displayId: Int) {
-        if (display.displayId == displayId) heldHz = display.refreshRate
+        if (this.displayId == displayId) heldHz = readHz()
     }
 
     companion object {
         val READING_A_DISPLAY_IS_IPC = Build.VERSION.SDK_INT < Build.VERSION_CODES.R
+
+        fun of(display: Display) = RefreshRate(display.displayId, display::getRefreshRate)
     }
 }

@@ -65,16 +65,15 @@ class SavedBaselineTest {
     }
 
     private fun adaptiveDisplaySession(jankyFrames: Int): IntervalReport {
-        val session = SessionAccumulator(TestMetricsClock())
+        val session = SessionAccumulator()
         repeat(300) { frame ->
             session.addFrame(
-                durationsMs = phaseDurationsMs(10f, 4f),
-                overrunMs = if (frame < jankyFrames) 2f else -1f,
-                refreshRateHz = 120f,
+                durationsMs = phaseDurationsMs(totalMs = if (frame < jankyFrames) 40f else 5f, layoutMs = 4f),
                 frameBudgetMs = JUMPING_DEADLINES_MS[frame % JUMPING_DEADLINES_MS.size],
+                judgingDisplayRateHz = 120f,
             )
         }
-        return IntervalReport.of(IntervalId.Session, session.stats(), session.frameBudgetMs())
+        return IntervalReport.of(IntervalId.Session, session.stats(atNs = 0L), session.frameBudgetMs())
     }
 
     private fun statsOf(runNumber: Int, interval: IntervalReport = recordedInterval(IntervalId.Session)) = RunStats(

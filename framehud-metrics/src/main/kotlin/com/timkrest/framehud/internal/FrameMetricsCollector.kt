@@ -14,7 +14,8 @@ import com.timkrest.framehud.FramePhase
 internal class FrameMetricsCollector(
     private val aggregator: FrameAggregator,
     private val clock: MetricsClock,
-    private val windows: MeasuredWindows,
+    private val windows: MeasuredWindows<Window>,
+    private val runBoundariesBefore: (drawStartNs: Long) -> Unit,
     private val originOnScreen: () -> EventOrigin,
     private val onFirstFrame: (FirstFrame) -> Unit,
     private val onUsableFrame: (timeToUsableMs: Float, screen: String?) -> Unit,
@@ -30,16 +31,10 @@ internal class FrameMetricsCollector(
 
     private val firstFrameWatch = FirstFrameWatch<Window>(clock)
 
-    private val usableWatch = UsableFrameWatch<Window>(clock)
+    private val usableWatch = UsableFrameWatch<MeasuredWindows.Measured<Window>>()
 
     @MainThread
-    fun expectScreen(window: Window, screen: String?, start: ScreenStart?) {
-        firstFrameWatch.forget()
-        if (start != null && start.precedesCreation) expectFirstFrame(window, creation = start)
-        usableWatch.expectScreen(window = window, screen = screen, start = start ?: ScreenStart(clock.nanoTime()))
-    }
-
-    private fun expectFirstFrame(window: Window, creation: ScreenStart) {
+    fun expectFirstFrame(window: Window, creation: ScreenStart) {
         firstFrameWatch.expect(window, creation)
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
         window.decorView.viewTreeObserver.registerFrameCommitCallback {
@@ -48,23 +43,23 @@ internal class FrameMetricsCollector(
     }
 
     @AnyThread
-    fun restartScreen(screen: String?) {
-        usableWatch.restartScreen(screen)
-    }
+    fun forgetFirstFrame() = firstFrameWatch.forget()
 
     @AnyThread
     fun committedFirstFrame(): FirstFrame? = firstFrameWatch.committed()
 
-    @AnyThread
-    fun forgetScreen() {
-        firstFrameWatch.forget()
-        usableWatch.forgetScreen()
-    }
+    @WorkerThread
+    fun expectUsable(measured: MeasuredWindows.Measured<Window>, screen: String?, start: ScreenStart) =
+        usableWatch.expectScreen(measured, screen, start)
 
-    @AnyThread
-    fun reportUsable(start: ScreenStart?) {
-        usableWatch.reportUsable(start)
-    }
+    @WorkerThread
+    fun restartUsable(screen: String?, atNs: Long) = usableWatch.restartScreen(screen, atNs)
+
+    @WorkerThread
+    fun forgetUsable() = usableWatch.forgetScreen()
+
+    @WorkerThread
+    fun reportUsable(atNs: Long, start: ScreenStart?) = usableWatch.reportUsable(atNs, start)
 
     @WorkerThread
     fun onTick() {
@@ -79,12 +74,16 @@ internal class FrameMetricsCollector(
     ) {
         guarded("reading frame metrics") {
             val measured = windows[window] ?: return@guarded
-            val screen = measured.screen
-            aggregator.addDroppedReports(screen = screen, count = dropCountSinceLastInvocation)
             val frameEndNs = frameEndTimestampNs(frameMetrics)
+            val frameStartNs = frameEndNs - frameMetrics.getMetric(FrameMetrics.TOTAL_DURATION)
+            val drawStartNs = frameStartNs + frameMetrics.durationBeforeDrawNs()
+            runBoundariesBefore(drawStartNs)
+            val screen = (measured.countedOn ?: return@guarded).name
+            aggregator.addDroppedReports(screen = screen, count = dropCountSinceLastInvocation)
+            if (measured.hasReported(frameStartNs)) return@guarded
             val isFirstDraw = frameMetrics.getMetric(FrameMetrics.FIRST_DRAW_FRAME) != 0L
             if (isFirstDraw) firstFrameWatch.reported(window, frameEndNs)?.let(onFirstFrame)
-            val usable = usableWatch.onFrame(window = window, frameEndNs = frameEndNs)
+            val usable = usableWatch.onFrame(window = measured, drawStartNs = drawStartNs, frameEndNs = frameEndNs)
             if (usable != null) onUsableFrame(usable.timeToUsableMs, usable.screen)
             if (isFirstDraw) return@guarded
 
@@ -102,7 +101,7 @@ internal class FrameMetricsCollector(
     private fun frameDeadlineNs(frameMetrics: FrameMetrics): Long =
         if (hasApi31FrameMetrics) frameMetrics.getMetric(FrameMetrics.DEADLINE) else NO_DEADLINE_NS
 
-    private fun refreshRateHzOf(measured: MeasuredWindows.Measured): Float {
+    private fun refreshRateHzOf(measured: MeasuredWindows.Measured<Window>): Float {
         val refreshRateHz = measured.refreshRate.hz
         return if (refreshRateHz.isFinite() && refreshRateHz > 0f) refreshRateHz else UNKNOWN_REFRESH_RATE_HZ
     }
@@ -114,3 +113,9 @@ internal class FrameMetricsCollector(
         clock.nanoTime()
     }
 }
+
+private fun FrameMetrics.durationBeforeDrawNs(): Long =
+    getMetric(FrameMetrics.UNKNOWN_DELAY_DURATION) +
+        getMetric(FrameMetrics.INPUT_HANDLING_DURATION) +
+        getMetric(FrameMetrics.ANIMATION_DURATION) +
+        getMetric(FrameMetrics.LAYOUT_MEASURE_DURATION)

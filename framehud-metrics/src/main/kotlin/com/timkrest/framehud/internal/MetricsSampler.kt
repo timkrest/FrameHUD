@@ -5,30 +5,21 @@ package com.timkrest.framehud.internal
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Process
-import android.util.Log
 import android.view.Window
 import androidx.annotation.AnyThread
 import androidx.annotation.MainThread
 
 @AnyThread
 internal class MetricsSampler(
-    threadName: String,
     private val listener: Window.OnFrameMetricsAvailableListener,
-    private val tickIntervalMs: () -> Long,
+    private val tickIntervalMs: Long,
     private val onTick: () -> Unit,
-    previousSampler: MetricsSampler? = null,
 ) {
 
-    private val thread = HandlerThread(threadName, Process.THREAD_PRIORITY_BACKGROUND).apply { start() }
+    private val thread = HandlerThread(METRICS_THREAD_NAME, Process.THREAD_PRIORITY_BACKGROUND).apply { start() }
     private val handler = Handler(thread.looper)
 
     private var tickGeneration = 0
-
-    init {
-        if (previousSampler != null) handler.post { waitForTermination(previousSampler.thread) }
-    }
-
-    val threadName: String get() = thread.name
 
     fun startTicking() {
         handler.post { postTick(++tickGeneration) }
@@ -48,10 +39,12 @@ internal class MetricsSampler(
         guarded("removing the frame metrics listener") { window.removeOnFrameMetricsAvailableListener(listener) }
     }
 
-    fun post(action: () -> Unit): Boolean = handler.post { guarded("running a metrics task", action) }
+    fun post(action: () -> Unit) {
+        handler.post { guarded("running a metrics task", action) }
+    }
 
-    fun quit() {
-        thread.quitSafely()
+    fun postDelayed(delayMs: Long, action: () -> Unit) {
+        handler.postDelayed({ guarded("running a metrics task", action) }, delayMs)
     }
 
     private fun postTick(generation: Int) {
@@ -61,20 +54,11 @@ internal class MetricsSampler(
                 guarded("sampling metrics", onTick)
                 postTick(generation)
             },
-            tickIntervalMs(),
+            tickIntervalMs,
         )
     }
 
-    private fun waitForTermination(thread: Thread) {
-        var interrupted = false
-        while (thread.isAlive) {
-            try {
-                thread.join()
-            } catch (e: InterruptedException) {
-                interrupted = true
-                Log.w(LOG_TAG, "Interrupted while joining the previous metrics thread, retrying", e)
-            }
-        }
-        if (interrupted) Thread.currentThread().interrupt()
+    companion object {
+        const val METRICS_THREAD_NAME = "framehud-metrics"
     }
 }

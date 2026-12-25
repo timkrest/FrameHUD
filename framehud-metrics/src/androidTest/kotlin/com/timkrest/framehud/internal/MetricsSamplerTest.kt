@@ -7,10 +7,8 @@ import android.view.Window
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.timkrest.framehud.shared.AWAIT_TIMEOUT_MS
 import com.timkrest.framehud.shared.awaitUntil
-import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.util.Collections
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -21,23 +19,14 @@ import kotlin.test.assertTrue
 @RunWith(AndroidJUnit4::class)
 class MetricsSamplerTest {
 
-    private val uniqueThreadName = "framehud-sampler-${NEXT_ID.getAndIncrement()}"
-
-    private val started = mutableListOf<MetricsSampler>()
-
-    @After
-    fun retireSamplers() {
-        started.forEach(MetricsSampler::quit)
-    }
-
     @Test
     fun postedWorkRunsOnTheMetricsThread() {
         val sampler = startSampler()
         val ranOn = ArrayBlockingQueue<String>(1)
 
-        assertTrue(sampler.post { ranOn.put(Thread.currentThread().name) }, "the task was rejected")
+        sampler.post { ranOn.put(Thread.currentThread().name) }
 
-        assertEquals(uniqueThreadName, ranOn.poll(AWAIT_TIMEOUT_MS, TimeUnit.MILLISECONDS))
+        assertEquals(MetricsSampler.METRICS_THREAD_NAME, ranOn.poll(AWAIT_TIMEOUT_MS, TimeUnit.MILLISECONDS))
     }
 
     @Test
@@ -68,60 +57,19 @@ class MetricsSamplerTest {
         assertEquals(stoppedAt, ticks.get(), "a tick outlived stopTicking")
     }
 
-    @Test
-    fun aNewThreadWaitsForTheOldOne() {
-        val order = Collections.synchronizedList(mutableListOf<String>())
-        val retiring = startSampler(threadName = "$uniqueThreadName-old")
-        retiring.post {
-            SystemClock.sleep(HANDOVER_WORK_MS)
-            order += "old"
-        }
-        retiring.quit()
-
-        val replacement = startSampler(threadName = "$uniqueThreadName-new", previousSampler = retiring)
-        val ran = CountDownLatch(1)
-        replacement.post {
-            order += "new"
-            ran.countDown()
-        }
-
-        assertTrue(ran.await(AWAIT_TIMEOUT_MS, TimeUnit.MILLISECONDS), "the replacement never ran")
-        assertEquals(listOf("old", "new"), order.toList(), "the two metrics threads overlapped")
-    }
-
-    @Test
-    fun quittingFinishesQueuedWork() {
-        val sampler = startSampler()
-        val ran = CountDownLatch(1)
-        sampler.post(ran::countDown)
-
-        sampler.quit()
-
-        assertTrue(ran.await(AWAIT_TIMEOUT_MS, TimeUnit.MILLISECONDS), "queued work was dropped")
-        assertTrue(awaitThreadGone(uniqueThreadName), "the metrics thread outlived quit()")
-    }
-
-    private fun startSampler(
-        threadName: String = uniqueThreadName,
-        onTick: () -> Unit = {},
-        previousSampler: MetricsSampler? = null,
-    ): MetricsSampler = MetricsSampler(
-        threadName = threadName,
+    private fun startSampler(onTick: () -> Unit = {}): MetricsSampler = MetricsSampler(
         listener = IDLE_LISTENER,
-        tickIntervalMs = { TICK_INTERVAL_MS },
+        tickIntervalMs = TICK_INTERVAL_MS,
         onTick = onTick,
-        previousSampler = previousSampler,
-    ).also { started += it }
+    )
 
     private fun awaitTicks(ticks: AtomicInteger, atLeast: Int) {
         assertTrue(awaitUntil { ticks.get() >= atLeast }, "the tick never ran")
     }
 
     private companion object {
-        val NEXT_ID = AtomicInteger()
         val IDLE_LISTENER = Window.OnFrameMetricsAvailableListener { _, _, _ -> }
 
         const val TICK_INTERVAL_MS = 25L
-        const val HANDOVER_WORK_MS = 150L
     }
 }

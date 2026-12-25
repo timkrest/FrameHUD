@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.timkrest.framehud.internal
 
-import androidx.annotation.AnyThread
-import java.util.concurrent.atomic.AtomicReference
+import androidx.annotation.WorkerThread
 
-internal class UsableFrameWatch<W : Any>(private val clock: MetricsClock) {
+@WorkerThread
+internal class UsableFrameWatch<W : Any> {
 
     data class UsableFrame(val timeToUsableMs: Float, val screen: String?)
 
@@ -18,47 +18,32 @@ internal class UsableFrameWatch<W : Any>(private val clock: MetricsClock) {
 
     private class Measured<W>(window: W) : State<W>(window)
 
-    private val state = AtomicReference<State<W>?>(null)
+    private var state: State<W>? = null
 
-    @AnyThread
     fun expectScreen(window: W, screen: String?, start: ScreenStart) {
-        state.set(Waiting(window, screen, start))
+        state = Waiting(window, screen, start)
     }
 
-    @AnyThread
-    fun restartScreen(screen: String?) {
-        update { current -> Waiting(current.window, screen, ScreenStart(clock.nanoTime())) }
+    fun restartScreen(screen: String?, atNs: Long) {
+        val current = state ?: return
+        state = Waiting(current.window, screen, ScreenStart(atNs))
     }
 
-    @AnyThread
     fun forgetScreen() {
-        state.set(null)
+        state = null
     }
 
-    @AnyThread
-    fun reportUsable(start: ScreenStart? = null) {
-        update { current ->
-            if (current !is Waiting) return
-            if (start != null && current.start !== start) return
-            Armed(current.window, current.screen, current.start, reportedAtNs = clock.nanoTime())
-        }
+    fun reportUsable(atNs: Long, start: ScreenStart? = null) {
+        val current = state as? Waiting ?: return
+        if (start != null && current.start !== start) return
+        state = Armed(current.window, current.screen, current.start, reportedAtNs = atNs)
     }
 
-    @AnyThread
-    fun onFrame(window: W, frameEndNs: Long): UsableFrame? {
-        val current = state.get()
-        if (current !is Armed || current.window !== window) return null
-        val displayedBeforeTheReport = frameEndNs < current.reportedAtNs
-        if (displayedBeforeTheReport) return null
-        if (!state.compareAndSet(current, Measured(current.window))) return null
+    fun onFrame(window: W, drawStartNs: Long, frameEndNs: Long): UsableFrame? {
+        val current = state as? Armed ?: return null
+        if (current.window !== window || drawStartNs < current.reportedAtNs) return null
+        state = Measured(current.window)
         val timeToUsableMs = current.start.elapsedMs(frameEndNs) ?: return null
         return UsableFrame(timeToUsableMs = timeToUsableMs, screen = current.screen)
-    }
-
-    private inline fun update(next: (State<W>) -> State<W>) {
-        while (true) {
-            val current = state.get() ?: return
-            if (state.compareAndSet(current, next(current))) return
-        }
     }
 }

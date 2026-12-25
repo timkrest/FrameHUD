@@ -12,7 +12,7 @@ import androidx.annotation.RequiresApi
 import androidx.annotation.WorkerThread
 
 @AnyThread
-internal class ProcessExits(post: (task: () -> Unit) -> Boolean) {
+internal class ProcessExits(post: (task: () -> Unit) -> Unit) {
 
     @Volatile
     private var application: Application? = null

@@ -27,7 +27,7 @@ internal class FrameAggregator(
 
     private val frameWindow = FrameWindow(config.metricsSampleWindowFrames)
 
-    private val accumulators = IntervalAccumulators(clock, isEmulator, config.frameBudgetsMs)
+    private val accumulators = IntervalAccumulators(isEmulator, config.frameBudgetsMs)
 
     private val worstFrames = WorstFrames(WORST_FRAME_CAPACITY)
 
@@ -50,7 +50,7 @@ internal class FrameAggregator(
 
     val markName: String? get() = accumulators.markName
 
-    private var lastUpdateTime = 0L
+    private var lastPublishedMs = 0L
     private var display = DisplayInfo.of(
         refreshRateHz = config.fallbackRefreshRateHz,
         frameBudgetMs = displayBudgetMs(NO_DEADLINE_NS, config.fallbackRefreshRateHz),
@@ -91,7 +91,7 @@ internal class FrameAggregator(
         )
 
         isDrainingToIdle = true
-        maybeEmit()
+        if (isPublishingDue()) publishMetrics()
     }
 
     fun addDroppedReports(screen: String?, count: Int) {
@@ -105,11 +105,15 @@ internal class FrameAggregator(
 
     fun onTick() {
         incidents.onTick()
-        if (isDrainingToIdle) maybeEmit() else refreshLiveSession()
+        when {
+            !isDrainingToIdle -> refreshLiveSession()
+            isPublishingDue() -> publishMetrics()
+            else -> metricsReadings.updateLive(currentMetrics())
+        }
     }
 
     private fun refreshLiveSession() {
-        metricsReadings.updateLive(metricsReadings.live.withSession(accumulators.sessionStats()))
+        metricsReadings.updateLive(metricsReadings.live.withSession(accumulators.sessionStats(clock.nanoTime())))
     }
 
     @AnyThread
@@ -117,19 +121,19 @@ internal class FrameAggregator(
         metricsReadings.setFrozen(frozen)
     }
 
-    fun startCollecting(label: String? = null) {
-        accumulators.startCollecting(label)
+    fun startCollecting(label: String?, atNs: Long) {
+        accumulators.startCollecting(label, atNs)
         startWindowOver()
     }
 
-    fun stopCollecting() {
-        accumulators.stopCollecting()
+    fun stopCollecting(atNs: Long) {
+        accumulators.stopCollecting(atNs)
         incidents.endScreen()
     }
 
-    fun restartScreen(label: String? = null): IntervalStats {
+    fun restartScreen(label: String?, atNs: Long): IntervalStats {
         incidents.endScreen()
-        val ended = accumulators.restartScreen(label)
+        val ended = accumulators.restartScreen(label, atNs)
         startWindowOver()
         return ended
     }
@@ -137,42 +141,42 @@ internal class FrameAggregator(
     private fun startWindowOver() {
         if (frameWindow.isEmpty) return
         frameWindow.startOverKeepingPeaks()
-        emitMetrics(clock.elapsedRealtimeMs())
+        publishMetrics()
     }
 
-    fun beginWindow(screen: String) = accumulators.beginWindow(screen)
+    fun beginWindow(screen: String, atNs: Long) = accumulators.beginWindow(screen, atNs)
 
-    fun endWindow(screen: String?) = accumulators.endWindow(screen)
+    fun endWindow(screen: String?, atNs: Long) = accumulators.endWindow(screen, atNs)
 
     fun armIncident(trigger: FrameHudEvent.IncidentTrigger, readings: IncidentReadings) =
         incidents.arm(trigger, readings)
 
-    fun beginMark(name: String) = accumulators.beginMark(name)
+    fun beginMark(name: String, atNs: Long) = accumulators.beginMark(name, atNs)
 
-    fun endMark(): IntervalStats? = accumulators.endMark()
+    fun endMark(atNs: Long): IntervalStats? = accumulators.endMark(atNs)
 
     fun refreshMetricsIgnoringThrottle(): PerformanceMetrics {
-        emitMetrics(clock.elapsedRealtimeMs())
+        publishMetrics()
         return liveMetrics
     }
 
-    fun sessionStats(): IntervalStats = accumulators.sessionStats()
+    fun sessionStats(atNs: Long): IntervalStats = accumulators.sessionStats(atNs)
 
-    fun screenStats(): IntervalStats = accumulators.screenStats()
+    fun screenStats(atNs: Long): IntervalStats = accumulators.screenStats(atNs)
 
-    fun intervals(): List<IntervalReport> = accumulators.intervals()
+    fun intervals(atNs: Long): List<IntervalReport> = accumulators.intervals(atNs)
 
     fun worstFrames(): List<WorstFrames.Frame> = worstFrames.snapshot()
 
     fun incidents(): List<Incident> = incidents.incidents()
 
-    fun reset() {
+    fun reset(atNs: Long) {
         frameWindow.clear()
-        accumulators.clear()
+        accumulators.clear(atNs)
         worstFrames.clear()
         incidents.clear()
         isDrainingToIdle = false
-        lastUpdateTime = 0L
+        lastPublishedMs = 0L
         metricsReadings.reset(
             PerformanceMetrics.of(
                 window = FrameWindowStats.of(frameBudgetMs = budgetInForceMs()),
@@ -187,24 +191,27 @@ internal class FrameAggregator(
         accumulators.updateBudgets(newConfig.frameBudgetsMs)
         if (newConfig.metricsSampleWindowFrames == previousWindowFrames) return
         frameWindow.resizeTo(newConfig.metricsSampleWindowFrames)
-        emitMetrics(clock.elapsedRealtimeMs())
+        publishMetrics()
     }
 
-    private fun maybeEmit() {
-        val now = clock.elapsedRealtimeMs()
-        if (now - lastUpdateTime < config.metricsThrottleIntervalMs) return
-        emitMetrics(now)
+    private fun isPublishingDue(): Boolean =
+        clock.elapsedRealtimeMs() - lastPublishedMs >= config.metricsThrottleIntervalMs
+
+    private fun publishMetrics() {
+        lastPublishedMs = clock.elapsedRealtimeMs()
+        val metrics = currentMetrics()
+        metricsReadings.update(metrics)
+        if (metrics.window.fps == 0) isDrainingToIdle = false
     }
 
-    private fun emitMetrics(now: Long) {
-        lastUpdateTime = now
-        val fps = frameWindow.fps(clock.nanoTime())
+    private fun currentMetrics(): PerformanceMetrics {
+        val nowNs = clock.nanoTime()
         val history = frameWindow.history()
         val judgedBudgetMs = history.latestBudgetMs() ?: budgetInForceMs()
-        val metrics = PerformanceMetrics.of(
+        return PerformanceMetrics.of(
             phases = frameWindow.phases(hasReportedGpuDuration),
             window = FrameWindowStats.of(
-                fps = fps,
+                fps = frameWindow.fps(nowNs),
                 lateFrames = frameWindow.lateFrames(),
                 jankPercent = frameWindow.jankPercent(),
                 p95FrameMs = frameWindow.totalPercentile(P95),
@@ -213,11 +220,9 @@ internal class FrameAggregator(
                 lateFramePhases = frameWindow.lateFramePhases(hasReportedGpuDuration),
                 frames = history,
             ),
-            session = accumulators.sessionStats(),
+            session = accumulators.sessionStats(nowNs),
             display = display,
         )
-        metricsReadings.update(metrics)
-        if (fps == 0) isDrainingToIdle = false
     }
 
     private fun budgetInForceMs(): Float = accumulators.fixedBudgetMs ?: display.frameBudgetMs
