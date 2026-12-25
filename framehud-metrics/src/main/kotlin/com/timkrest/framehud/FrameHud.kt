@@ -357,6 +357,7 @@ public object FrameHud {
 
     private fun onActivityFocused(activity: Activity, previous: Activity?) {
         if (previous !== activity) engine.unbindWindow()
+        if (previous != null && previous !== activity) recordRun(RunWrite.SCREEN_LEFT)
         val start = activityTracker.takeScreenStart(activity)
         if (currentConfig.enabled) startCollecting(start)
         panel?.sync()
