@@ -20,6 +20,7 @@ import com.timkrest.framehud.internal.LOG_TAG
 import com.timkrest.framehud.internal.MetricsEngine
 import com.timkrest.framehud.internal.ProcessExits
 import com.timkrest.framehud.internal.RunHistory
+import com.timkrest.framehud.internal.RunWrite
 import com.timkrest.framehud.internal.SavedBaseline
 import com.timkrest.framehud.internal.ScreenNames
 import com.timkrest.framehud.internal.ScreenStart
@@ -65,7 +66,7 @@ public object FrameHud {
     private val activityTracker = ActivityTracker(
         onFocused = ::onActivityFocused,
         onLost = ::onActivityLost,
-        onAppLeft = { recordRun(isLeavingApp = true) },
+        onAppLeft = { recordRun(RunWrite.APP_LEFT) },
     )
 
     private val fragmentScreens = fragmentScreensOrNull(onShown = ::renameScreenOf)
@@ -366,16 +367,16 @@ public object FrameHud {
     private fun onActivityLost(activity: Activity) {
         engine.unbindWindow()
         panel?.sync()
-        if (!activity.isChangingConfigurations) recordRun(isLeavingApp = false)
+        if (!activity.isChangingConfigurations) recordRun(RunWrite.SCREEN_LEFT)
     }
 
-    private fun recordRun(isLeavingApp: Boolean) {
+    private fun recordRun(write: RunWrite) {
         val application = application ?: return
         val keptRuns = currentConfig.keptRuns
         if (keptRuns == 0) return
         engine.postRunStats { stats ->
             if (stats.session.frames == 0) return@postRunStats
-            if (!historyWriteLimit.allowsWrite(stats.runId, isLeavingApp)) return@postRunStats
+            if (!historyWriteLimit.allows(write, stats.runId)) return@postRunStats
             runHistory.record(
                 keptRuns = keptRuns,
                 runId = stats.runId,

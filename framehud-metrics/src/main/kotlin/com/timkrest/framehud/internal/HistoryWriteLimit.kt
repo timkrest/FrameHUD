@@ -4,6 +4,11 @@ package com.timkrest.framehud.internal
 
 import androidx.annotation.WorkerThread
 
+internal enum class RunWrite {
+    SCREEN_LEFT,
+    APP_LEFT,
+}
+
 @WorkerThread
 internal class HistoryWriteLimit(clock: MetricsClock) {
 
@@ -11,8 +16,8 @@ internal class HistoryWriteLimit(clock: MetricsClock) {
 
     private var lastRunId: String? = null
 
-    fun allowsWrite(runId: String, isLeavingApp: Boolean): Boolean {
-        if (isLeavingApp || runId != lastRunId) switchLimit.clear()
+    fun allows(write: RunWrite, runId: String): Boolean {
+        if (write == RunWrite.APP_LEFT || runId != lastRunId) switchLimit.clear()
         lastRunId = runId
         return switchLimit.tryTake()
     }

@@ -45,9 +45,9 @@ class HistoryWriteLimitTest {
         assertTrue(switchWrites(runId = "0a1b2c3d:1"))
     }
 
-    private fun switchWrites(runId: String = RUN_ID) = limit.allowsWrite(runId, isLeavingApp = false)
+    private fun switchWrites(runId: String = RUN_ID) = limit.allows(RunWrite.SCREEN_LEFT, runId)
 
-    private fun leavingWrites() = limit.allowsWrite(RUN_ID, isLeavingApp = true)
+    private fun leavingWrites() = limit.allows(RunWrite.APP_LEFT, RUN_ID)
 
     private companion object {
         const val RUN_ID = "0a1b2c3d:0"
