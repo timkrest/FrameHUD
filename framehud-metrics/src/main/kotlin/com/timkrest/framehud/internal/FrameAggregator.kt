@@ -72,8 +72,7 @@ internal class FrameAggregator(
         frameEndNs: Long,
         refreshRateHz: Float,
     ) {
-        val belongsToAnEarlierRun = drawStartNs < startedOverAtNs
-        if (!accumulators.isCollecting || belongsToAnEarlierRun) return
+        if (!isCounted(drawStartNs)) return
         val frameRefreshRateHz =
             if (refreshRateHz.isFinite() && refreshRateHz > 0f) refreshRateHz else config.fallbackRefreshRateHz
         val displayBudgetMs = displayBudgetMs(deadlineNs, frameRefreshRateHz)
@@ -103,8 +102,8 @@ internal class FrameAggregator(
         if (isPublishingDue()) publishMetrics()
     }
 
-    fun addDroppedReports(screen: String?, count: Int) {
-        if (!accumulators.isCollecting) return
+    fun addDroppedReports(screen: String?, count: Int, nextDrawStartNs: Long) {
+        if (!isCounted(nextDrawStartNs)) return
         accumulators.addDroppedReports(fromScreen = screen, count = count)
         if (isMeasuredScreen(screen)) incidents.addDroppedReports(count)
     }
@@ -235,6 +234,11 @@ internal class FrameAggregator(
     }
 
     private fun budgetInForceMs(): Float = accumulators.fixedBudgetMs ?: display.frameBudgetMs
+
+    private fun isCounted(drawStartNs: Long): Boolean {
+        val belongsToAnEarlierRun = drawStartNs < startedOverAtNs
+        return accumulators.isCollecting && !belongsToAnEarlierRun
+    }
 
     private fun isMeasuredScreen(screen: String?): Boolean = screen == accumulators.screenName
 

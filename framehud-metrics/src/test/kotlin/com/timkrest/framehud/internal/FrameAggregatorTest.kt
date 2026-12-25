@@ -125,7 +125,7 @@ class FrameAggregatorTest {
         advance(PAST_FPS_WINDOW_MS)
         aggregator.onTick()
 
-        aggregator.addDroppedReports(screen = aggregator.screenName, count = 3)
+        aggregator.addDroppedReports(aggregator.screenName, count = 3, nextDrawStartNs = clock.nanos)
         advance(PAST_FPS_WINDOW_MS)
         aggregator.onTick()
 
@@ -149,7 +149,7 @@ class FrameAggregatorTest {
     @Test
     fun `dropped reports count for the session and the screen`() {
         aggregator.startCollecting()
-        aggregator.addDroppedReports(screen = aggregator.screenName, count = 2)
+        aggregator.addDroppedReports(aggregator.screenName, count = 2, nextDrawStartNs = clock.nanos)
         aggregator.addFrame(totalMs = 10f)
 
         assertEquals(2, aggregator.sessionStats().droppedReports)

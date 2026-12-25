@@ -113,6 +113,7 @@ Record the baseline again after this update: the old `baseline.json` and `histor
 - `measureWindow` called before the first activity resumed did nothing.
 - An idle list with `MarkWhileScrolling` ended the mark of another list with the same name.
 - An incident right after a reset could show the main thread stack from before it.
+- A block of the main thread lasted up to 0.8 seconds longer in an incident than it did in the app.
 - `history()` could list the run in progress when a reset came while the file was being read.
 
 ## [0.22.0] - 2026-12-23

@@ -79,7 +79,11 @@ internal class FrameMetricsCollector(
             val drawStartNs = frameStartNs + frameMetrics.durationBeforeDrawNs()
             runBoundariesBefore(drawStartNs)
             val screen = (measured.countedOn ?: return@guarded).name
-            aggregator.addDroppedReports(screen = screen, count = dropCountSinceLastInvocation)
+            aggregator.addDroppedReports(
+                screen = screen,
+                count = dropCountSinceLastInvocation,
+                nextDrawStartNs = drawStartNs,
+            )
             if (measured.hasReported(frameStartNs)) return@guarded
             val isFirstDraw = frameMetrics.getMetric(FrameMetrics.FIRST_DRAW_FRAME) != 0L
             if (isFirstDraw) firstFrameWatch.reported(window, frameEndNs)?.let(onFirstFrame)

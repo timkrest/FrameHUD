@@ -21,6 +21,6 @@ internal class FreezeSwitch {
 
     fun setFrozen(frozen: Boolean) {
         _isFrozen.value = frozen
-        if (!frozen) readings.forEach { it.publishLive() }
+        readings.forEach { it.publishUnlessFrozen() }
     }
 }

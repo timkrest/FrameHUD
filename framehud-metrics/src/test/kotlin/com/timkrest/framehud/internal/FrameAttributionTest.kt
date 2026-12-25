@@ -89,9 +89,10 @@ class FrameAttributionTest {
         atBoundary(ms(100)) { aggregator.reset(it) }
 
         report(activity, drawStartMs = 110)
-        report(dialog, drawStartMs = 90, totalMs = 800f)
+        report(dialog, drawStartMs = 90, totalMs = 800f, droppedBefore = 2)
 
         assertEquals(1, stats(IntervalId.Session).frames)
+        assertEquals(0, stats(IntervalId.Session).droppedReports)
         assertEquals(0, stats(IntervalId.Screen("Promo")).frames)
     }
 
@@ -224,9 +225,10 @@ class FrameAttributionTest {
         boundaries.settle(boundaries.add(action))
     }
 
-    private fun report(window: Any, drawStartMs: Long, totalMs: Float = 10f) {
+    private fun report(window: Any, drawStartMs: Long, totalMs: Float = 10f, droppedBefore: Int = 0) {
         boundaries.beforeFrame(ms(drawStartMs))
         val counted = measured(window).countedOn ?: return
+        aggregator.addDroppedReports(counted.name, droppedBefore, nextDrawStartNs = ms(drawStartMs))
         aggregator.addFrame(
             screen = counted.name,
             durationsMs = phaseDurationsMs(totalMs),

@@ -5,12 +5,13 @@ package com.timkrest.framehud.internal
 import androidx.annotation.AnyThread
 import androidx.annotation.WorkerThread
 import com.timkrest.framehud.MainThreadBlock
+import com.timkrest.framehud.internal.MainThreadTicks.Companion.BLOCKED_AFTER_MS
 import kotlin.math.min
 
 @AnyThread
 internal class MainThreadWatchdog(
     private val mainThread: Thread,
-    private val lastTickMs: () -> Long,
+    private val ticks: MainThreadTicks,
     private val clock: MetricsClock = SystemMetricsClock,
 ) {
 
@@ -65,14 +66,14 @@ internal class MainThreadWatchdog(
         @WorkerThread
         fun pollOnce(poll: PollingThread.Poll): Long {
             if (poll.isFirst) poll.publish { explainJankWith(MainThreadBlock.NONE, endedMs = 0L) }
-            val tickMs = lastTickMs()
+            val tickMs = ticks.lastMs
             val quietMs = clock.uptimeMs() - tickMs
             if (quietMs < BLOCKED_AFTER_MS) {
-                endBlock(poll, drewAtMs = tickMs)
+                endBlock(poll)
                 return BLOCKED_AFTER_MS - quietMs
             }
             guarded("sampling the main thread") {
-                if (tickMs != blockedAfterTickMs) endBlock(poll, drewAtMs = tickMs)
+                if (tickMs != blockedAfterTickMs) endBlock(poll)
                 if (!isBlocked) {
                     isBlocked = true
                     blockedAfterTickMs = tickMs
@@ -87,9 +88,9 @@ internal class MainThreadWatchdog(
             return takeNextStackInMs
         }
 
-        private fun endBlock(poll: PollingThread.Poll, drewAtMs: Long) {
+        private fun endBlock(poll: PollingThread.Poll) {
             if (!isBlocked) return
-            recordBlock(poll, endedMs = drewAtMs)
+            recordBlock(poll, endedMs = ticks.blockEndedMs)
             isBlocked = false
         }
 
@@ -101,7 +102,6 @@ internal class MainThreadWatchdog(
 
     companion object {
         const val WATCHDOG_THREAD_NAME = "framehud-watchdog"
-        const val BLOCKED_AFTER_MS = 300L
         const val FIRST_SAMPLE_INTERVAL_MS = 100L
         const val MAX_SAMPLE_INTERVAL_MS = 800L
         const val BLOCK_EXPLAINS_JANK_FOR_MS = 2_000L

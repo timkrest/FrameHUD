@@ -75,7 +75,7 @@ internal class MetricsEngine(
     )
     private val mainThreadWatchdog = MainThreadWatchdog(
         mainThread = Looper.getMainLooper().thread,
-        lastTickMs = choreographerTickMonitor::lastTickUptimeMs,
+        ticks = choreographerTickMonitor.ticks,
         clock = clock,
     )
 

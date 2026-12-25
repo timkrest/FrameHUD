@@ -423,8 +423,8 @@ adb shell am broadcast -a com.timkrest.framehud.HISTORY <package>
 `DISABLE` and `RESET` complete the set. Omitting `--es name` clears the screen or the mark, and
 `CONTEXT` without extras clears the context. A name FrameHUD refuses answers `failed:` and leaves
 the one already set in place, so a script that passes an empty variable hears about it. `EXPORT`
-answers with the report's path in the broadcast result, and `BASELINE` with the path of the
-baseline it updated, so a script pulls whichever directory the device chose. `RETAIN` asks the
+answers with the report's path in the broadcast result, and `BASELINE` with the path of the baseline
+if it updated one, so a script pulls whichever directory the device chose. `RETAIN` asks the
 [flight recorder](#perfetto-flight-recorder) to keep the trace. `HISTORY` answers with the path of
 the [past runs](#past-runs) once it has filled in how they ended, an ANR's main thread stack
 included.
@@ -655,8 +655,9 @@ adb push baseline.json /sdcard/Android/data/<package>/files/framehud/baseline.js
 ```
 
 The command adds the session to `framehud/baseline.json` and answers with its path, which is
-the one to use. A device with no external storage keeps the file inside the app, where `adb pull`
-and `adb push` are refused and the round trip goes through `run-as` instead:
+the one to use, or says that the run added nothing: it is in the baseline already, or too short or
+tainted. A device with no external storage keeps the file inside the app, where `adb pull` and
+`adb push` are refused and the round trip goes through `run-as` instead:
 
 ```
 adb exec-out run-as <package> cat files/framehud/baseline.json > baseline.json

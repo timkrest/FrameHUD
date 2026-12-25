@@ -20,15 +20,16 @@ internal class FreezableReading<T : Any>(initial: T, private val isFrozen: State
 
     fun update(value: T) {
         live = value
-        if (!isFrozen.value) _published.value = value
+        publishUnlessFrozen()
     }
 
     fun updateLive(value: T) {
         live = value
     }
 
-    fun publishLive() {
+    fun publishUnlessFrozen() {
         do {
+            if (isFrozen.value) return
             val latest = live
             _published.value = latest
         } while (latest !== live)

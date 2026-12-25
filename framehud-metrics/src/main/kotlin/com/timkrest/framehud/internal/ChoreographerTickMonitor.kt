@@ -17,10 +17,7 @@ internal class ChoreographerTickMonitor(private val clock: MetricsClock, freezeS
 
     val liveTicksPerSecond: Int get() = readings.live
 
-    @Volatile
-    @get:AnyThread
-    var lastTickUptimeMs: Long = 0L
-        private set
+    val ticks = MainThreadTicks()
 
     private var activeCallback: Choreographer.FrameCallback? = null
     private var windowStartNs: Long? = null
@@ -29,13 +26,13 @@ internal class ChoreographerTickMonitor(private val clock: MetricsClock, freezeS
     @MainThread
     fun start() {
         if (activeCallback != null) return
-        lastTickUptimeMs = clock.uptimeMs()
+        ticks.startAt(clock.uptimeMs())
         windowStartNs = null
         tickCount = 0
         val callback = object : Choreographer.FrameCallback {
             override fun doFrame(frameTimeNanos: Long) {
                 if (activeCallback !== this) return
-                lastTickUptimeMs = clock.uptimeMs()
+                ticks.tick(clock.uptimeMs())
                 onTick(frameTimeNanos)
                 Choreographer.getInstance().postFrameCallback(this)
             }
