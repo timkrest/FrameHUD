@@ -10,7 +10,6 @@ import android.util.Log
 import androidx.annotation.MainThread
 import com.timkrest.framehud.FrameHud
 import com.timkrest.framehud.FrameHudPanel
-import com.timkrest.framehud.IntervalReport
 import com.timkrest.framehud.OverlayMode
 import com.timkrest.framehud.ui.Panel
 import com.timkrest.framehud.ui.PanelActions
@@ -26,8 +25,6 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.channelFlow
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -59,11 +56,7 @@ internal class PanelHost(private val application: Application) : FrameHudPanel {
 
     private val view = MutableStateFlow(PanelView.METRICS)
 
-    private val screensWhileListed: Flow<List<IntervalReport>> = channelFlow {
-        view.collectLatest { shown ->
-            if (shown == PanelView.SCREENS) FrameHud.metrics.collect { send(FrameHud.screens()) } else send(emptyList())
-        }
-    }
+    private val screens = ScreensPerMetrics(FrameHud::screens)
 
     private val refreshIntervalMs = MutableStateFlow(FrameHud.config.metricsThrottleIntervalMs)
 
@@ -81,14 +74,13 @@ internal class PanelHost(private val application: Application) : FrameHudPanel {
             .atMostEvery(refreshIntervalMs),
         combine(view, detail, FrameHud.isFrozen, ::PanelControls),
         FrameHud.activeMark,
-        screensWhileListed,
-    ) { (readings, ticksPerSecond), controls, activeMark, screens ->
+    ) { (readings, ticksPerSecond), controls, activeMark ->
         panelContent(
             readings = readings,
             controls = controls,
             choreographerTicksPerSecond = ticksPerSecond,
             activeMark = activeMark,
-            screens = screens,
+            screens = if (controls.view == PanelView.SCREENS) screens.at(readings.metrics) else emptyList(),
             isEmulator = isEmulatorDevice,
         )
     }
@@ -98,15 +90,15 @@ internal class PanelHost(private val application: Application) : FrameHudPanel {
 
     override fun sync() {
         refreshIntervalMs.value = FrameHud.config.metricsThrottleIntervalMs
-        val mode = panelWindowMode(FrameHud.config) { canDrawOverlays(application) }
         val activity = FrameHud.focusedActivity
-        if (mode == PanelWindowMode.SYSTEM && activity == null && shown?.place is PanelPlace.AboveActivities) {
+        if (activity == null && isSystemPanelShownAndWanted()) {
             leaveUnlessAnotherActivityComes()
             return
         }
         leaving?.cancel()
         leaving = null
-        if (mode == null || activity == null) {
+        val mode = activity?.let { panelWindowMode(FrameHud.config) { canDrawOverlays(application) } }
+        if (activity == null || mode == null) {
             dismiss()
             return
         }
@@ -116,6 +108,10 @@ internal class PanelHost(private val application: Application) : FrameHudPanel {
         dismiss()
         placeAfterFirstDraw(activity, place)
     }
+
+    private fun isSystemPanelShownAndWanted(): Boolean =
+        shown?.place is PanelPlace.AboveActivities &&
+            panelWindowMode(FrameHud.config, canDrawOverlays = { true }) == PanelWindowMode.SYSTEM
 
     private fun placeOver(activity: Activity, mode: PanelWindowMode): PanelPlace = when (mode) {
         PanelWindowMode.SYSTEM -> PanelPlace.AboveActivities(overlayDisplayId(activity))
@@ -141,16 +137,16 @@ internal class PanelHost(private val application: Application) : FrameHudPanel {
             val initial = content.first()
             placing = null
             val mode = panelWindowMode(FrameHud.config) { canDrawOverlays(application) }
-            if (mode != null && placeOver(activity, mode) == place) show(activity, place, initial) else sync()
+            if (mode != null && placeOver(activity, mode) == place) show(place, initial) else sync()
         }
         placing = Placing(place, afterDrawOf = activity, job)
     }
 
-    private fun show(activity: Activity, place: PanelPlace, initial: PanelContent) {
+    private fun show(place: PanelPlace, initial: PanelContent) {
         val offersPermission = place is PanelPlace.InActivity && place.offersOverlayPermission
         if (offersPermission) logAppWindowFallbackOnce()
         val (context, mode) = when (place) {
-            is PanelPlace.AboveActivities -> systemOverlayContext(application, shownOver = activity) to PanelWindowMode.SYSTEM
+            is PanelPlace.AboveActivities -> systemOverlayContext(application, place.displayId) to PanelWindowMode.SYSTEM
             is PanelPlace.InActivity -> place.activity to PanelWindowMode.APP
         }
         val panel = Panel(context).apply { bind(initial, updates = content, actions = panelActions(offersPermission)) }
@@ -169,7 +165,7 @@ internal class PanelHost(private val application: Application) : FrameHudPanel {
     }
 
     private fun panelActions(offersPermission: Boolean) = PanelActions(
-        showNextDetail = { detail.value = detail.value.next() },
+        showNextDetail = { detail.value = detail.value.next(view.value) },
         toggleView = { view.value = view.value.next() },
         toggleFrozen = FrameHud::toggleFreeze,
         reset = FrameHud::reset,

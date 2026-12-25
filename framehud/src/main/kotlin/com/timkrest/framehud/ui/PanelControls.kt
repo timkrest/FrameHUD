@@ -8,7 +8,11 @@ internal enum class PanelDetail {
     MINI,
     ;
 
-    fun next(): PanelDetail = entries[(ordinal + 1) % entries.size]
+    fun next(view: PanelView): PanelDetail = when (this) {
+        FULL -> if (view == PanelView.SCREENS) MINI else FRAMES
+        FRAMES -> MINI
+        MINI -> FULL
+    }
 }
 
 internal enum class PanelView {
