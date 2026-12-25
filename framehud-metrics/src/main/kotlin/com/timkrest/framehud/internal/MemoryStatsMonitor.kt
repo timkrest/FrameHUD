@@ -29,24 +29,22 @@ internal class MemoryStatsMonitor(clock: MetricsClock) {
         gcMeter.stopCollecting()
     }
 
-    fun sample() {
-        val previous = readings.live
+    fun sample() = readings.update(read(peaks = readings.live))
+
+    private fun read(peaks: MemoryStats): MemoryStats {
         val gc = gcMeter.sample()
         val runtime = Runtime.getRuntime()
         val usedHeapMb = ((runtime.totalMemory() - runtime.freeMemory()) / BYTES_PER_MB).toInt()
         val nativeHeapMb = (Debug.getNativeHeapAllocatedSize() / BYTES_PER_MB).toInt()
-
-        readings.update(
-            MemoryStats.of(
-                usedHeapMb = usedHeapMb,
-                maxHeapMb = (runtime.maxMemory() / BYTES_PER_MB).toInt(),
-                nativeHeapMb = nativeHeapMb,
-                peakUsedHeapMb = max(previous.peakUsedHeapMb, usedHeapMb),
-                peakNativeHeapMb = max(previous.peakNativeHeapMb, nativeHeapMb),
-                blockingGcCount = gc.count,
-                blockingGcTimeMs = gc.timeMs,
-                recentBlockingGcPercent = gcMeter.recentPercent,
-            ),
+        return MemoryStats.of(
+            usedHeapMb = usedHeapMb,
+            maxHeapMb = (runtime.maxMemory() / BYTES_PER_MB).toInt(),
+            nativeHeapMb = nativeHeapMb,
+            peakUsedHeapMb = max(peaks.peakUsedHeapMb, usedHeapMb),
+            peakNativeHeapMb = max(peaks.peakNativeHeapMb, nativeHeapMb),
+            blockingGcCount = gc.count,
+            blockingGcTimeMs = gc.timeMs,
+            recentBlockingGcPercent = gcMeter.recentPercent,
         )
     }
 
@@ -57,7 +55,7 @@ internal class MemoryStatsMonitor(clock: MetricsClock) {
 
     fun reset() {
         gcMeter.reset()
-        readings.reset(MemoryStats.EMPTY)
+        readings.reset(read(peaks = MemoryStats.EMPTY))
     }
 
     private fun blockingGcSinceProcessStart() = BlockingGc(

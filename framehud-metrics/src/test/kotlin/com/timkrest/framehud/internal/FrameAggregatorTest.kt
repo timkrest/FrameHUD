@@ -7,12 +7,8 @@ import com.timkrest.framehud.FrameHudConfig
 import com.timkrest.framehud.FrameHudEvent
 import com.timkrest.framehud.IntervalId
 import com.timkrest.framehud.IntervalStats
-import com.timkrest.framehud.MainThreadBlock
-import com.timkrest.framehud.MemoryStats
 import com.timkrest.framehud.PerformanceMetrics
-import com.timkrest.framehud.ProcessStats
 import com.timkrest.framehud.ThermalLevel
-import com.timkrest.framehud.ThermalStats
 import org.junit.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -428,14 +424,7 @@ class FrameAggregatorTest {
         aggregator.addFrame(totalMs = 10f)
         aggregator.armIncident(
             trigger = FrameHudEvent.FrozenFrames.of(count = 1, screen = "Home", mark = null),
-            readings = IncidentReadings(
-                memory = MemoryStats.EMPTY,
-                thermal = ThermalStats.EMPTY,
-                process = ProcessStats.EMPTY,
-                battery = BatterySample.UNKNOWN,
-                counters = emptyList(),
-                mainThreadBlock = MainThreadBlock.NONE,
-            ),
+            readings = incidentReadings(),
         )
         aggregator.addFrame(totalMs = 400f, screen = "promo")
         aggregator.addFrame(totalMs = 20f)
@@ -502,7 +491,7 @@ class FrameAggregatorTest {
 
         aggregator.addFrame(totalMs = 800f, screen = "Home")
 
-        assertEquals(0, aggregator.frozenFramesInFocus)
+        assertEquals(0, aggregator.takeFrozenFrames())
         assertEquals(emptyList(), aggregator.worstFrames())
         assertEquals(0, aggregator.refreshMetricsIgnoringThrottle().window.frames.size)
     }

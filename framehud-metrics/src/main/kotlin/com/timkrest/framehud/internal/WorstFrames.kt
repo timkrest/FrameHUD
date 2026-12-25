@@ -7,31 +7,20 @@ import androidx.annotation.WorkerThread
 @WorkerThread
 internal class WorstFrames(private val capacity: Int) {
 
-    private val frames = ArrayList<Frame>(capacity)
-
-    private var entryBarMs = Float.MAX_VALUE
+    private val worstFirst = ArrayList<Frame>(capacity)
 
     fun add(totalMs: Float, endedAtEpochMs: Long) {
-        if (frames.size < capacity) {
-            frames += Frame(totalMs = totalMs, endedAtEpochMs = endedAtEpochMs)
-            if (frames.size == capacity) entryBarMs = weakestMs()
-            return
+        if (worstFirst.size == capacity) {
+            if (totalMs <= worstFirst.last().totalMs) return
+            worstFirst.removeAt(worstFirst.lastIndex)
         }
-        if (totalMs <= entryBarMs) return
-        frames[weakestIndex()] = Frame(totalMs = totalMs, endedAtEpochMs = endedAtEpochMs)
-        entryBarMs = weakestMs()
+        val milder = worstFirst.indexOfFirst { it.totalMs < totalMs }
+        worstFirst.add(if (milder == -1) worstFirst.size else milder, Frame(totalMs, endedAtEpochMs))
     }
 
-    fun snapshot(): List<Frame> = frames.sortedByDescending { it.totalMs }
+    fun snapshot(): List<Frame> = worstFirst.toList()
 
-    fun clear() {
-        frames.clear()
-        entryBarMs = Float.MAX_VALUE
-    }
-
-    private fun weakestIndex(): Int = frames.indices.minBy { frames[it].totalMs }
-
-    private fun weakestMs(): Float = frames[weakestIndex()].totalMs
+    fun clear() = worstFirst.clear()
 
     data class Frame(val totalMs: Float, val endedAtEpochMs: Long)
 }

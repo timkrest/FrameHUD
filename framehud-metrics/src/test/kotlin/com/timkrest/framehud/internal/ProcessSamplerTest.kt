@@ -4,7 +4,6 @@ package com.timkrest.framehud.internal
 
 import org.junit.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 
 class ProcessSamplerTest {
@@ -34,14 +33,6 @@ class ProcessSamplerTest {
         clock.elapsedMs += 1_200L
 
         assertEquals(3_800L, sampler.msUntilDue(first))
-    }
-
-    @Test
-    fun `an early sample is refused`() {
-        val first = sampleAfter(ProcessSample.NONE)
-        clock.elapsedMs += 5L
-
-        assertFailsWith<IllegalArgumentException> { sampleAfter(first) }
     }
 
     @Test

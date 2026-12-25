@@ -159,7 +159,7 @@ internal class MetricsEngine(
         windows.windows().forEach(::forgetWindow)
         displayChanges.unbind()
         mainThreadWatchdog.stop()
-        metricsThread.atBoundaryIfStarted { monitors.unbind() }
+        metricsThread.atBoundaryIfStarted { monitors.process.stop() }
     }
 
     fun bindWindow(window: Window, screen: String?, start: ScreenStart?) {
@@ -187,7 +187,7 @@ internal class MetricsEngine(
     }
 
     fun measureWindow(window: Window, screen: String) {
-        if (!isRunning || windows[window]?.handedOverAs != null) return
+        if (!isRunning || windows[window]?.handedOverAs == screen) return
         val measured = windows.claim(window)
         measured.handedOverAs = screen
         if (window === focus?.window) return

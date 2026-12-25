@@ -57,12 +57,9 @@ internal class FrameAggregator(
     )
     private var isDrainingToIdle = false
 
-    private var hasReportedGpuDuration = false
-
     val windowCapacityFrames: Int get() = config.metricsSampleWindowFrames
 
-    var frozenFramesInFocus = 0
-        private set
+    private var frozenFramesToReport = 0
 
     fun addFrame(
         screen: String?,
@@ -86,10 +83,9 @@ internal class FrameAggregator(
 
         display = displayShowing(refreshRateHz = frameRefreshRateHz, frameBudgetMs = displayBudgetMs)
         val frameBudgetMs = budgetInForceMs()
-        hasReportedGpuDuration = hasReportedGpuDuration || durationsMs[FramePhase.GPU.ordinal] > 0f
         frameWindow.add(durationsMs = durationsMs, frameBudgetMs = frameBudgetMs, frameEndNs = frameEndNs)
         val totalMs = durationsMs[FramePhase.TOTAL.ordinal]
-        if (totalMs > IntervalStats.FROZEN_FRAME_MS) frozenFramesInFocus++
+        if (totalMs > IntervalStats.FROZEN_FRAME_MS) frozenFramesToReport++
         worstFrames.add(totalMs = totalMs, endedAtEpochMs = clock.epochMsAt(frameEndNs))
         incidents.addFrame(
             durationsMs = durationsMs,
@@ -177,13 +173,15 @@ internal class FrameAggregator(
 
     fun worstFrames(): List<WorstFrames.Frame> = worstFrames.snapshot()
 
+    fun takeFrozenFrames(): Int = frozenFramesToReport.also { frozenFramesToReport = 0 }
+
     fun incidents(): List<Incident> = incidents.incidents()
 
     fun reset(atNs: Long) {
         frameWindow.clear()
         accumulators.clear(atNs)
         worstFrames.clear()
-        frozenFramesInFocus = 0
+        frozenFramesToReport = 0
         incidents.clear()
         isDrainingToIdle = false
         lastPublishedMs = 0L
@@ -219,7 +217,7 @@ internal class FrameAggregator(
         val history = frameWindow.history()
         val judgedBudgetMs = history.latestBudgetMs() ?: budgetInForceMs()
         return PerformanceMetrics.of(
-            phases = frameWindow.phases(hasReportedGpuDuration),
+            phases = frameWindow.phases(),
             window = FrameWindowStats.of(
                 fps = frameWindow.fps(nowNs),
                 lateFrames = frameWindow.lateFrames(),
@@ -227,7 +225,7 @@ internal class FrameAggregator(
                 p95FrameMs = frameWindow.totalPercentile(P95),
                 worstFrameMs = frameWindow.worstTotalMs(),
                 frameBudgetMs = judgedBudgetMs,
-                lateFramePhases = frameWindow.lateFramePhases(hasReportedGpuDuration),
+                lateFramePhases = frameWindow.lateFramePhases(),
                 frames = history,
             ),
             session = accumulators.sessionStats(nowNs),

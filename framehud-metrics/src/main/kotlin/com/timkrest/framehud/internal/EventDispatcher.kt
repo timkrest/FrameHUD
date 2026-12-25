@@ -21,7 +21,6 @@ internal class EventDispatcher(
     var isInBurst: Boolean = false
         private set
 
-    private var lastFrozenFrames = 0
     private var lastThermalLevel = ThermalLevel.UNKNOWN
 
     fun onFirstFrame(listeners: List<FrameHudEventListener>, timeToDisplayMs: Float, origin: EventOrigin) {
@@ -41,12 +40,12 @@ internal class EventDispatcher(
     fun onSample(
         diagnosis: JankDiagnosis,
         isJankBurst: Boolean,
-        frozenFrames: Int,
+        newFrozenFrames: Int,
         thermalLevel: ThermalLevel,
         origin: EventOrigin,
     ): FrameHudEvent.IncidentTrigger? {
         val burst = takeBurst(diagnosis, isJankBurst, origin)?.also(::emit)
-        val frozen = takeFrozenFrames(frozenFrames, origin)?.also(::emit)
+        val frozen = frozenFrames(newFrozenFrames, origin)?.also(::emit)
         takeThermalChange(thermalLevel, origin)?.also(::emit)
         return burst ?: frozen
     }
@@ -67,12 +66,10 @@ internal class EventDispatcher(
         )
     }
 
-    private fun takeFrozenFrames(frozenFrames: Int, origin: EventOrigin): FrameHudEvent.FrozenFrames? {
-        val added = frozenFrames - lastFrozenFrames
-        lastFrozenFrames = frozenFrames
-        if (added <= 0) return null
+    private fun frozenFrames(count: Int, origin: EventOrigin): FrameHudEvent.FrozenFrames? {
+        if (count == 0) return null
         return FrameHudEvent.FrozenFrames.of(
-            count = added,
+            count = count,
             screen = origin.screen,
             mark = origin.mark,
             context = origin.context,
@@ -135,7 +132,6 @@ internal class EventDispatcher(
 
     fun reset() {
         isInBurst = false
-        lastFrozenFrames = 0
         lastThermalLevel = ThermalLevel.UNKNOWN
     }
 

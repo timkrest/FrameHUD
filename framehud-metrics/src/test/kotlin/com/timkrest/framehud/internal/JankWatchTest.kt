@@ -8,9 +8,7 @@ import com.timkrest.framehud.FrameHudEventListener
 import com.timkrest.framehud.JankCause
 import com.timkrest.framehud.JankDiagnosis
 import com.timkrest.framehud.JankSeverity
-import com.timkrest.framehud.MainThreadBlock
 import com.timkrest.framehud.MemoryStats
-import com.timkrest.framehud.ProcessStats
 import com.timkrest.framehud.ThermalLevel
 import com.timkrest.framehud.ThermalStats
 import org.junit.Test
@@ -160,14 +158,7 @@ class JankWatchTest {
 
     private fun sample(memory: MemoryStats = MemoryStats.EMPTY, thermal: ThermalStats = ThermalStats.EMPTY) =
         watch.onSample(
-            readings = IncidentReadings(
-                memory = memory,
-                thermal = thermal,
-                process = ProcessStats.EMPTY,
-                battery = BatterySample.UNKNOWN,
-                counters = emptyList(),
-                mainThreadBlock = MainThreadBlock.NONE,
-            ),
+            readings = incidentReadings(memory = memory, thermal = thermal),
             choreographerTicksPerSecond = 60,
             origin = EventOrigin(screen = SCREEN, mark = null, context = emptyMap()),
         )

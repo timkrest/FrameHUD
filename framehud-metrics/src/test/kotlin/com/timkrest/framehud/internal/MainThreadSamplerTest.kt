@@ -23,6 +23,18 @@ class MainThreadSamplerTest {
     }
 
     @Test
+    fun `a recursive call counts once per stack`() {
+        sampler.beginBlock(sinceMs = 0)
+        sampler.sample(stackOf("measure", "measure", "measure", "draw"))
+        sampler.sample(stackOf("draw"))
+
+        val calls = sampler.blockAt(nowMs = 0).calls
+
+        assertEquals(labelsOf("draw", "measure"), calls.map { it.name })
+        assertEquals(listOf(2, 1), calls.map { it.samples })
+    }
+
+    @Test
     fun `a block lasts since the last frame`() {
         sampler.beginBlock(sinceMs = 1_000)
         sampler.sample(stackOf("query"))

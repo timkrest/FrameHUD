@@ -12,21 +12,16 @@ import kotlin.math.roundToInt
 @WorkerThread
 internal class ConfidenceTracker(private val isEmulator: Boolean) {
 
-    private var refreshRatesHz = IntArray(REFRESH_RATES_BEFORE_GROWING)
-    private var refreshRatesSeen = 0
+    private val refreshRatesHz = mutableSetOf<Int>()
+    private var latestRefreshRateHz = 0f
     private var worstThrottlingLevel: ThermalLevel? = null
     private var sawPowerSaveMode = false
     private var lowestBatteryPercent: Int? = null
 
     fun addRefreshRate(refreshRateHz: Float) {
-        val rateHz = refreshRateHz.roundToInt()
-        for (index in 0 until refreshRatesSeen) {
-            if (refreshRatesHz[index] == rateHz) return
-        }
-        if (refreshRatesSeen == refreshRatesHz.size) {
-            refreshRatesHz = refreshRatesHz.copyOf(refreshRatesSeen * 2)
-        }
-        refreshRatesHz[refreshRatesSeen++] = rateHz
+        if (refreshRateHz == latestRefreshRateHz) return
+        latestRefreshRateHz = refreshRateHz
+        refreshRatesHz += refreshRateHz.roundToInt()
     }
 
     fun addThermalLevel(level: ThermalLevel) {
@@ -49,16 +44,15 @@ internal class ConfidenceTracker(private val isEmulator: Boolean) {
             if (sawPowerSaveMode || (lowest != null && lowest <= SYSTEM_LOW_BATTERY_WARNING_PERCENT)) {
                 add(ConfidenceIssue.LowBattery.of(powerSaveMode = sawPowerSaveMode, levelPercent = lowest))
             }
-            if (refreshRatesSeen > 1) add(ConfidenceIssue.RefreshRateChanged.of(refreshRatesSeenHz()))
+            if (refreshRatesHz.size > 1) add(ConfidenceIssue.RefreshRateChanged.of(refreshRatesHz.toSet()))
             if (isEmulator) add(ConfidenceIssue.Emulator)
             if (frames < ConfidenceIssue.ShortSample.MIN_FRAMES_P99) add(ConfidenceIssue.ShortSample.of(frames))
         },
     )
 
-    private fun refreshRatesSeenHz(): Set<Int> = refreshRatesHz.copyOf(refreshRatesSeen).toSet()
-
     fun clear() {
-        refreshRatesSeen = 0
+        refreshRatesHz.clear()
+        latestRefreshRateHz = 0f
         worstThrottlingLevel = null
         sawPowerSaveMode = false
         lowestBatteryPercent = null
@@ -66,5 +60,3 @@ internal class ConfidenceTracker(private val isEmulator: Boolean) {
 }
 
 private const val SYSTEM_LOW_BATTERY_WARNING_PERCENT = 15
-
-private const val REFRESH_RATES_BEFORE_GROWING = 4

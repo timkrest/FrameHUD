@@ -18,9 +18,6 @@ internal class CounterRegistry {
     @Volatile
     private var byName = emptyMap<String, RegisteredCounter>()
 
-    @Volatile
-    private var registered = emptyList<RegisteredCounter>()
-
     private var hasWarnedAboutNames = false
 
     private val readings = FreezableReading(emptyList<CounterReading>())
@@ -30,8 +27,8 @@ internal class CounterRegistry {
     val liveCounters: List<CounterReading> get() = readings.live
 
     fun counter(name: String): FrameHudCounter {
-        requireNameStandsApart("A counter name", name)
         byName[name]?.let { return it }
+        requireNameStandsApart("A counter name", name)
         synchronized(lock) {
             byName[name]?.let { return it }
             if (byName.size >= MAX_COUNTERS) {
@@ -41,10 +38,7 @@ internal class CounterRegistry {
                 }
                 return DiscardedCounter
             }
-            return RegisteredCounter(name).also {
-                byName = byName + (name to it)
-                registered = byName.values.toList()
-            }
+            return RegisteredCounter(name).also { byName = byName + (name to it) }
         }
     }
 
@@ -53,11 +47,11 @@ internal class CounterRegistry {
     fun setFrozen(frozen: Boolean) = readings.setFrozen(frozen)
 
     fun reset() {
-        registered.forEach { it.reset() }
+        byName.values.forEach { it.reset() }
         readings.reset(readCounters())
     }
 
-    private fun readCounters(): List<CounterReading> = registered.map { it.read() }
+    private fun readCounters(): List<CounterReading> = byName.values.map { it.read() }
 
     private companion object {
         const val MAX_COUNTERS = 16

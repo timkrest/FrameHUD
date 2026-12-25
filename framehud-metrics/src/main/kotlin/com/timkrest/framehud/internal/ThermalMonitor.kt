@@ -39,13 +39,6 @@ internal class ThermalMonitor(clock: MetricsClock) {
         powerManager = context.applicationContext.getSystemService(PowerManager::class.java)
     }
 
-    fun unbind() {
-        powerManager = null
-        sampleLimit.clear()
-        headroomLimit.clear()
-        readings.reset(ThermalStats.EMPTY)
-    }
-
     @AnyThread
     fun setFrozen(frozen: Boolean) {
         readings.setFrozen(frozen)

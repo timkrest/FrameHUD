@@ -46,6 +46,7 @@ internal class BlockingGcMeter(private val clock: MetricsClock, private val sinc
     fun reset() {
         collectedBefore = BlockingGc.NONE
         recentPercent = 0f
+        recent.clear()
         if (collectingSince != null) beginStretch()
     }
 

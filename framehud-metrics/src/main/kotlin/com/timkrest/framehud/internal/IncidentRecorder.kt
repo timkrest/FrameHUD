@@ -76,13 +76,13 @@ internal class IncidentRecorder(
     fun endScreen() {
         pending?.let(::close)
         frames.clear()
+        droppedReportsBeforeNextFrame = 0
     }
 
     fun clear() {
         pending = null
         cases = emptyMap()
-        frames.clear()
-        droppedReportsBeforeNextFrame = 0
+        endScreen()
     }
 
     private fun close(pending: PendingIncident) {

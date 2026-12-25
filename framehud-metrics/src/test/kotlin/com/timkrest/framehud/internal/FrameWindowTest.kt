@@ -66,7 +66,7 @@ class FrameWindowTest {
         assertEquals(2, window.lateFrames())
         assertEquals(
             PhaseAverages.of(unknownDelayMs = 40f, layoutMs = 3f, totalMs = 46f),
-            window.lateFramePhases(hasGpuDuration = false),
+            window.lateFramePhases(),
         )
     }
 
@@ -75,7 +75,7 @@ class FrameWindowTest {
         addFrame(totalMs = 40f)
         repeat(8) { addFrame(totalMs = 10f) }
 
-        assertEquals(PhaseAverages.EMPTY, window.lateFramePhases(hasGpuDuration = true))
+        assertEquals(PhaseAverages.EMPTY, window.lateFramePhases())
     }
 
     @Test

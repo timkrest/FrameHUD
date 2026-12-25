@@ -21,12 +21,6 @@ internal class Monitors(clock: MetricsClock) {
         battery.bind(context)
     }
 
-    fun unbind() {
-        thermal.unbind()
-        battery.unbind()
-        process.stop()
-    }
-
     fun startCollecting() {
         memory.startCollecting()
         process.startCollecting()

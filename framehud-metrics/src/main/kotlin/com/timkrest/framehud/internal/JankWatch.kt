@@ -38,7 +38,7 @@ internal class JankWatch(
         val trigger = eventDispatcher.onSample(
             diagnosis = diagnosis,
             isJankBurst = isJankBurst(metrics.window),
-            frozenFrames = aggregator.frozenFramesInFocus,
+            newFrozenFrames = aggregator.takeFrozenFrames(),
             thermalLevel = readings.thermal.level,
             origin = origin,
         )

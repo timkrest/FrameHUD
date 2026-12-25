@@ -10,11 +10,8 @@ import com.timkrest.framehud.JankCause
 import com.timkrest.framehud.JankDiagnosis
 import com.timkrest.framehud.JankSeverity
 import com.timkrest.framehud.MainThreadBlock
-import com.timkrest.framehud.MemoryStats
 import com.timkrest.framehud.PipelineStage
-import com.timkrest.framehud.ProcessStats
 import com.timkrest.framehud.ThermalLevel
-import com.timkrest.framehud.ThermalStats
 import org.junit.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -109,6 +106,17 @@ class IncidentRecorderTest {
         arm()
 
         assertContentEquals(listOf(14f), recorder.incidents().single().worst.frames.totals())
+    }
+
+    @Test
+    fun `reports dropped on the previous screen stay out`() {
+        addFrame(totalMs = 10f)
+        recorder.addDroppedReports(3)
+        recorder.endScreen()
+        addFrame(totalMs = 800f)
+        arm()
+
+        assertEquals(0, recorder.incidents().single().worst.stats.droppedReports)
     }
 
     @Test
@@ -263,14 +271,7 @@ class IncidentRecorderTest {
         mainThreadBlock: MainThreadBlock = MainThreadBlock.NONE,
     ) = recorder.arm(
         trigger = trigger,
-        readings = IncidentReadings(
-            memory = MemoryStats.EMPTY,
-            thermal = ThermalStats.EMPTY,
-            process = ProcessStats.EMPTY,
-            battery = battery,
-            counters = counters,
-            mainThreadBlock = mainThreadBlock,
-        ),
+        readings = incidentReadings(battery = battery, counters = counters, mainThreadBlock = mainThreadBlock),
     )
 
     private companion object {

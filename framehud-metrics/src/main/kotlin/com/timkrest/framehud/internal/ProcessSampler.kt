@@ -27,9 +27,6 @@ internal class ProcessSampler(
     }
 
     fun sample(previous: ProcessSample, isResuming: Boolean): ProcessSample {
-        val earlyMs = msUntilDue(previous)
-        require(earlyMs == 0L) { "A CPU share needs $intervalMs ms between samples, this one is $earlyMs ms early" }
-
         val atMs = clock.elapsedRealtimeMs()
         val cpuTimeMs = probe.cpuTimeMs()
         val cpuPercent = if (isResuming) null else cpuPercentSince(previous, cpuTimeMs, atMs)

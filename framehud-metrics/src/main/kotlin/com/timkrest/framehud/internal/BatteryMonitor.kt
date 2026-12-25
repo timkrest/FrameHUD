@@ -30,13 +30,6 @@ internal class BatteryMonitor(clock: MetricsClock) {
         batteryManager = appContext.getSystemService(BatteryManager::class.java)
     }
 
-    fun unbind() {
-        powerManager = null
-        batteryManager = null
-        sampleLimit.clear()
-        sample = BatterySample.UNKNOWN
-    }
-
     fun sample() {
         if (!sampleLimit.tryTake()) return
         sample = BatterySample(

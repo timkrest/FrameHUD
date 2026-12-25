@@ -223,6 +223,23 @@ class MetricsEngineTest {
     }
 
     @Test
+    fun aHandedOverWindowTakesANewName() {
+        runOnMain { engine.start(context) }
+        ActivityScenario.launch(BlankActivity::class.java).use { scenario ->
+            lateinit var drawn: CountDownLatch
+            scenario.onActivity {
+                engine.measureWindow(it.window, WINDOW)
+                engine.measureWindow(it.window, NEXT_SCREEN)
+                drawn = it.window.postFrames(DRAWN_FRAMES)
+            }
+            awaitFrames(drawn, DRAWN_FRAMES)
+            awaitMetricsThread()
+
+            assertTrue(framesOn(IntervalId.Screen(NEXT_SCREEN)) > 0, "the window kept the name it had first")
+        }
+    }
+
+    @Test
     fun aCounterValueReachesTheReadings() {
         engine.counter(COUNTER).set(7)
         runOnMain { engine.start(context) }

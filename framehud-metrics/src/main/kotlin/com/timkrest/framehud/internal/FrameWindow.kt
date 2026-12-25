@@ -14,10 +14,12 @@ internal class FrameWindow(size: Int) {
     private val budgets = RingBuffer(size)
     private val overruns = RingBuffer(size)
     private val timestamps = FrameTimestamps(capacity = MAX_TRACKED_REFRESH_RATE_HZ)
+    private var hasReportedGpuDuration = false
 
     val isEmpty: Boolean get() = overruns.size == 0
 
     fun add(durationsMs: FloatArray, frameBudgetMs: Float, frameEndNs: Long) {
+        hasReportedGpuDuration = hasReportedGpuDuration || durationsMs[FramePhase.GPU.ordinal] > 0f
         phaseRings.add(durationsMs)
         budgets.add(frameBudgetMs)
         overruns.add(durationsMs[FramePhase.TOTAL.ordinal] - frameBudgetMs)
@@ -26,7 +28,7 @@ internal class FrameWindow(size: Int) {
 
     private fun metricValue(phase: FramePhase): MetricValue = phaseRings[phase].toMetricValue()
 
-    fun phases(hasGpuDuration: Boolean): FramePhases = FramePhases.of(
+    fun phases(): FramePhases = FramePhases.of(
         unknownDelay = metricValue(FramePhase.UNKNOWN_DELAY),
         input = metricValue(FramePhase.INPUT),
         animation = metricValue(FramePhase.ANIMATION),
@@ -35,7 +37,7 @@ internal class FrameWindow(size: Int) {
         sync = metricValue(FramePhase.SYNC),
         commandIssue = metricValue(FramePhase.COMMAND_ISSUE),
         swapBuffers = metricValue(FramePhase.SWAP_BUFFERS),
-        gpu = if (hasGpuDuration) metricValue(FramePhase.GPU) else null,
+        gpu = if (hasReportedGpuDuration) metricValue(FramePhase.GPU) else null,
         total = metricValue(FramePhase.TOTAL),
         overrun = overruns.toMetricValue(),
     )
@@ -44,11 +46,11 @@ internal class FrameWindow(size: Int) {
 
     fun jankPercent(): Float = if (isEmpty) 0f else lateFrames() * PERCENT / overruns.size
 
-    fun lateFramePhases(hasGpuDuration: Boolean): PhaseAverages {
+    fun lateFramePhases(): PhaseAverages {
         val late = (0 until overruns.size).filter(::isLate)
         if (late.isEmpty()) return PhaseAverages.EMPTY
         return PhaseAverages.of { phase ->
-            if (phase == FramePhase.GPU && !hasGpuDuration) {
+            if (phase == FramePhase.GPU && !hasReportedGpuDuration) {
                 null
             } else {
                 (late.sumOf { phaseRings[phase][it].toDouble() } / late.size).toFloat()

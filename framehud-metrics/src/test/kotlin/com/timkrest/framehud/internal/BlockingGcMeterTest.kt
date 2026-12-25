@@ -12,6 +12,19 @@ class BlockingGcMeterTest {
     private val meter = BlockingGcMeter(clock) { sinceProcessStart }
 
     @Test
+    fun `a reset while paused leaves no share behind`() {
+        meter.startCollecting()
+        collect(timeMs = 500L)
+        passQuietly(TICK_MS)
+        meter.stopCollecting()
+
+        meter.reset()
+
+        assertEquals(BlockingGc.NONE, meter.sample())
+        assertEquals(0f, meter.recentPercent)
+    }
+
+    @Test
     fun `a burst late in a long session is seen`() {
         meter.startCollecting()
         passQuietly(TEN_MINUTES_MS)

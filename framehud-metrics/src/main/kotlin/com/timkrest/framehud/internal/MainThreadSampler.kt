@@ -7,7 +7,7 @@ import com.timkrest.framehud.SampledCall
 
 internal class MainThreadSampler {
 
-    private val samplesByCall = LinkedHashMap<String, Int>()
+    private val samplesByCall = LinkedHashMap<StackTraceElement, Int>()
 
     private var stacksTaken = 0
 
@@ -21,8 +21,7 @@ internal class MainThreadSampler {
 
     fun sample(stack: Array<StackTraceElement>) {
         stacksTaken++
-        for (index in 0 until minOf(stack.size, CALLS_PER_STACK)) {
-            val call = stack[index].toString()
+        for (call in stack.take(CALLS_PER_STACK).toSet()) {
             samplesByCall[call] = (samplesByCall[call] ?: 0) + 1
         }
     }
@@ -35,7 +34,7 @@ internal class MainThreadSampler {
             calls = samplesByCall.entries
                 .sortedByDescending { it.value }
                 .take(CALLS_KEPT)
-                .map { SampledCall.of(name = it.key, samples = it.value) },
+                .map { SampledCall.of(name = it.key.toString(), samples = it.value) },
         )
     }
 

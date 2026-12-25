@@ -58,8 +58,9 @@ class EventDispatcherTest {
 
     @Test
     fun `only newly frozen frames are reported`() {
-        sample(frozenFrames = 2)
-        sample(frozenFrames = 3)
+        sample(newFrozenFrames = 2)
+        sample(newFrozenFrames = 0)
+        sample(newFrozenFrames = 1)
         val counts = events.filterIsInstance<FrameHudEvent.FrozenFrames>().map { it.count }
         assertEquals(listOf(2, 1), counts)
     }
@@ -82,9 +83,9 @@ class EventDispatcherTest {
 
     @Test
     fun `a new burst or frozen frame opens an incident`() {
-        assertIs<FrameHudEvent.JankBurst>(sample(jankPercent = 30f, frozenFrames = 1))
+        assertIs<FrameHudEvent.JankBurst>(sample(jankPercent = 30f, newFrozenFrames = 1))
         assertNull(sample(jankPercent = 30f))
-        assertIs<FrameHudEvent.FrozenFrames>(sample(frozenFrames = 2))
+        assertIs<FrameHudEvent.FrozenFrames>(sample(newFrozenFrames = 1))
     }
 
     @Test
@@ -129,7 +130,7 @@ class EventDispatcherTest {
 
     private fun sample(
         jankPercent: Float = 0f,
-        frozenFrames: Int = 0,
+        newFrozenFrames: Int = 0,
         thermal: ThermalStats = ThermalStats.EMPTY,
         choreographerTicksPerSecond: Int = 60,
         mark: String? = null,
@@ -137,7 +138,7 @@ class EventDispatcherTest {
         val metrics = PerformanceMetrics.of(
             phases = FramePhases.of(draw = MetricValue.of(averageMs = 12f)),
             window = FrameWindowStats.of(jankPercent = jankPercent),
-            session = IntervalStats.of(frames = 100, durationMs = 1_000L, frozenFrames = frozenFrames),
+            session = IntervalStats.of(frames = 100, durationMs = 1_000L),
             display = DisplayInfo.of(refreshRateHz = 60f),
         )
         return dispatcher.onSample(
@@ -148,7 +149,7 @@ class EventDispatcherTest {
                 choreographerTicksPerSecond = choreographerTicksPerSecond,
             ),
             isJankBurst = jankPercent > 0f,
-            frozenFrames = frozenFrames,
+            newFrozenFrames = newFrozenFrames,
             thermalLevel = thermal.level,
             origin = EventOrigin(screen = SCREEN, mark = mark, context = emptyMap()),
         )
