@@ -5,8 +5,9 @@ package com.timkrest.framehud.ui
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.view.View
 
-internal class TextLinesView(context: Context) : DrawnTextView(context) {
+internal class TextLinesView(context: Context) : View(context) {
 
     private val text = panelText(resources)
 
@@ -15,8 +16,6 @@ internal class TextLinesView(context: Context) : DrawnTextView(context) {
     private val fill = Paint()
 
     private var lines = emptyList<PanelLine>()
-
-    override val spokenText: String get() = lines.joinToString(separator = "\n") { it.text }
 
     fun show(shown: List<PanelLine>) {
         val previousCount = lines.size

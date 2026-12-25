@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.res.Configuration
 import android.graphics.drawable.GradientDrawable
 import android.view.View
+import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.FrameLayout
 import androidx.annotation.MainThread
 import kotlinx.coroutines.CoroutineScope
@@ -17,7 +18,7 @@ import kotlinx.coroutines.launch
 @MainThread
 internal class Panel(context: Context) : FrameLayout(context) {
 
-    private lateinit var content: Flow<PanelContent>
+    private lateinit var updates: Flow<PanelContent>
 
     private lateinit var actions: PanelActions
 
@@ -27,7 +28,7 @@ internal class Panel(context: Context) : FrameLayout(context) {
 
     private val frame = GradientDrawable().apply { setColor(OverlayBackground) }
 
-    private var shown: PanelContent? = null
+    private lateinit var shown: PanelContent
 
     private var following: Job? = null
 
@@ -40,8 +41,8 @@ internal class Panel(context: Context) : FrameLayout(context) {
         clipToOutline = true
     }
 
-    fun bind(content: Flow<PanelContent>, actions: PanelActions) {
-        this.content = content
+    fun bind(initial: PanelContent, updates: Flow<PanelContent>, actions: PanelActions) {
+        this.updates = updates
         this.actions = actions
         setOnClickListener { actions.showNextDetail() }
         setOnLongClickListener {
@@ -50,6 +51,7 @@ internal class Panel(context: Context) : FrameLayout(context) {
             true
         }
         layOut()
+        show(initial)
     }
 
     override fun onVisibilityAggregated(isVisible: Boolean) {
@@ -70,7 +72,7 @@ internal class Panel(context: Context) : FrameLayout(context) {
         mini = MiniPanel(context)
         readings = ReadingsPanel(context)
         layOut()
-        shown?.let(::show)
+        show(shown)
     }
 
     private fun layOut() {
@@ -82,11 +84,12 @@ internal class Panel(context: Context) : FrameLayout(context) {
         removeAllViews()
         addView(mini)
         addView(readings)
+        leaveFrameRateToTheApp()
     }
 
     private fun follow() {
         if (following != null) return
-        following = CoroutineScope(Dispatchers.Main.immediate).launch { content.collect(::show) }
+        following = CoroutineScope(Dispatchers.Main.immediate).launch { updates.collect(::show) }
     }
 
     private fun unfollow() {
@@ -94,7 +97,12 @@ internal class Panel(context: Context) : FrameLayout(context) {
         following = null
     }
 
-    fun show(content: PanelContent) {
+    override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
+        super.onInitializeAccessibilityNodeInfo(info)
+        info.contentDescription = shown.spoken
+    }
+
+    private fun show(content: PanelContent) {
         shown = content
         frame.setStroke(if (content.isFrozen) PanelScale(resources).dpPx(PANEL_BORDER_WIDTH_DP) else 0, TextFrozen)
         mini.visibility = visibleWhen(content is PanelContent.Mini)
@@ -107,5 +115,6 @@ internal class Panel(context: Context) : FrameLayout(context) {
 
     private fun visibleWhen(shown: Boolean): Int = if (shown) View.VISIBLE else View.GONE
 
-    private fun scaleOf(configuration: Configuration) = configuration.densityDpi to configuration.fontScale
+    private fun scaleOf(configuration: Configuration) =
+        Triple(configuration.densityDpi, configuration.fontScale, configuration.screenWidthDp)
 }

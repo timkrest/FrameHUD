@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.timkrest.framehud.ui
 
+import com.timkrest.framehud.FrameWindowStats
 import com.timkrest.framehud.IntervalStats
+import com.timkrest.framehud.MemoryStats
 import com.timkrest.framehud.MetricValue
 import com.timkrest.framehud.PipelineStage
 import com.timkrest.framehud.ThermalLevel
@@ -107,6 +109,45 @@ class PanelFormatterTest {
         val level = ThermalLevel.MODERATE
         assertEquals("therm moderate", formatThermal(ThermalStats.of(level = level, headroom = null)))
         assertEquals("therm moderate · hr 0.42", formatThermal(ThermalStats.of(level = level, headroom = 0.42f)))
+    }
+
+    @Test
+    fun `the longest rows fit the width of the panel`() {
+        val session = IntervalStats.of(
+            frames = 99_999,
+            durationMs = 5_999_000,
+            jankPercent = 100f,
+            p50FrameMs = 999.9f,
+            p95FrameMs = 999.9f,
+            p99FrameMs = 999.9f,
+            frozenFrames = 99,
+            maxJankStreak = 99,
+        )
+        val window = FrameWindowStats.of(jankPercent = 100f, p95FrameMs = 999.9f, worstFrameMs = 999.9f)
+        val memory = MemoryStats.of(
+            usedHeapMb = 512,
+            maxHeapMb = 512,
+            nativeHeapMb = 999,
+            peakUsedHeapMb = 512,
+            peakNativeHeapMb = 999,
+        )
+
+        listOf(
+            formatSessionTotals(session),
+            formatSessionLatency(session),
+            formatWindowSummary(window),
+            formatMemory(memory),
+            SCREEN_COLUMNS_HEADER_LINE,
+            CPU_COLUMNS_HEADER_LINE + ATTENTION_MARKER,
+        ).forEach { row -> assertTrue(row.length <= PANEL_TEXT_COLUMNS, "${row.length} columns: $row") }
+    }
+
+    @Test
+    fun `a screen reader hears the state and not every row`() {
+        val window = FrameWindowStats.of(fps = 55, jankPercent = 33.3f)
+
+        assertEquals("FrameHUD, 55 FPS, jank 33%", formatSpoken(window, isFrozen = false))
+        assertEquals("FrameHUD, frozen, 55 FPS, jank 33%", formatSpoken(window, isFrozen = true))
     }
 
     @Test

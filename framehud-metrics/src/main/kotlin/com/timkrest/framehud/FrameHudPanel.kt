@@ -8,9 +8,5 @@ import androidx.annotation.MainThread
 @InternalFrameHudApi
 public interface FrameHudPanel {
 
-    public fun onConfigChanged()
-
-    public fun onScreenFocused()
-
-    public fun onScreenLost()
+    public fun sync()
 }

@@ -16,6 +16,7 @@ import androidx.annotation.RequiresApi
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.timkrest.framehud.shared.AWAIT_TIMEOUT_MS
+import com.timkrest.framehud.shared.drawFrames
 import com.timkrest.framehud.shared.pollFor
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -23,6 +24,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 @RunWith(AndroidJUnit4::class)
@@ -69,6 +71,27 @@ class PanelWindowTest {
         assertEquals(listOf(WRAPPED), relayouts)
     }
 
+    @Test
+    fun aPanelDismissedBeforeItsFirstTraversalLeavesTheScreen() {
+        ActivityScenario.launch(Activity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val window = panelWindow(activity)
+                window.show()
+                window.dismiss()
+            }
+            scenario.drawFrames(FRAMES_UNTIL_ATTACHED)
+
+            scenario.onActivity { assertFalse(shownView.get().isAttachedToWindow, "the dismissed panel is on screen") }
+        }
+    }
+
+    private fun panelWindow(activity: Activity) = PanelWindow(
+        context = spyingOnLayouts(activity),
+        mode = PanelWindowMode.APP,
+        startPosition = START_POSITION,
+        content = View(activity).apply { layoutParams = ViewGroup.LayoutParams(PANEL_SIDE_PX, PANEL_SIDE_PX) },
+    )
+
     private fun View.dragFrom(window: PanelWindow): PanelPosition {
         touch(MotionEvent.ACTION_DOWN, x = GRABBED_X, y = GRABBED_Y)
         touch(MotionEvent.ACTION_MOVE, x = GRABBED_X, y = GRABBED_Y + SLOP_ROOM)
@@ -88,12 +111,7 @@ class PanelWindowTest {
         ActivityScenario.launch(Activity::class.java).use { scenario ->
             val panel = AtomicReference<PanelWindow>()
             scenario.onActivity { activity ->
-                val window = PanelWindow(
-                    context = spyingOnLayouts(activity),
-                    mode = PanelWindowMode.APP,
-                    startPosition = START_POSITION,
-                    content = View(activity).apply { layoutParams = ViewGroup.LayoutParams(PANEL_SIDE_PX, PANEL_SIDE_PX) },
-                )
+                val window = panelWindow(activity)
                 panel.set(window)
                 window.show()
             }
@@ -147,6 +165,7 @@ class PanelWindowTest {
         const val SLOP_ROOM = 120f
         const val TRAVEL = 60f
         const val MOVES = 20
+        const val FRAMES_UNTIL_ATTACHED = 3
         const val DOWN_TIME = 0L
         const val PANEL_SIDE_PX = 200
 

@@ -2,30 +2,22 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.timkrest.framehud.internal
 
-import android.annotation.SuppressLint
+import android.app.Activity
 import android.content.ComponentCallbacks
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.os.Build
-import android.util.Size
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.WindowManager
 import androidx.annotation.MainThread
+import androidx.annotation.RequiresApi
 import com.timkrest.framehud.ui.DraggableLayout
 import com.timkrest.framehud.ui.GrabbedPanel
 import kotlin.math.roundToInt
-
-internal data class PanelPosition(val x: Int, val y: Int)
-
-internal enum class PanelWindowMode(val windowType: Int) {
-    @SuppressLint("InlinedApi")
-    SYSTEM(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY),
-    APP(WindowManager.LayoutParams.TYPE_APPLICATION),
-}
 
 @MainThread
 internal class PanelWindow(
@@ -46,13 +38,20 @@ internal class PanelWindow(
     ).apply {
         val density = context.resources.displayMetrics.density
         val minVisiblePx = (MIN_VISIBLE_DP * density).roundToInt()
-        val host = hostSize()
-        val start = startPosition ?: defaultPosition(density)
+        val start = (startPosition ?: defaultPosition(density))
+            .insideHost(host = hostSize(), panel = SizePx(minVisiblePx, minVisiblePx))
         gravity = Gravity.TOP or Gravity.END
-        x = start.x.insideHost(host.width, minVisiblePx)
-        y = start.y.insideHost(host.height, minVisiblePx)
+        x = start.x
+        y = start.y
         title = LOG_TAG
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            fitInsetsTypes = insetsTheHostLosesTo()
+            isFitInsetsIgnoringVisibility = true
+        }
     }
+
+    private var isAdded = false
 
     private var moveScheduled = false
 
@@ -76,38 +75,33 @@ internal class PanelWindow(
     val position: PanelPosition
         get() = PanelPosition(x = layoutParams.x, y = layoutParams.y)
 
-    fun show(): Boolean {
-        context.registerComponentCallbacks(configurationCallbacks)
-        if (guarded("adding the panel window") { windowManager.addView(view, layoutParams) }) return true
-        dismiss()
-        return false
-    }
+    fun belongsTo(mode: PanelWindowMode, activity: Activity): Boolean =
+        this.mode == mode && (mode == PanelWindowMode.SYSTEM || context === activity)
 
-    fun setVisible(visible: Boolean) {
-        view.visibility = if (visible) View.VISIBLE else View.GONE
+    fun show(): Boolean {
+        isAdded = guarded("adding the panel window") { windowManager.addView(view, layoutParams) }
+        if (isAdded) context.registerComponentCallbacks(configurationCallbacks)
+        return isAdded
     }
 
     fun dismiss() {
+        if (!isAdded) return
+        isAdded = false
         context.unregisterComponentCallbacks(configurationCallbacks)
         view.removeCallbacks(moveWindow)
-        if (view.isAttachedToWindow) {
-            guarded("removing the panel window") { windowManager.removeViewImmediate(view) }
-        }
+        guarded("removing the panel window") { windowManager.removeViewImmediate(view) }
     }
 
     private fun grab(pointerX: Float, pointerY: Float): GrabbedPanel {
-        val grabbedFrom = position
-        return GrabbedPanel { x, y ->
-            placeAt(x = grabbedFrom.x - (x - pointerX), y = grabbedFrom.y + (y - pointerY))
-        }
+        val drag = PanelDrag(requested = position, host = hostSize(), panel = panelSize())
+        return GrabbedPanel { x, y -> placeAt(drag.movedBy(rightPx = x - pointerX, downPx = y - pointerY)) }
     }
 
-    private fun keepInsideHost() = placeAt(x = layoutParams.x.toFloat(), y = layoutParams.y.toFloat())
+    private fun keepInsideHost() = placeAt(position.insideHost(host = hostSize(), panel = panelSize()))
 
-    private fun placeAt(x: Float, y: Float) {
-        val host = hostSize()
-        layoutParams.x = x.roundToInt().insideHost(host.width, view.width)
-        layoutParams.y = y.roundToInt().insideHost(host.height, view.height)
+    private fun placeAt(target: PanelPosition) {
+        layoutParams.x = target.x
+        layoutParams.y = target.y
         scheduleMove()
     }
 
@@ -117,17 +111,19 @@ internal class PanelWindow(
         view.postOnAnimation(moveWindow)
     }
 
-    private fun hostSize(): Size {
+    private fun panelSize() = SizePx(view.width, view.height)
+
+    private fun hostSize(): SizePx {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val metrics = windowManager.currentWindowMetrics
-            val bars = metrics.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars())
-            return Size(
-                metrics.bounds.width() - bars.left - bars.right,
-                metrics.bounds.height() - bars.top - bars.bottom,
+            val lost = metrics.windowInsets.getInsetsIgnoringVisibility(insetsTheHostLosesTo())
+            return SizePx(
+                width = metrics.bounds.width() - lost.left - lost.right,
+                height = metrics.bounds.height() - lost.top - lost.bottom,
             )
         }
         val displayMetrics = context.resources.displayMetrics
-        return Size(displayMetrics.widthPixels, displayMetrics.heightPixels)
+        return SizePx(displayMetrics.widthPixels, displayMetrics.heightPixels)
     }
 
     private companion object {
@@ -139,8 +135,8 @@ internal class PanelWindow(
             x = (DEFAULT_END_MARGIN_DP * density).roundToInt(),
             y = (DEFAULT_TOP_MARGIN_DP * density).roundToInt(),
         )
+
+        @RequiresApi(Build.VERSION_CODES.R)
+        fun insetsTheHostLosesTo(): Int = WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
     }
 }
-
-internal fun Int.insideHost(hostSize: Int, panelSize: Int): Int =
-    coerceIn(0, (hostSize - panelSize).coerceAtLeast(0))
