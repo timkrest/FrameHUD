@@ -49,7 +49,7 @@ fun SessionScreen(
                 onReset = state::reset,
                 onShare = { state.share(activity) },
                 onSaveBaseline = state::saveBaseline,
-                onToggleCollecting = FrameHud::toggleEnabled,
+                onToggleCollecting = { if (FrameHud.config.enabled) FrameHud.disable() else FrameHud.enable() },
                 onMeasureDialog = state::showDialog,
                 onRetainTrace = state::retainTrace,
             )
@@ -59,7 +59,7 @@ fun SessionScreen(
                 title = "Frozen readings",
                 subtitle = "The panel holds the numbers on screen while collection carries on underneath.",
                 checked = FrameHud.isFrozen,
-                onCheckedChange = { FrameHud.toggleFreeze() },
+                onCheckedChange = FrameHud::setFrozen,
             )
         }
         item {

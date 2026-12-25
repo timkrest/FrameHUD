@@ -33,7 +33,7 @@ internal val GPU_UNAVAILABLE_LINE: String = metricColumns(LABEL_GPU, LABEL_GPU_N
 internal fun formatMetricLine(label: String, value: MetricValue): String {
     val now = formatColumn(value.currentMs)
     val average = formatColumn(value.averageMs)
-    val peak = value.peakMs ?: return metricColumns(label, now, average)
+    val peak = value.peakSinceResetMs ?: return metricColumns(label, now, average)
     return metricColumns(label, now, average, formatColumn(peak))
 }
 

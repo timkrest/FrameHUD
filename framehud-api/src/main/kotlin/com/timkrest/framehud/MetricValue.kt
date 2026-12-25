@@ -9,13 +9,13 @@ import androidx.compose.runtime.Immutable
 public data class MetricValue private constructor(
     val currentMs: Float,
     val averageMs: Float,
-    val peakMs: Float?,
+    val peakSinceResetMs: Float?,
 ) {
     public companion object {
         public val ZERO: MetricValue = of()
 
         @InternalFrameHudApi
-        public fun of(currentMs: Float = 0f, averageMs: Float = 0f, peakMs: Float? = null): MetricValue =
-            MetricValue(currentMs = currentMs, averageMs = averageMs, peakMs = peakMs)
+        public fun of(currentMs: Float = 0f, averageMs: Float = 0f, peakSinceResetMs: Float? = null): MetricValue =
+            MetricValue(currentMs = currentMs, averageMs = averageMs, peakSinceResetMs = peakSinceResetMs)
     }
 }

@@ -214,10 +214,6 @@ public object FrameHud {
         config = currentConfig.copy(enabled = false)
     }
 
-    public fun toggleEnabled() {
-        config = currentConfig.copy(enabled = !currentConfig.enabled)
-    }
-
     @AnyThread
     public fun reset() {
         setFrozen(false)
@@ -225,8 +221,11 @@ public object FrameHud {
     }
 
     @AnyThread
-    public fun toggleFreeze() {
-        synchronized(freezeLock) { setFrozen(!_isFrozen.value) }
+    public fun setFrozen(frozen: Boolean) {
+        synchronized(freezeLock) {
+            _isFrozen.value = frozen
+            engine.setFrozen(frozen)
+        }
     }
 
     @AnyThread
@@ -236,7 +235,7 @@ public object FrameHud {
     public suspend fun intervals(): List<IntervalReport> = engine.intervals().orEmpty()
 
     @AnyThread
-    public suspend fun screens(): List<IntervalReport> = engine.screens().orEmpty()
+    public suspend fun worstScreens(): List<IntervalReport> = engine.worstScreens().orEmpty()
 
     @AnyThread
     public suspend fun incidents(): List<Incident> = engine.incidents().orEmpty()
@@ -374,14 +373,6 @@ public object FrameHud {
                 file = { historyFile(application) },
                 run = { measuredRun(application, stats) },
             )
-        }
-    }
-
-    @AnyThread
-    private fun setFrozen(frozen: Boolean) {
-        synchronized(freezeLock) {
-            _isFrozen.value = frozen
-            engine.setFrozen(frozen)
         }
     }
 

@@ -28,15 +28,14 @@ public final class com/timkrest/framehud/FrameHud {
 	public final fun reset ()V
 	public final fun retainTrace ()V
 	public final fun saveBaseline (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun screens (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun sessionStats (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun setBaselineOverride (Lcom/timkrest/framehud/Baseline;)V
 	public final fun setConfig (Lcom/timkrest/framehud/FrameHudConfig;)V
 	public final fun setContext (Ljava/util/Map;)V
+	public final fun setFrozen (Z)V
 	public final fun setMark (Ljava/lang/String;)V
 	public final fun setScreen (Ljava/lang/String;)V
 	public final fun shareSession (Landroid/app/Activity;Lcom/timkrest/framehud/SessionExport;)V
-	public final fun toggleEnabled ()V
-	public final fun toggleFreeze ()V
+	public final fun worstScreens (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 

@@ -20,7 +20,7 @@ class PanelFormatterTest {
 
     @Test
     fun `metric rows align with the header`() {
-        val row = formatMetricLine(label = "layout", value = MetricValue.of(currentMs = 1.2f, averageMs = 3.4f, peakMs = 15.6f))
+        val row = formatMetricLine(label = "layout", value = MetricValue.of(currentMs = 1.2f, averageMs = 3.4f, peakSinceResetMs = 15.6f))
         assertEquals(CPU_COLUMNS_HEADER_LINE.length, row.length)
         assertEquals(CPU_COLUMNS_HEADER_LINE.length, GPU_UNAVAILABLE_LINE.length)
 
@@ -34,14 +34,14 @@ class PanelFormatterTest {
             listOf(LABEL_OTHER, LABEL_OVERRUN)
 
         labels.forEach { label ->
-            val row = formatMetricLine(label, MetricValue.of(currentMs = 1.2f, averageMs = 3.4f, peakMs = 15.6f))
+            val row = formatMetricLine(label, MetricValue.of(currentMs = 1.2f, averageMs = 3.4f, peakSinceResetMs = 15.6f))
             assertEquals(CPU_COLUMNS_HEADER_LINE.length, row.length, row)
         }
     }
 
     @Test
     fun `a long time drops its decimals`() {
-        val row = formatMetricLine(LABEL_TOTAL, MetricValue.of(currentMs = 1200.4f, averageMs = 987.6f, peakMs = 60_000f))
+        val row = formatMetricLine(LABEL_TOTAL, MetricValue.of(currentMs = 1200.4f, averageMs = 987.6f, peakSinceResetMs = 60_000f))
 
         assertEquals(CPU_COLUMNS_HEADER_LINE.length, row.length, row)
         assertTrue(row.contains(" 1200 "), row)
@@ -64,7 +64,7 @@ class PanelFormatterTest {
 
     @Test
     fun `a negative peak is still shown`() {
-        val row = formatMetricLine(label = "over", value = MetricValue.of(currentMs = -6.7f, averageMs = -5.2f, peakMs = -1.1f))
+        val row = formatMetricLine(label = "over", value = MetricValue.of(currentMs = -6.7f, averageMs = -5.2f, peakSinceResetMs = -1.1f))
         assertEquals(CPU_COLUMNS_HEADER_LINE.length, row.length)
         assertTrue(row.contains("-1.1"), row)
     }

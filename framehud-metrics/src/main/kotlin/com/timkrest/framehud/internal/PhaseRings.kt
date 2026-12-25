@@ -33,5 +33,5 @@ internal class PhaseRings(capacity: Int) {
 internal fun RingBuffer.toMetricValue(): MetricValue = MetricValue.of(
     currentMs = last(),
     averageMs = average(),
-    peakMs = peakSinceClear,
+    peakSinceResetMs = peakSinceClear,
 )

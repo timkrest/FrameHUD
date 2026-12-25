@@ -23,7 +23,7 @@ Such a build does not have to be debuggable. Collection, events, exports and the
 on a release-signed QA flavour. What stays behind `android:debuggable` is the `run-as` fallback
 [an export](#exporting-a-session) needs on a device with no external storage.
 
-Every number on the panel comes from the `StateFlow`s below and from `screens()`, so a build that
+Every number on the panel comes from the `StateFlow`s below and from `worstScreens()`, so a build that
 wants its own readout, in views or in its own telemetry, has everything it needs here.
 
 ## Configure
@@ -47,8 +47,8 @@ FrameHud.config = FrameHud.config.copy(metricsSampleWindowFrames = 240)
 | `keptRuns` | `0` | Runs kept in `framehud/history.json`, the run in progress included. Zero writes no file. |
 | `nameScreensByFragment` | `true` | Names a screen after the fragment on it instead of its activity. |
 
-`enable()`, `disable()` and `toggleEnabled()` are shortcuts for `enabled`: they switch collection,
-and the panel goes with it. To hide the panel alone, set `overlayMode = NONE`.
+`enable()` and `disable()` are shortcuts for `enabled`: they switch collection, and the panel goes
+with it. To hide the panel alone, set `overlayMode = NONE`.
 
 `config`, `screen`, `mark` and `context` are set on the main thread; elsewhere the setter throws
 `IllegalStateException`. Reading them works from any thread. A name that breaks
@@ -60,7 +60,8 @@ throws: `framehud-noop` takes anything.
 without the panel. A reading groups into
 `phases` (per-stage timings), `window` (fps, jank and p95 over the sampling window, and the budget
 the last frame was judged by), `session` (since the last reset) and `display` (refresh rate and the deadline
-the display hands out).
+the display hands out). `setFrozen(true)` holds these readings still while collection goes on under
+them, and `reset()` lets them go.
 
 `sessionStats()` and `intervals()` suspend until the metrics thread answers. The first covers the
 session since the last reset; the second adds every screen and every mark, each with the frame
@@ -287,7 +288,7 @@ dialog.setOnDismissListener { FrameHud.forgetWindow(dialog.window!!) }
 ```
 
 Its frames count towards the session and towards that screen, so it stands next to the activity
-screens in `screens()`, in both reports and in the baseline comparison. The live panel readings,
+screens in `worstScreens()`, in both reports and in the baseline comparison. The live panel readings,
 marks and jank events stay with the activity, because that is the window the panel draws over.
 While a window you handed over is itself the one in focus, its frames count on the focused screen.
 Hand the same window over under another name and its next frames count there.
@@ -309,7 +310,7 @@ cart                    90   2.2  13.4   0
 
 ```kotlin
 lifecycleScope.launch {
-    val worst = FrameHud.screens().firstOrNull() ?: return@launch
+    val worst = FrameHud.worstScreens().firstOrNull() ?: return@launch
     Log.w("app", "${worst.id.name} is the worst screen so far")
 }
 ```

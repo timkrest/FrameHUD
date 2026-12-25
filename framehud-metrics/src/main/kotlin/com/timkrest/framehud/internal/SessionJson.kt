@@ -86,7 +86,7 @@ internal fun SessionSnapshot.toJson(): String = buildJsonObject {
                     put("atMs", worst.triggeredAtEpochMs)
                     put("framesBeforeTrigger", worst.framesBeforeTrigger)
                     putObject("stats") { putIntervalStats(worst.stats) }
-                    putFrames(worst.frames)
+                    putFrames(worst.history)
                     putObject("memory") { putMemory(worst.memory) }
                     putObject("thermal") { putThermal(worst.thermal) }
                     putObject("process") { putProcess(worst.process) }
@@ -118,7 +118,7 @@ private fun JsonObjectScope.putWindow(metrics: PerformanceMetrics) {
             putPhaseAverages(window.lateFramePhases)
         }
     }
-    putFrames(window.frames)
+    putFrames(window.history)
 }
 
 private fun JsonObjectScope.putTrigger(trigger: FrameHudEvent.IncidentTrigger) {
@@ -313,6 +313,6 @@ private fun JsonObjectScope.putPhase(name: String, value: MetricValue?) {
     }
     putObject(name) {
         put("averageMs", value.averageMs)
-        put("peakSinceResetMs", value.peakMs)
+        put("peakSinceResetMs", value.peakSinceResetMs)
     }
 }

@@ -23,7 +23,7 @@ data class SessionReport(
         suspend fun read(): SessionReport = SessionReport(
             stats = FrameHud.sessionStats(),
             intervals = FrameHud.intervals(),
-            worstScreens = FrameHud.screens(),
+            worstScreens = FrameHud.worstScreens(),
             incidents = FrameHud.incidents(),
             comparison = FrameHud.compareWithBaseline(),
             pastRuns = FrameHud.history(),

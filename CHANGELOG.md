@@ -7,7 +7,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-Record the baseline again after this update: the old file is ignored.
+Record the baseline again after this update: the old `baseline.json` and `history.json` are ignored.
 
 ### Added
 
@@ -18,6 +18,7 @@ Record the baseline again after this update: the old file is ignored.
 - `FrameWindowStats.lateFrames` and `lateFramePhases`: how many frames of the window were late and
   where their time went.
 - `MemoryStats.recentBlockingGcPercent`: the share of the last five seconds spent in blocking GC.
+- `IntervalStats.lostTimeMsPerFrame` and `PhaseDelta.noiseMs`.
 
 ### Changed
 
@@ -45,20 +46,38 @@ Record the baseline again after this update: the old file is ignored.
   `framehud-noop` brings only the Kotlin stdlib 2.2.0, coroutines 1.6.4 and `androidx.annotation`
   1.2.0. `framehud-metrics` adds `androidx.activity` 1.7.0, `androidx.core` 1.12.0 and
   `androidx.tracing` 1.0.0 instead of the latest versions.
-- `FrameHud.show()`, `hide()` and `toggle()` are `enable()`, `disable()` and `toggleEnabled()`.
+- `FrameHud.show()` and `hide()` are `enable()` and `disable()`, `toggleFreeze()` is `setFrozen(Boolean)`,
+  and `screens()` is `worstScreens()`.
+- `MetricValue.peakMs` is `peakSinceResetMs`, and the frames of `FrameWindowStats` and `IncidentWindow`
+  are `history`.
+- `JankThresholds.maxLostTimeMs` is `maxLostTimeMsPerFrame` and judges the lost time spread over every
+  frame, so the limit does not depend on how long the test runs.
+- A screen or a mark with fewer than 20 frames no longer enters the baseline, and the figures of such a
+  sample are not judged, phases included. A phase is named as grown only past its noise.
+- `assertNoJank` and `compareWithBaseline` throw when the baseline cannot be read. The gate used to pass
+  as if there were none.
+- Calling `measureWindow` again with another name renames the window. It used to do nothing.
+- `FrameHudResetRule` clears before a test and no longer after it, which wiped the session before
+  `DetectJankAfterTestSuccess` could judge it.
+- The panel colors FPS against the rate the system asks of the app, so an app held at half the display
+  rate is no longer red.
+- The screens table of the panel shows names up to 20 characters and five-digit frame counts. A panel
+  taller than its window ends with `+N rows`.
 - The fields of `PhaseAverages` end in `Ms`, `JankDiagnosis.HEALTHY` is `NOT_MEASURED`,
   `MemoryStats.gcCount` and `gcTimeMs` are `blockingGcCount` and `blockingGcTimeMs`,
   `JankCause.Gc.timePercent` is `recentTimePercent`, and `BaselineEntry.runs` is `mostRuns`.
 - `BaselineEntry.get` takes the budget of the interval next to the metric.
 - An interval under 60 frames is too short to judge lost time, as it already was for jank percent.
 - `FrameHudCounter` asks for an opt-in to implement it.
-- The export schema is 9, the baseline schema is 4.
+- The export schema is 9, the baseline schema is 4, the history schema is 3.
 
 ### Removed
 
 - `FrameHudConfig.metricsThreadName`.
-- `BaselineEntry.of`, `MetricDelta.baseline` and `IntervalComparison.recordedRuns`. Build an entry from
-  `BaselineValues`, and read `baselineMedian`, `noise` and `baselineRuns` of the delta.
+- `FrameHud.toggle()`. Read `config.enabled` and call `enable()` or `disable()`.
+- `BaselineEntry.of`, `MetricDelta.baseline`, `IntervalComparison.recordedRuns` and
+  `IntervalComparison.gap`. Build an entry from `BaselineValues`, read `baselineMedian`, `noise` and
+  `baselineRuns` of the delta, and look a gap up in `uncompared`.
 
 ### Fixed
 
@@ -81,6 +100,12 @@ Record the baseline again after this update: the old file is ignored.
 - The panel fits the screen at a large font scale, and TalkBack reads its state and the names of its
   buttons.
 - On API 35 and later the panel's own redraws no longer count when the system picks a refresh rate.
+- An export made after `disable()` lost the temperature and the battery.
+- A recursive call counted once per level in the calls of a blocked main thread and hid the rest.
+- An incident no longer takes the reports dropped on the previous screen.
+- A reset while the app was in the background left the old GC share, and the memory readings were zero
+  until the next sample.
+- The screens table changed while the readings were frozen, and the first tap over it did nothing.
 
 ## [0.22.0] - 2026-12-23
 

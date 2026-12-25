@@ -100,7 +100,7 @@ internal class IncidentRecorder(
             trigger = pending.trigger,
             triggeredAtEpochMs = pending.triggeredAtEpochMs,
             stats = measured.statsLasting(durationMs = frames.durationMs()),
-            frames = frames.history(),
+            history = frames.history(),
             framesBeforeTrigger = frames.size - pending.framesAfterTrigger,
             memory = readings.memory,
             thermal = readings.thermal,

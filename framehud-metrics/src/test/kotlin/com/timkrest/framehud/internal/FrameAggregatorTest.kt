@@ -113,7 +113,7 @@ class FrameAggregatorTest {
 
         val overrun = aggregator.metrics.value.phases.overrun
         assertEquals(-6.667f, overrun.currentMs, TOLERANCE)
-        assertEquals(-6.667f, overrun.peakMs ?: 0f, TOLERANCE)
+        assertEquals(-6.667f, overrun.peakSinceResetMs ?: 0f, TOLERANCE)
     }
 
     @Test
@@ -288,7 +288,7 @@ class FrameAggregatorTest {
         advancePastThrottle()
         aggregator.addFrame(totalMs = 14f)
 
-        assertEquals(1, aggregator.metrics.value.window.frames.size)
+        assertEquals(1, aggregator.metrics.value.window.history.size)
         assertEquals(3, aggregator.sessionStats().frames)
     }
 
@@ -315,9 +315,9 @@ class FrameAggregatorTest {
         aggregator.restartScreen("Checkout")
 
         val metrics = aggregator.liveMetrics
-        assertEquals(0, metrics.window.frames.size)
+        assertEquals(0, metrics.window.history.size)
         assertEquals(0f, metrics.window.jankPercent, TOLERANCE)
-        assertEquals(40f, metrics.phases.total.peakMs ?: 0f, TOLERANCE)
+        assertEquals(40f, metrics.phases.total.peakSinceResetMs ?: 0f, TOLERANCE)
     }
 
     @Test
@@ -327,7 +327,7 @@ class FrameAggregatorTest {
 
         aggregator.updateConfig(FrameHudConfig(metricsSampleWindowFrames = 4))
 
-        assertEquals(40f, aggregator.metrics.value.phases.total.peakMs ?: 0f, TOLERANCE)
+        assertEquals(40f, aggregator.metrics.value.phases.total.peakSinceResetMs ?: 0f, TOLERANCE)
     }
 
     @Test
@@ -337,7 +337,7 @@ class FrameAggregatorTest {
 
         aggregator.updateConfig(FrameHudConfig(metricsSampleWindowFrames = 4))
 
-        assertEquals(0, aggregator.metrics.value.window.frames.size)
+        assertEquals(0, aggregator.metrics.value.window.history.size)
         assertEquals(0, aggregator.metrics.value.window.fps)
     }
 
@@ -350,7 +350,7 @@ class FrameAggregatorTest {
 
         assertEquals(PerformanceMetrics.EMPTY, aggregator.metrics.value)
         assertEquals(0, aggregator.sessionStats().frames)
-        assertNull(aggregator.metrics.value.phases.total.peakMs)
+        assertNull(aggregator.metrics.value.phases.total.peakSinceResetMs)
     }
 
     @Test
@@ -429,7 +429,7 @@ class FrameAggregatorTest {
         aggregator.addFrame(totalMs = 400f, screen = "promo")
         aggregator.addFrame(totalMs = 20f)
 
-        val frames = aggregator.incidents().single().worst.frames
+        val frames = aggregator.incidents().single().worst.history
         assertContentEquals(listOf(10f, 20f), List(frames.size) { frames.totalMsAt(it) })
     }
 
@@ -442,7 +442,7 @@ class FrameAggregatorTest {
         advancePastThrottle()
         aggregator.addFrame(totalMs = 10f)
 
-        assertEquals(2, aggregator.metrics.value.window.frames.size)
+        assertEquals(2, aggregator.metrics.value.window.history.size)
         assertEquals(10f, aggregator.metrics.value.window.worstFrameMs, TOLERANCE)
     }
 
@@ -493,7 +493,7 @@ class FrameAggregatorTest {
 
         assertEquals(0, aggregator.takeFrozenFrames())
         assertEquals(emptyList(), aggregator.worstFrames())
-        assertEquals(0, aggregator.refreshMetricsIgnoringThrottle().window.frames.size)
+        assertEquals(0, aggregator.refreshMetricsIgnoringThrottle().window.history.size)
     }
 
     @Test
@@ -686,7 +686,7 @@ class FrameAggregatorTest {
         aggregator.reset()
 
         assertEquals(8f, aggregator.metrics.value.window.frameBudgetMs, TOLERANCE)
-        assertEquals(0, aggregator.metrics.value.window.frames.size)
+        assertEquals(0, aggregator.metrics.value.window.history.size)
     }
 
     @Test

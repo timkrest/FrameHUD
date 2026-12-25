@@ -14,7 +14,7 @@ public data class FrameWindowStats private constructor(
     val worstFrameMs: Float,
     val frameBudgetMs: Float,
     val lateFramePhases: PhaseAverages,
-    val frames: FrameHistory,
+    val history: FrameHistory,
 ) {
     init {
         require(frameBudgetMs > 0f) { "frameBudgetMs must be positive, was $frameBudgetMs" }
@@ -32,7 +32,7 @@ public data class FrameWindowStats private constructor(
             worstFrameMs: Float = 0f,
             frameBudgetMs: Float = DisplayInfo.DEFAULT.frameBudgetMs,
             lateFramePhases: PhaseAverages = PhaseAverages.EMPTY,
-            frames: FrameHistory = FrameHistory.EMPTY,
+            history: FrameHistory = FrameHistory.EMPTY,
         ): FrameWindowStats = FrameWindowStats(
             fps = fps,
             lateFrames = lateFrames,
@@ -41,7 +41,7 @@ public data class FrameWindowStats private constructor(
             worstFrameMs = worstFrameMs,
             frameBudgetMs = frameBudgetMs,
             lateFramePhases = lateFramePhases,
-            frames = frames,
+            history = history,
         )
     }
 }

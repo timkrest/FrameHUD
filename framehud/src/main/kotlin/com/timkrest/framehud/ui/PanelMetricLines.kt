@@ -78,8 +78,8 @@ private class MetricRows(metrics: PerformanceMetrics, private val isEmulator: Bo
 }
 
 private fun FrameWindowStats.averageBudgetMs(): Float {
-    if (frames.size == 0) return frameBudgetMs
-    return ((0 until frames.size).sumOf { frames.budgetMsAt(it).toDouble() } / frames.size).toFloat()
+    if (history.size == 0) return frameBudgetMs
+    return ((0 until history.size).sumOf { history.budgetMsAt(it).toDouble() } / history.size).toFloat()
 }
 
 private fun sessionRows(readings: PanelReadings): List<PanelLine> =

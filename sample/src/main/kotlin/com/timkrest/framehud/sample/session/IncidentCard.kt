@@ -17,7 +17,7 @@ fun IncidentCard(incident: Incident) {
 
     SampleCard(title = worst.trigger.summary) {
         SampleLine(label = "occurrences", value = incident.occurrences.toString())
-        SampleLine(label = "frames kept", value = worst.frames.size.toString())
+        SampleLine(label = "frames kept", value = worst.history.size.toString())
         SampleLine(label = "cpu", value = formatOrMissing(worst.process.cpuPercent, ::formatPercent))
         SampleLine(label = "heap", value = "${worst.memory.usedHeapMb} MB")
         SampleLine(label = "thermal", value = worst.thermal.level.readable())

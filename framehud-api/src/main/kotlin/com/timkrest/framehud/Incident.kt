@@ -34,7 +34,7 @@ public data class IncidentWindow private constructor(
     val trigger: FrameHudEvent.IncidentTrigger,
     val triggeredAtEpochMs: Long,
     val stats: IntervalStats,
-    val frames: FrameHistory,
+    val history: FrameHistory,
     val framesBeforeTrigger: Int,
     val memory: MemoryStats,
     val thermal: ThermalStats,
@@ -43,8 +43,8 @@ public data class IncidentWindow private constructor(
     val mainThreadBlock: MainThreadBlock,
 ) {
     init {
-        require(framesBeforeTrigger in 0..frames.size) {
-            "framesBeforeTrigger must fall within the ${frames.size} frame(s), was $framesBeforeTrigger"
+        require(framesBeforeTrigger in 0..history.size) {
+            "framesBeforeTrigger must fall within the ${history.size} frame(s), was $framesBeforeTrigger"
         }
     }
 
@@ -54,7 +54,7 @@ public data class IncidentWindow private constructor(
             trigger: FrameHudEvent.IncidentTrigger,
             triggeredAtEpochMs: Long,
             stats: IntervalStats,
-            frames: FrameHistory,
+            history: FrameHistory,
             framesBeforeTrigger: Int,
             memory: MemoryStats,
             thermal: ThermalStats,
@@ -65,7 +65,7 @@ public data class IncidentWindow private constructor(
             trigger = trigger,
             triggeredAtEpochMs = triggeredAtEpochMs,
             stats = stats,
-            frames = frames,
+            history = history,
             framesBeforeTrigger = framesBeforeTrigger,
             memory = memory,
             thermal = thermal,

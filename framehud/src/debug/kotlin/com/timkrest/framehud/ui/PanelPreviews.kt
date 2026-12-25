@@ -123,7 +123,7 @@ private val PREVIEW_METRICS = PerformanceMetrics.of(
         jankPercent = 33.3f,
         p95FrameMs = 23f,
         worstFrameMs = 57f,
-        frames = previewHistory(),
+        history = previewHistory(),
     ),
 )
 

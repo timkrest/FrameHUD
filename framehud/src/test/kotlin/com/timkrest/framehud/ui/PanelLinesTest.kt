@@ -144,7 +144,7 @@ class PanelLinesTest {
             phases = FramePhases.of(total = MetricValue.of(averageMs = 10f)),
             window = FrameWindowStats.of(
                 frameBudgetMs = 8.3f,
-                frames = FrameHistory.of(
+                history = FrameHistory.of(
                     totalsMs = floatArrayOf(11f, 11f, 8f),
                     budgetsMs = floatArrayOf(16.7f, 16.7f, 8.3f),
                 ),

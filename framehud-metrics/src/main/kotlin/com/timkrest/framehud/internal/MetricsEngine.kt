@@ -347,7 +347,7 @@ internal class MetricsEngine(
     suspend fun incidents(): List<Incident>? = readAtBoundary { aggregator.incidents() }
 
     @AnyThread
-    suspend fun screens(): List<IntervalReport>? = readAtBoundary { atNs -> aggregator.intervals(atNs).worstScreensFirst() }
+    suspend fun worstScreens(): List<IntervalReport>? = readAtBoundary { atNs -> aggregator.intervals(atNs).worstScreensFirst() }
 
     @AnyThread
     suspend fun exportStats(): ExportStats? = readAtBoundary { atNs ->

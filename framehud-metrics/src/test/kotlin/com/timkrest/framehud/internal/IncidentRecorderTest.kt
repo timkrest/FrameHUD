@@ -39,7 +39,7 @@ class IncidentRecorderTest {
         val worst = recorder.incidents().single().worst
         assertEquals(1_700_000_000_000L, worst.triggeredAtEpochMs)
         assertEquals(2, worst.framesBeforeTrigger)
-        assertContentEquals(listOf(10f, 12f, 800f, 14f), worst.frames.totals())
+        assertContentEquals(listOf(10f, 12f, 800f, 14f), worst.history.totals())
     }
 
     @Test
@@ -49,7 +49,7 @@ class IncidentRecorderTest {
         addFrames(7f, 8f)
 
         val worst = recorder.incidents().single().worst
-        assertContentEquals(listOf(3f, 4f, 5f, 6f, 7f, 8f), worst.frames.totals())
+        assertContentEquals(listOf(3f, 4f, 5f, 6f, 7f, 8f), worst.history.totals())
         assertEquals(4, worst.framesBeforeTrigger)
     }
 
@@ -90,11 +90,11 @@ class IncidentRecorderTest {
         addFrames(10f)
         arm()
 
-        assertContentEquals(listOf(10f), recorder.incidents().single().worst.frames.totals())
+        assertContentEquals(listOf(10f), recorder.incidents().single().worst.history.totals())
         addFrames(800f, 14f)
 
         val incident = recorder.incidents().single()
-        assertContentEquals(listOf(10f, 800f, 14f), incident.worst.frames.totals())
+        assertContentEquals(listOf(10f, 800f, 14f), incident.worst.history.totals())
         assertEquals(1, incident.occurrences)
     }
 
@@ -105,7 +105,7 @@ class IncidentRecorderTest {
         addFrames(14f)
         arm()
 
-        assertContentEquals(listOf(14f), recorder.incidents().single().worst.frames.totals())
+        assertContentEquals(listOf(14f), recorder.incidents().single().worst.history.totals())
     }
 
     @Test
@@ -233,7 +233,7 @@ class IncidentRecorderTest {
         recorder.endScreen()
 
         val worst = recorder.incidents().single().worst
-        assertContentEquals(listOf(10f, 800f), worst.frames.totals())
+        assertContentEquals(listOf(10f, 800f), worst.history.totals())
         assertEquals(1, worst.framesBeforeTrigger)
     }
 

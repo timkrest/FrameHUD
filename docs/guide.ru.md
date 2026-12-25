@@ -23,7 +23,7 @@ qaImplementation("com.timkrest:framehud-metrics:0.22.0")
 QA-флейворе с релизной подписью. За `android:debuggable` остаётся запасной путь через `run-as`,
 который нужен [экспорту](#экспорт-сессии) на устройстве без внешнего хранилища.
 
-Все числа на панели берутся из описанных ниже `StateFlow` и из `screens()`, так что сборка со своим
+Все числа на панели берутся из описанных ниже `StateFlow` и из `worstScreens()`, так что сборка со своим
 выводом во вьюхах или своей телеметрией берёт всё отсюда.
 
 ## Настройка
@@ -47,8 +47,8 @@ FrameHud.config = FrameHud.config.copy(metricsSampleWindowFrames = 240)
 | `keptRuns` | `0` | Сколько прогонов держать в `framehud/history.json`, считая текущий. Ноль не пишет файла. |
 | `nameScreensByFragment` | `true` | Называет экран по фрагменту на нём, а не по activity. |
 
-`enable()`, `disable()` и `toggleEnabled()` - сокращения для `enabled`: они включают и выключают сбор, а
-панель следует за ним. Чтобы убрать только панель, поставьте `overlayMode = NONE`.
+`enable()` и `disable()` - сокращения для `enabled`: они включают и выключают сбор, а панель следует
+за ним. Чтобы убрать только панель, поставьте `overlayMode = NONE`.
 
 `config`, `screen`, `mark` и `context` задаются на main thread, в другом потоке сеттер бросает
 `IllegalStateException`. Читать их можно из любого потока. Имя, нарушающее
@@ -60,6 +60,7 @@ FrameHud.config = FrameHud.config.copy(metricsSampleWindowFrames = 240)
 панели. Показание разложено на `phases`
 (тайминги по стадиям), `window` (fps, jank и p95 по окну выборки и бюджет последнего кадра),
 `session` (с последнего сброса) и `display` (герцовка и дедлайн, который выдаёт дисплей).
+`setFrozen(true)` останавливает эти показания, пока сбор под ними идет дальше, а `reset()` их отпускает.
 
 `sessionStats()` и `intervals()` приостанавливают вызов, пока не ответит поток метрик. Первая даёт
 сессию с последнего сброса, вторая добавляет каждый экран и каждую метку вместе с бюджетом кадра,
@@ -285,7 +286,7 @@ dialog.setOnShowListener { FrameHud.measureWindow(dialog.window!!, "checkout/pro
 dialog.setOnDismissListener { FrameHud.forgetWindow(dialog.window!!) }
 ```
 
-Его кадры идут в сессию и в этот экран, поэтому он встаёт рядом с экранами активити в `screens()`,
+Его кадры идут в сессию и в этот экран, поэтому он встаёт рядом с экранами активити в `worstScreens()`,
 в обоих отчётах и в сравнении с базлайном. Живые показания панели, метки и события о jank
 остаются за активити — панель рисуется поверх именно его окна. Пока переданное окно само в фокусе,
 его кадры идут в экран в фокусе. Передайте то же окно под другим именем, и следующие кадры пойдут
@@ -307,7 +308,7 @@ cart                    90   2.2  13.4   0
 
 ```kotlin
 lifecycleScope.launch {
-    val worst = FrameHud.screens().firstOrNull() ?: return@launch
+    val worst = FrameHud.worstScreens().firstOrNull() ?: return@launch
     Log.w("app", "самый плохой экран пока что — ${worst.id.name}")
 }
 ```

@@ -160,7 +160,7 @@ private fun HtmlScope.phases(measured: ExportStats) = with(measured) {
 }
 
 private fun TableScope.phaseRow(measured: ExportStats, phase: FramePhase) =
-    phaseRow(measured, phase.label(), measured.metrics.phases[phase]?.peakMs) { it[phase] }
+    phaseRow(measured, phase.label(), measured.metrics.phases[phase]?.peakSinceResetMs) { it[phase] }
 
 private fun TableScope.phaseRow(
     measured: ExportStats,
@@ -221,16 +221,16 @@ private fun PhaseAverages.boundBy(): String =
 
 private fun HtmlScope.frameWindow(window: FrameWindowStats) {
     section("Frame window") {
-        if (window.frames.size == 0) {
+        if (window.history.size == 0) {
             meta("No frames in the window.")
             return@section
         }
         meta(
-            "Last ${window.frames.size} frames: p95 ${formatMs(window.p95FrameMs)} · " +
+            "Last ${window.history.size} frames: p95 ${formatMs(window.p95FrameMs)} · " +
                 "worst ${formatMs(window.worstFrameMs)} · red bars ran past their budget. " +
                 "${window.fps} frames in the last second.",
         )
-        markup(frameChart(history = window.frames, label = "Recent frame durations"))
+        markup(frameChart(history = window.history, label = "Recent frame durations"))
     }
 }
 
@@ -242,7 +242,7 @@ private fun HtmlScope.incidents(snapshot: SessionSnapshot) = with(snapshot) {
             meta(incidentDetails(incident.worst))
             markup(
                 frameChart(
-                    history = incident.worst.frames,
+                    history = incident.worst.history,
                     label = "Frames around the incident",
                     framesBeforeTrigger = incident.worst.framesBeforeTrigger,
                 ),

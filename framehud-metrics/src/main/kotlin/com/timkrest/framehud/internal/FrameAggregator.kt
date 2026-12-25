@@ -226,7 +226,7 @@ internal class FrameAggregator(
                 worstFrameMs = frameWindow.worstTotalMs(),
                 frameBudgetMs = judgedBudgetMs,
                 lateFramePhases = frameWindow.lateFramePhases(),
-                frames = history,
+                history = history,
             ),
             session = accumulators.sessionStats(nowNs),
             display = display,

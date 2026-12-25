@@ -76,8 +76,6 @@ public object FrameHud {
 
     public fun disable(): Unit = Unit
 
-    public fun toggleEnabled(): Unit = Unit
-
     @AnyThread
     public fun reportUsable(): Unit = Unit
 
@@ -88,7 +86,7 @@ public object FrameHud {
     public fun reset(): Unit = Unit
 
     @AnyThread
-    public fun toggleFreeze(): Unit = Unit
+    public fun setFrozen(frozen: Boolean): Unit = Unit
 
     @AnyThread
     public suspend fun sessionStats(): IntervalStats = IntervalStats.EMPTY
@@ -97,7 +95,7 @@ public object FrameHud {
     public suspend fun intervals(): List<IntervalReport> = emptyList()
 
     @AnyThread
-    public suspend fun screens(): List<IntervalReport> = emptyList()
+    public suspend fun worstScreens(): List<IntervalReport> = emptyList()
 
     @AnyThread
     public suspend fun incidents(): List<Incident> = emptyList()

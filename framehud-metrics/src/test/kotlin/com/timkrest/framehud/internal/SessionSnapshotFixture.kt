@@ -93,7 +93,7 @@ internal fun incidentFixture(
         trigger = trigger,
         triggeredAtEpochMs = TAKEN_AT_EPOCH_MS,
         stats = stats,
-        frames = frames,
+        history = frames,
         framesBeforeTrigger = framesBeforeTrigger,
         memory = MemoryStats.EMPTY,
         thermal = ThermalStats.EMPTY,
@@ -109,7 +109,7 @@ internal fun windowOf(totalsMs: FloatArray, budgetsMs: FloatArray) = FrameWindow
     p95FrameMs = totalsMs.max(),
     worstFrameMs = totalsMs.max(),
     frameBudgetMs = budgetsMs.last(),
-    frames = FrameHistory.of(totalsMs = totalsMs, budgetsMs = budgetsMs),
+    history = FrameHistory.of(totalsMs = totalsMs, budgetsMs = budgetsMs),
 )
 
 internal const val TAKEN_AT_EPOCH_MS = 1_700_000_000_000L

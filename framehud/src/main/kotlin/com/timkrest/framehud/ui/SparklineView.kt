@@ -39,7 +39,7 @@ internal class SparklineView(context: Context) : View(context) {
     }
 
     fun show(window: FrameWindowStats) {
-        history = window.frames
+        history = window.history
         frameBudgetMs = window.frameBudgetMs
         invalidate()
     }

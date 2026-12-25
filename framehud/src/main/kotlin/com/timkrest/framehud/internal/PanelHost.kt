@@ -56,7 +56,7 @@ internal class PanelHost(private val application: Application) : FrameHudPanel {
 
     private val view = MutableStateFlow(PanelView.METRICS)
 
-    private val screens = ScreensPerMetrics(FrameHud::screens)
+    private val screens = ScreensPerMetrics(FrameHud::worstScreens)
 
     private val refreshIntervalMs = MutableStateFlow(FrameHud.config.metricsThrottleIntervalMs)
 
@@ -167,7 +167,7 @@ internal class PanelHost(private val application: Application) : FrameHudPanel {
     private fun panelActions(offersPermission: Boolean) = PanelActions(
         showNextDetail = { detail.value = detail.value.next(view.value) },
         toggleView = { view.value = view.value.next() },
-        toggleFrozen = FrameHud::toggleFreeze,
+        toggleFrozen = { FrameHud.setFrozen(!FrameHud.isFrozen.value) },
         reset = FrameHud::reset,
         requestOverlayPermission = if (offersPermission) ::requestOverlayPermission else null,
     )
