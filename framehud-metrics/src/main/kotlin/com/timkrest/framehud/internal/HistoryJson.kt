@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.timkrest.framehud.internal
 
-import com.timkrest.framehud.IntervalReport
 import com.timkrest.framehud.RecordedRun
 
 internal const val HISTORY_SCHEMA_VERSION = 2
@@ -39,13 +38,7 @@ private fun JsonObjectScope.putRun(stored: StoredRun) {
     put(APP_VERSION_CODE, run.appVersionCode)
     putObject(ENVIRONMENT) { putEnvironment(run.environment) }
     putArray(INTERVALS) {
-        for (report in run.intervals) {
-            addObject {
-                put(INTERVAL, report.id.key())
-                report.frameBudgetMs?.let { put(FRAME_BUDGET_MS, it) }
-                putIntervalStats(report.stats)
-            }
-        }
+        for (report in run.intervals) addObject { putIntervalReport(report) }
     }
     run.exit?.let { exit -> putObject(EXIT) { putProcessExit(exit) } }
 }
@@ -58,24 +51,13 @@ private fun JsonValue.run(): StoredRun? = readOrNull {
         environment = obj(ENVIRONMENT)?.environment() ?: return@readOrNull null,
         appVersionName = string(APP_VERSION_NAME),
         appVersionCode = long(APP_VERSION_CODE) ?: return@readOrNull null,
-        intervals = listed.items.map { it.report() ?: return@readOrNull null },
+        intervals = listed.items.map { it.intervalReport() ?: return@readOrNull null },
         exit = when (val exit = member(EXIT)) {
             null -> null
             else -> exit.processExit() ?: return@readOrNull null
         },
     )
     StoredRun(runId, run)
-}
-
-private fun JsonValue.report(): IntervalReport? = readOrNull {
-    IntervalReport.of(
-        id = string(INTERVAL)?.let(::intervalId) ?: return@readOrNull null,
-        stats = intervalStats() ?: return@readOrNull null,
-        frameBudgetMs = when (member(FRAME_BUDGET_MS)) {
-            null -> null
-            else -> float(FRAME_BUDGET_MS) ?: return@readOrNull null
-        },
-    )
 }
 
 private const val SCHEMA = "schema"
@@ -86,6 +68,4 @@ private const val APP_VERSION_NAME = "appVersionName"
 private const val APP_VERSION_CODE = "appVersionCode"
 private const val ENVIRONMENT = "environment"
 private const val INTERVALS = "intervals"
-private const val INTERVAL = "interval"
-private const val FRAME_BUDGET_MS = "frameBudgetMs"
 private const val EXIT = "exit"

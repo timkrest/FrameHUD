@@ -21,6 +21,7 @@ import com.timkrest.framehud.IntervalReport
 import com.timkrest.framehud.IntervalStats
 import com.timkrest.framehud.MainThreadBlock
 import com.timkrest.framehud.MemoryStats
+import com.timkrest.framehud.PerformanceMetrics
 import com.timkrest.framehud.PhaseAverages
 import com.timkrest.framehud.ProcessStats
 import com.timkrest.framehud.ThermalStats
@@ -52,23 +53,27 @@ internal fun sessionSnapshotFixture(
     environment = RECORDED_ENVIRONMENT,
     isEnabled = true,
     isFrozen = false,
-    screenName = screenName,
-    mark = mark,
-    context = context,
-    session = session,
-    screen = screen,
-    intervals = intervals,
     baseline = baseline,
-    phases = phases,
-    window = window,
-    display = DisplayInfo.of(refreshRateHz = 60f, frameBudgetMs = 16.6f),
-    memory = MemoryStats.EMPTY,
-    thermal = ThermalStats.EMPTY,
-    process = process,
-    counters = counters,
-    worstFrames = worstFrames,
-    incidents = incidents,
-    flightRecording = flightRecording,
+    measured = ExportStats(
+        session = session,
+        screen = screen,
+        intervals = intervals,
+        metrics = PerformanceMetrics.of(
+            phases = phases,
+            window = window,
+            display = DisplayInfo.of(refreshRateHz = 60f, frameBudgetMs = 16.6f),
+        ),
+        memory = MemoryStats.EMPTY,
+        thermal = ThermalStats.EMPTY,
+        process = process,
+        counters = counters,
+        worstFrames = worstFrames,
+        incidents = incidents,
+        screenName = screenName,
+        mark = mark,
+        context = context,
+        flightRecording = flightRecording,
+    ),
 )
 
 internal fun incidentFixture(

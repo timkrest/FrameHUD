@@ -4,16 +4,6 @@ package com.timkrest.framehud.internal
 
 import com.timkrest.framehud.BaselineComparison
 import com.timkrest.framehud.BaselineEnvironment
-import com.timkrest.framehud.CounterReading
-import com.timkrest.framehud.DisplayInfo
-import com.timkrest.framehud.FramePhases
-import com.timkrest.framehud.FrameWindowStats
-import com.timkrest.framehud.Incident
-import com.timkrest.framehud.IntervalReport
-import com.timkrest.framehud.IntervalStats
-import com.timkrest.framehud.MemoryStats
-import com.timkrest.framehud.ProcessStats
-import com.timkrest.framehud.ThermalStats
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -30,23 +20,8 @@ internal class SessionSnapshot(
     val environment: BaselineEnvironment,
     val isEnabled: Boolean,
     val isFrozen: Boolean,
-    val screenName: String?,
-    val mark: String?,
-    val context: Map<String, String>,
-    val session: IntervalStats,
-    val screen: IntervalStats,
-    val intervals: List<IntervalReport>,
     val baseline: BaselineComparison,
-    val phases: FramePhases,
-    val window: FrameWindowStats,
-    val display: DisplayInfo,
-    val memory: MemoryStats,
-    val thermal: ThermalStats,
-    val process: ProcessStats,
-    val counters: List<CounterReading>,
-    val worstFrames: List<WorstFrames.Frame>,
-    val incidents: List<Incident>,
-    val flightRecording: FlightRecording?,
+    val measured: ExportStats,
 ) {
 
     fun frameEndEpochMs(endNs: Long): Long = takenAtEpochMs - (takenAtNs - endNs) / NS_PER_MS_LONG

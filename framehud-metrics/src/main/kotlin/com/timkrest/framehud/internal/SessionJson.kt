@@ -13,6 +13,7 @@ import com.timkrest.framehud.JankDiagnosis
 import com.timkrest.framehud.MainThreadBlock
 import com.timkrest.framehud.MemoryStats
 import com.timkrest.framehud.MetricValue
+import com.timkrest.framehud.PerformanceMetrics
 import com.timkrest.framehud.ProcessStats
 import com.timkrest.framehud.ThermalStats
 
@@ -30,67 +31,34 @@ internal fun SessionSnapshot.toJson(): String = buildJsonObject {
     }
     putObject("device") { putEnvironment(environment) }
     putObject("display") {
-        put("refreshRateHz", display.refreshRateHz)
-        put("frameBudgetMs", display.frameBudgetMs)
+        put("refreshRateHz", measured.metrics.display.refreshRateHz)
+        put("frameBudgetMs", measured.metrics.display.frameBudgetMs)
     }
     putObject("measurement") {
         put("enabled", isEnabled)
         put("frozen", isFrozen)
-        put("screen", screenName)
-        put("mark", mark)
-        putObject("context") { putContext(context) }
+        put("screen", measured.screenName)
+        put("mark", measured.mark)
+        putObject("context") { putContext(measured.context) }
     }
-    putPerfetto(flightRecording)
+    putPerfetto(measured.flightRecording)
     putObject("session") {
-        sessionBudgetMs()?.let { put("frameBudgetMs", it) }
-        putIntervalStats(session)
+        measured.sessionBudgetMs()?.let { put("frameBudgetMs", it) }
+        putIntervalStats(measured.session)
     }
     putObject("screen") {
-        put("name", screenName)
-        putIntervalStats(screen)
+        put("name", measured.screenName)
+        putIntervalStats(measured.screen)
     }
     putArray("intervals") {
-        for (interval in intervals) {
-            if (interval.id == IntervalId.Session) continue
-            addObject {
-                put("interval", interval.id.key())
-                interval.frameBudgetMs?.let { put("frameBudgetMs", it) }
-                putIntervalStats(interval.stats)
-            }
+        for (interval in measured.intervals) {
+            if (interval.id != IntervalId.Session) addObject { putIntervalReport(interval) }
         }
     }
     putBaseline(baseline)
-    putObject("window") {
-        put("fps", window.fps)
-        put("lateFrames", window.lateFrames)
-        put("jankPercent", window.jankPercent)
-        put("p95FrameMs", window.p95FrameMs)
-        put("worstFrameMs", window.worstFrameMs)
-        put("frameBudgetMs", window.frameBudgetMs)
-        putObject("phases") {
-            put("bottleneckStage", phases.bottleneckStage.name)
-            putPhase("unknownDelay", phases.unknownDelay)
-            putPhase("input", phases.input)
-            putPhase("animation", phases.animation)
-            putPhase("layout", phases.layout)
-            putPhase("draw", phases.draw)
-            putPhase("sync", phases.sync)
-            putPhase("commandIssue", phases.commandIssue)
-            putPhase("swapBuffers", phases.swapBuffers)
-            putPhase("gpu", phases.gpu)
-            putPhase("total", phases.total)
-            putPhase("overrun", phases.overrun)
-        }
-        if (window.lateFrames > 0) {
-            putObject("lateFramePhases") {
-                put("culprit", window.lateFramePhases.culprit.name)
-                putPhaseAverages(window.lateFramePhases)
-            }
-        }
-        putFrames(window.frames)
-    }
+    putObject("window") { putWindow(measured.metrics) }
     putArray("worstFrames") {
-        for (frame in worstFrames) {
+        for (frame in measured.worstFrames) {
             val endedAtEpochMs = frameEndEpochMs(frame.endNs)
             addObject {
                 put("totalMs", frame.totalMs)
@@ -99,12 +67,12 @@ internal fun SessionSnapshot.toJson(): String = buildJsonObject {
             }
         }
     }
-    putObject("memory") { putMemory(memory) }
-    putObject("thermal") { putThermal(thermal) }
-    putObject("process") { putProcess(process) }
-    putCounters(counters)
+    putObject("memory") { putMemory(measured.memory) }
+    putObject("thermal") { putThermal(measured.thermal) }
+    putObject("process") { putProcess(measured.process) }
+    putCounters(measured.counters)
     putArray("incidents") {
-        for (incident in incidents) {
+        for (incident in measured.incidents) {
             val worst = incident.worst
             addObject {
                 put("occurrences", incident.occurrences)
@@ -128,6 +96,38 @@ internal fun SessionSnapshot.toJson(): String = buildJsonObject {
             }
         }
     }
+}
+
+private fun JsonObjectScope.putWindow(metrics: PerformanceMetrics) {
+    val window = metrics.window
+    val phases = metrics.phases
+    put("fps", window.fps)
+    put("lateFrames", window.lateFrames)
+    put("jankPercent", window.jankPercent)
+    put("p95FrameMs", window.p95FrameMs)
+    put("worstFrameMs", window.worstFrameMs)
+    put("frameBudgetMs", window.frameBudgetMs)
+    putObject("phases") {
+        put("bottleneckStage", phases.bottleneckStage.name)
+        putPhase("unknownDelay", phases.unknownDelay)
+        putPhase("input", phases.input)
+        putPhase("animation", phases.animation)
+        putPhase("layout", phases.layout)
+        putPhase("draw", phases.draw)
+        putPhase("sync", phases.sync)
+        putPhase("commandIssue", phases.commandIssue)
+        putPhase("swapBuffers", phases.swapBuffers)
+        putPhase("gpu", phases.gpu)
+        putPhase("total", phases.total)
+        putPhase("overrun", phases.overrun)
+    }
+    if (window.lateFrames > 0) {
+        putObject("lateFramePhases") {
+            put("culprit", window.lateFramePhases.culprit.name)
+            putPhaseAverages(window.lateFramePhases)
+        }
+    }
+    putFrames(window.frames)
 }
 
 private fun JsonObjectScope.putTrigger(trigger: FrameHudEvent.IncidentTrigger) {
@@ -257,7 +257,7 @@ private fun JsonObjectScope.putProcess(process: ProcessStats) {
     put("peakOpenFiles", process.peakOpenFiles)
 }
 
-private fun SessionSnapshot.sessionBudgetMs(): Float? =
+private fun ExportStats.sessionBudgetMs(): Float? =
     intervals.firstOrNull { it.id == IntervalId.Session }?.frameBudgetMs
 
 private fun JsonObjectScope.putBaseline(comparison: BaselineComparison) {
