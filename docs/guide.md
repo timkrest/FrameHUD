@@ -575,9 +575,10 @@ FrameHud.config = FrameHud.config.copy(keptRuns = 10)
 ```
 
 A run is everything measured since the process started, or since the last reset. It is written when
-the app leaves the foreground, that is when its last started activity stops. Moving between
-activities and rotating write nothing. A run still going rewrites its own record rather than adding
-one. A run killed while it is showing holds what it had when the app last left the foreground.
+the app leaves the foreground, that is when its last started activity stops. Moving to another
+activity writes it too: the first time at once, then at most once every 30 seconds. Rotating writes
+nothing. A run still going rewrites its own record rather than adding one. A run killed while it is
+showing holds what it had at the last write.
 
 ```kotlin
 lifecycleScope.launch {
@@ -598,8 +599,8 @@ that moment. FrameHUD leaves those two with the system as they change, through
 `setProcessStateSummary`, and the system hands them back once the process is gone, so the exit lands
 on the run when a later process reads the history and writes it back to the file. The system keeps
 one such summary per process: an app that leaves its own there loses it while runs are kept. A
-process that ended in the background has no screen, and a run killed before it first left the
-foreground has no record to carry its exit. The summary holds 128 bytes: a mark that does not fit is
+process that ended in the background has no screen, and a run killed on its first activity,
+before any write, has no record to carry its exit. The summary holds 128 bytes: a mark that does not fit is
 left out first, then the screen.
 
 An ANR also keeps `mainThreadStack`: the main thread's frames from the trace the system dumped, top
@@ -741,7 +742,7 @@ A rule that opens a mark belongs inside this one, because ending a mark reaches 
 - **Fragment screens are called `a` or `b`.** R8 renamed them, see the keep rule in
   [Naming screens](#naming-screens)
 - **`history()` is empty.** `keptRuns` is 0 unless set, and the run in progress is never in it
-- **`exit` is null.** Below API 30, or the run was killed before it first left the foreground
+- **`exit` is null.** Below API 30, or the run was killed before its first write
 - **The jank gate says no frames were collected.** The test drew nothing while the rule watched
 
 ## Overlay permission

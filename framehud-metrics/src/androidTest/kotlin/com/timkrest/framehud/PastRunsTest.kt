@@ -58,6 +58,7 @@ class PastRunsTest {
     @Test
     fun recreatingTheActivityWritesNoRun() {
         ActivityScenario.launch(BlankActivity::class.java).use { scenario ->
+            startRunWithoutRecord()
             scenario.drawFrames(FRAMES)
 
             scenario.recreate()
@@ -66,6 +67,12 @@ class PastRunsTest {
 
             assertFalse(historyFile(application).exists(), "recreating the activity wrote a run")
         }
+    }
+
+    private fun startRunWithoutRecord() {
+        runOnMain { FrameHud.reset() }
+        SystemClock.sleep(LONGER_THAN_A_WRITE_MS)
+        historyFile(application).delete()
     }
 
     private fun setKeptRuns(kept: Int) {

@@ -15,7 +15,7 @@ import java.util.WeakHashMap
 @MainThread
 internal class ActivityTracker(
     private val onFocused: (activity: Activity, previous: Activity?) -> Unit,
-    private val onLost: () -> Unit,
+    private val onLost: (Activity) -> Unit,
     private val onAppLeft: () -> Unit,
 ) : Application.ActivityLifecycleCallbacks {
 
@@ -44,7 +44,7 @@ internal class ActivityTracker(
         stopWatchingFocus(activity)
         if (focusedActivity !== activity) return
         focusedRef = null
-        onLost()
+        onLost(activity)
     }
 
     @RequiresApi(Build.VERSION_CODES.Q)

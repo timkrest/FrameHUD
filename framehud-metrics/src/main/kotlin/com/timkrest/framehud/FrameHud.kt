@@ -15,6 +15,7 @@ import androidx.annotation.WorkerThread
 import androidx.core.content.FileProvider
 import com.timkrest.framehud.internal.ActivityTracker
 import com.timkrest.framehud.internal.GuardedFailures
+import com.timkrest.framehud.internal.HistoryWriteLimit
 import com.timkrest.framehud.internal.LOG_TAG
 import com.timkrest.framehud.internal.MetricsEngine
 import com.timkrest.framehud.internal.ProcessExits
@@ -22,6 +23,7 @@ import com.timkrest.framehud.internal.RunHistory
 import com.timkrest.framehud.internal.SavedBaseline
 import com.timkrest.framehud.internal.ScreenNames
 import com.timkrest.framehud.internal.ScreenStart
+import com.timkrest.framehud.internal.SystemMetricsClock
 import com.timkrest.framehud.internal.baselineFile
 import com.timkrest.framehud.internal.exportAuthority
 import com.timkrest.framehud.internal.exportDirectory
@@ -63,7 +65,7 @@ public object FrameHud {
     private val activityTracker = ActivityTracker(
         onFocused = ::onActivityFocused,
         onLost = ::onActivityLost,
-        onAppLeft = ::recordRun,
+        onAppLeft = { recordRun(isLeavingApp = true) },
     )
 
     private val fragmentScreens = fragmentScreensOrNull(onShown = ::renameScreenOf)
@@ -77,6 +79,8 @@ public object FrameHud {
     private val savedBaseline = SavedBaseline()
 
     private val runHistory = RunHistory(queue = historyQueue, exits = processExits::read)
+
+    private val historyWriteLimit = HistoryWriteLimit(SystemMetricsClock)
 
     @Volatile
     private var application: Application? = null
@@ -359,17 +363,19 @@ public object FrameHud {
         panel?.onScreenFocused()
     }
 
-    private fun onActivityLost() {
+    private fun onActivityLost(activity: Activity) {
         engine.unbindWindow()
         panel?.onScreenLost()
+        if (!activity.isChangingConfigurations) recordRun(isLeavingApp = false)
     }
 
-    private fun recordRun() {
+    private fun recordRun(isLeavingApp: Boolean) {
         val application = application ?: return
         val keptRuns = currentConfig.keptRuns
         if (keptRuns == 0) return
         engine.postRunStats { stats ->
             if (stats.session.frames == 0) return@postRunStats
+            if (!historyWriteLimit.allowsWrite(stats.runId, isLeavingApp)) return@postRunStats
             runHistory.record(
                 keptRuns = keptRuns,
                 runId = stats.runId,
