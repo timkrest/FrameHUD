@@ -506,7 +506,9 @@ session report and in every incident, and one the platform will not report on a 
 rather than read as zero.
 
 Sampling runs on its own `framehud-process` thread, because reading PSS walks the process's mappings
-and on an older device that takes long enough to hold up frame collection.
+and on an older device that takes long enough to hold up frame collection. Moving to another screen
+does not bring a sample forward. CPU is empty in the first sample, in the first one after a reset and
+in the first one after the app was away for longer than the usual interval.
 
 ## Counters
 

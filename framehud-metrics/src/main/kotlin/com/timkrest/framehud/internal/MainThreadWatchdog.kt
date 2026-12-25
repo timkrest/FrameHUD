@@ -14,8 +14,6 @@ internal class MainThreadWatchdog(
     private val clock: MetricsClock = SystemMetricsClock,
 ) {
 
-    private val sampler = MainThreadSampler()
-
     private val poller = PollingThread(WATCHDOG_THREAD_NAME)
 
     @Volatile
@@ -24,17 +22,11 @@ internal class MainThreadWatchdog(
     @Volatile
     private var latestAtMs = 0L
 
-    private var isBlocked = false
-
-    private var blockedAfterTickMs = 0L
-
-    private var sampleIntervalMs = FIRST_SAMPLE_INTERVAL_MS
-
     val latestBlock: MainThreadBlock
         get() = if (clock.uptimeMs() - latestAtMs > BLOCK_EXPLAINS_JANK_FOR_MS) MainThreadBlock.NONE else latest
 
     fun startWatching() {
-        poller.startPolling(beforeFirstPoll = ::forgetBlock, poll = ::watchOnce)
+        poller.startPolling(Watch()::pollOnce)
     }
 
     fun stopWatching() {
@@ -45,47 +37,56 @@ internal class MainThreadWatchdog(
         poller.quit()
     }
 
-    @WorkerThread
-    private fun watchOnce(): Long {
-        val tickMs = lastTickMs()
-        val quietMs = clock.uptimeMs() - tickMs
-        if (quietMs < BLOCKED_AFTER_MS) {
-            endBlock(drewAtMs = tickMs)
-            return BLOCKED_AFTER_MS - quietMs
-        }
-        guarded("sampling the main thread") {
-            if (tickMs != blockedAfterTickMs) endBlock(drewAtMs = tickMs)
-            if (!isBlocked) {
-                isBlocked = true
-                blockedAfterTickMs = tickMs
-                sampleIntervalMs = FIRST_SAMPLE_INTERVAL_MS
-                sampler.beginBlock(tickMs)
-            }
-            sampler.sample(mainThread.stackTrace)
-            recordBlock(endedMs = clock.uptimeMs())
-        }
-        val takeNextStackInMs = sampleIntervalMs
-        sampleIntervalMs = min(sampleIntervalMs * 2, MAX_SAMPLE_INTERVAL_MS)
-        return takeNextStackInMs
-    }
-
-    private fun forgetBlock() {
-        isBlocked = false
-        blockedAfterTickMs = 0L
-        sampleIntervalMs = FIRST_SAMPLE_INTERVAL_MS
-        latest = MainThreadBlock.NONE
-        latestAtMs = 0
-    }
-
-    private fun endBlock(drewAtMs: Long) {
-        if (!isBlocked) return
-        recordBlock(endedMs = drewAtMs)
-        isBlocked = false
-    }
-
-    private fun recordBlock(endedMs: Long) {
-        latest = sampler.blockAt(endedMs)
+    private fun explainJankWith(block: MainThreadBlock, endedMs: Long) {
+        latest = block
         latestAtMs = endedMs
+    }
+
+    @WorkerThread
+    private inner class Watch {
+
+        private val sampler = MainThreadSampler()
+
+        private var isBlocked = false
+
+        private var blockedAfterTickMs = 0L
+
+        private var sampleIntervalMs = FIRST_SAMPLE_INTERVAL_MS
+
+        fun pollOnce(poll: PollingThread.Poll): Long {
+            if (poll.isFirst) poll.publish { explainJankWith(MainThreadBlock.NONE, endedMs = 0L) }
+            val tickMs = lastTickMs()
+            val quietMs = clock.uptimeMs() - tickMs
+            if (quietMs < BLOCKED_AFTER_MS) {
+                endBlock(poll, drewAtMs = tickMs)
+                return BLOCKED_AFTER_MS - quietMs
+            }
+            guarded("sampling the main thread") {
+                if (tickMs != blockedAfterTickMs) endBlock(poll, drewAtMs = tickMs)
+                if (!isBlocked) {
+                    isBlocked = true
+                    blockedAfterTickMs = tickMs
+                    sampleIntervalMs = FIRST_SAMPLE_INTERVAL_MS
+                    sampler.beginBlock(tickMs)
+                }
+                sampler.sample(mainThread.stackTrace)
+                recordBlock(poll, endedMs = clock.uptimeMs())
+            }
+            val takeNextStackInMs = sampleIntervalMs
+            sampleIntervalMs = min(sampleIntervalMs * 2, MAX_SAMPLE_INTERVAL_MS)
+            return takeNextStackInMs
+        }
+
+        private fun endBlock(poll: PollingThread.Poll, drewAtMs: Long) {
+            if (!isBlocked) return
+            recordBlock(poll, endedMs = drewAtMs)
+            isBlocked = false
+        }
+
+        private fun recordBlock(poll: PollingThread.Poll, endedMs: Long) {
+            val block = sampler.blockAt(endedMs)
+            poll.publish { explainJankWith(block, endedMs) }
+        }
     }
 
     companion object {
