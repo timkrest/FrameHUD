@@ -128,7 +128,7 @@ class PanelHostTest {
             lateinit var first: Activity
             scenario.onActivity { first = it }
             val second = instrumentation.startActivitySync(
-                Intent(targetContext, Activity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                Intent(targetContext, TranslucentActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             )
             try {
                 assertTrue(awaitUntil { panelHosts() == listOf(second) }, "the panel is not in the second activity")

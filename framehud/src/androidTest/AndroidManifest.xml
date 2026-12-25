@@ -5,6 +5,10 @@
         <activity
             android:name="android.app.Activity"
             android:exported="false" />
+        <activity
+            android:name="com.timkrest.framehud.internal.TranslucentActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
     </application>
 
 </manifest>
