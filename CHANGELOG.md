@@ -41,6 +41,10 @@ Record the baseline again after this update: the old file is ignored.
 - A run is written to `history.json` when the app leaves the foreground and at most every 30 seconds
   while activities change, not on every pause. Rotating the device writes nothing.
 - PSS and `/proc` are read every five seconds instead of also on every activity change.
+- FrameHUD works with Kotlin 2.1, AGP 8.6 and `compileSdk` 34, and no longer raises Compose in an app.
+  `framehud-noop` brings only the Kotlin stdlib 2.2.0, coroutines 1.6.4 and `androidx.annotation`
+  1.2.0. `framehud-metrics` adds `androidx.activity` 1.7.0, `androidx.core` 1.12.0 and
+  `androidx.tracing` 1.0.0 instead of the latest versions.
 - `FrameHud.show()`, `hide()` and `toggle()` are `enable()`, `disable()` and `toggleEnabled()`.
 - The fields of `PhaseAverages` end in `Ms`, `JankDiagnosis.HEALTHY` is `NOT_MEASURED`, and
   `MemoryStats.gcCount` and `gcTimeMs` are `blockingGcCount` and `blockingGcTimeMs`.

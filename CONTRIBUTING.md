@@ -10,7 +10,8 @@ Bug reports, ideas and pull requests are all welcome.
 
 That compiles every module, runs the unit tests, compiles the instrumentation tests without running
 them, applies ktlint, checks the public API against the dumps under `api/`, and shrinks two builds
-of the sample with R8: `release` on `framehud-noop` and `qa` on the real library. It needs JDK 21 and an Android SDK.
+of the sample with R8: `release` on `framehud-noop` and `qa` on the real library. It needs JDK 21 and
+an Android SDK.
 
 Thread and window behaviour is covered by instrumentation tests, which need a device or emulator:
 
@@ -51,11 +52,12 @@ For maintainers:
    at the bottom of the changelog. The publish workflow refuses a tag with no changelog section.
    Point the dependency snippets in the READMEs and the guides at the new version in the same
    commit.
-2. Commit, push `main`, then tag: `git tag -a vx.y.z -m "FrameHUD x.y.z" && git push origin vx.y.z`. The tag is the
-   only source of a released version; `VERSION_NAME` in `gradle.properties` stays a snapshot.
+2. Commit, push `main`, then tag: `git tag -a vx.y.z -m "FrameHUD x.y.z" && git push origin vx.y.z`.
+   The tag is the only source of a released version; `VERSION_NAME` in `gradle.properties` stays a
+   snapshot.
 3. The workflow waits for the Build of that commit on `main` and stops unless it is green, device
-   tests included. Then it builds, signs, uploads a deployment to the Central Portal and opens the GitHub release
-   with the notes from the changelog.
+   tests included. Then it builds, signs, uploads a deployment to the Central Portal and opens the
+   GitHub release with the notes from the changelog.
 4. Release the deployment by hand in the
    [Central Portal](https://central.sonatype.com/publishing/deployments). Nothing reaches Maven
    Central until it is released there.

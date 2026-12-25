@@ -12,10 +12,10 @@ from API 30 how earlier runs of the app ended, with the main thread's stack from
 
 It uploads nothing. Every file it writes goes under the app's own files directory, external when the
 device reports one and internal otherwise: `exportSession` and `saveBaseline` write when you call
-them, and a `keptRuns` above zero adds the run to `framehud/history.json` whenever the app leaves the
-foreground. Outside those files, screen and mark names and the events reach logcat and the system
-trace, and from API 30 the system keeps a short summary of the run with the process record.
-Sharing a session hands the exported files to the app picked in the share sheet.
+them, and a `keptRuns` above zero adds the run to `framehud/history.json` when the app leaves the
+foreground and while it moves between activities. Outside those files, screen and mark names and the
+events reach logcat and the system trace, and from API 30 the system keeps a short summary of the run
+with the process record. Sharing a session hands the exported files to the app picked in the share sheet.
 
 With `SYSTEM_ALERT_WINDOW` granted the panel draws in a system window, which sits above other apps.
 That window wraps its own content rather than the screen, never takes focus, and lets touches

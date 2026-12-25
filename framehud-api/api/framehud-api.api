@@ -53,35 +53,22 @@ public final class com/timkrest/framehud/BaselineComparison$OtherEnvironment$Com
 }
 
 public final class com/timkrest/framehud/BaselineEntry {
-	public static final field Companion Lcom/timkrest/framehud/BaselineEntry$Companion;
-	public final fun component1 ()I
-	public final fun component10 ()Lcom/timkrest/framehud/BaselineTrust;
-	public final fun component2 ()F
-	public final fun component3 ()F
-	public final fun component4 ()F
-	public final fun component5 ()F
-	public final fun component6 ()F
-	public final fun component7 ()F
-	public final fun component8 ()Lcom/timkrest/framehud/PhaseAverages;
-	public final fun component9 ()Ljava/lang/Float;
+	public fun <init> ()V
+	public fun <init> (Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;)V
+	public synthetic fun <init> (Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/util/Map;
+	public final fun component2 ()Ljava/util/Map;
+	public final fun component3 ()Ljava/util/Map;
+	public final fun copy (Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;)Lcom/timkrest/framehud/BaselineEntry;
+	public static synthetic fun copy$default (Lcom/timkrest/framehud/BaselineEntry;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;ILjava/lang/Object;)Lcom/timkrest/framehud/BaselineEntry;
 	public fun equals (Ljava/lang/Object;)Z
-	public final fun get (Lcom/timkrest/framehud/BaselineMetric;)F
-	public final fun getFrameBudgetMs ()Ljava/lang/Float;
-	public final fun getFrozenPercent ()F
-	public final fun getJankPercent ()F
-	public final fun getLostTimeMsPerFrame ()F
-	public final fun getP50FrameMs ()F
-	public final fun getP95FrameMs ()F
-	public final fun getP99FrameMs ()F
-	public final fun getPhases ()Lcom/timkrest/framehud/PhaseAverages;
-	public final fun getRuns ()I
+	public final fun get (Lcom/timkrest/framehud/BaselineMetric;Lcom/timkrest/framehud/BudgetClass;)Lcom/timkrest/framehud/BaselineValues;
+	public final fun getBudgetMetrics ()Ljava/util/Map;
+	public final fun getMetrics ()Ljava/util/Map;
+	public final fun getMostRuns ()I
+	public final fun getPhases ()Ljava/util/Map;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/timkrest/framehud/BaselineEntry$Companion {
-	public final fun of (Lcom/timkrest/framehud/IntervalStats;Ljava/lang/Float;I)Lcom/timkrest/framehud/BaselineEntry;
-	public static synthetic fun of$default (Lcom/timkrest/framehud/BaselineEntry$Companion;Lcom/timkrest/framehud/IntervalStats;Ljava/lang/Float;IILjava/lang/Object;)Lcom/timkrest/framehud/BaselineEntry;
 }
 
 public final class com/timkrest/framehud/BaselineEnvironment {
@@ -115,6 +102,52 @@ public final class com/timkrest/framehud/BaselineMetric : java/lang/Enum {
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lcom/timkrest/framehud/BaselineMetric;
 	public static fun values ()[Lcom/timkrest/framehud/BaselineMetric;
+}
+
+public final class com/timkrest/framehud/BaselineValues {
+	public static final field Companion Lcom/timkrest/framehud/BaselineValues$Companion;
+	public static final field MAX_RUNS I
+	public fun <init> (Ljava/util/List;)V
+	public fun <init> ([F)V
+	public final fun component1 ()Ljava/util/List;
+	public final fun copy (Ljava/util/List;)Lcom/timkrest/framehud/BaselineValues;
+	public static synthetic fun copy$default (Lcom/timkrest/framehud/BaselineValues;Ljava/util/List;ILjava/lang/Object;)Lcom/timkrest/framehud/BaselineValues;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMedian ()F
+	public final fun getNoise ()F
+	public final fun getOldestFirst ()Ljava/util/List;
+	public final fun getRuns ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/timkrest/framehud/BaselineValues$Companion {
+}
+
+public abstract interface class com/timkrest/framehud/BudgetClass {
+	public static final field Companion Lcom/timkrest/framehud/BudgetClass$Companion;
+}
+
+public final class com/timkrest/framehud/BudgetClass$Companion {
+	public final fun of (Ljava/lang/Float;)Lcom/timkrest/framehud/BudgetClass;
+}
+
+public final class com/timkrest/framehud/BudgetClass$OwnDeadlines : com/timkrest/framehud/BudgetClass {
+	public static final field INSTANCE Lcom/timkrest/framehud/BudgetClass$OwnDeadlines;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/timkrest/framehud/BudgetClass$SharedBudget : com/timkrest/framehud/BudgetClass {
+	public fun <init> (I)V
+	public final fun component1 ()I
+	public final fun copy (I)Lcom/timkrest/framehud/BudgetClass$SharedBudget;
+	public static synthetic fun copy$default (Lcom/timkrest/framehud/BudgetClass$SharedBudget;IILjava/lang/Object;)Lcom/timkrest/framehud/BudgetClass$SharedBudget;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getRoundedMs ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class com/timkrest/framehud/ComparisonGap : java/lang/Enum {
@@ -292,24 +325,22 @@ public final class com/timkrest/framehud/FrameHistory$Companion {
 public final class com/timkrest/framehud/FrameHudConfig {
 	public static final field Companion Lcom/timkrest/framehud/FrameHudConfig$Companion;
 	public static final field DEFAULT_METRICS_SAMPLE_WINDOW_FRAMES I
-	public static final field DEFAULT_METRICS_THREAD_NAME Ljava/lang/String;
 	public static final field DEFAULT_METRICS_THROTTLE_INTERVAL_MS J
 	public fun <init> ()V
-	public fun <init> (ZLcom/timkrest/framehud/OverlayMode;Ljava/util/List;IJFLjava/lang/String;Ljava/util/Map;Ljava/lang/String;IZ)V
-	public synthetic fun <init> (ZLcom/timkrest/framehud/OverlayMode;Ljava/util/List;IJFLjava/lang/String;Ljava/util/Map;Ljava/lang/String;IZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (ZLcom/timkrest/framehud/OverlayMode;Ljava/util/List;IJFLjava/util/Map;Ljava/lang/String;IZ)V
+	public synthetic fun <init> (ZLcom/timkrest/framehud/OverlayMode;Ljava/util/List;IJFLjava/util/Map;Ljava/lang/String;IZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Z
-	public final fun component10 ()I
-	public final fun component11 ()Z
+	public final fun component10 ()Z
 	public final fun component2 ()Lcom/timkrest/framehud/OverlayMode;
 	public final fun component3 ()Ljava/util/List;
 	public final fun component4 ()I
 	public final fun component5 ()J
 	public final fun component6 ()F
-	public final fun component7 ()Ljava/lang/String;
-	public final fun component8 ()Ljava/util/Map;
-	public final fun component9 ()Ljava/lang/String;
-	public final fun copy (ZLcom/timkrest/framehud/OverlayMode;Ljava/util/List;IJFLjava/lang/String;Ljava/util/Map;Ljava/lang/String;IZ)Lcom/timkrest/framehud/FrameHudConfig;
-	public static synthetic fun copy$default (Lcom/timkrest/framehud/FrameHudConfig;ZLcom/timkrest/framehud/OverlayMode;Ljava/util/List;IJFLjava/lang/String;Ljava/util/Map;Ljava/lang/String;IZILjava/lang/Object;)Lcom/timkrest/framehud/FrameHudConfig;
+	public final fun component7 ()Ljava/util/Map;
+	public final fun component8 ()Ljava/lang/String;
+	public final fun component9 ()I
+	public final fun copy (ZLcom/timkrest/framehud/OverlayMode;Ljava/util/List;IJFLjava/util/Map;Ljava/lang/String;IZ)Lcom/timkrest/framehud/FrameHudConfig;
+	public static synthetic fun copy$default (Lcom/timkrest/framehud/FrameHudConfig;ZLcom/timkrest/framehud/OverlayMode;Ljava/util/List;IJFLjava/util/Map;Ljava/lang/String;IZILjava/lang/Object;)Lcom/timkrest/framehud/FrameHudConfig;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getEnabled ()Z
 	public final fun getEventListeners ()Ljava/util/List;
@@ -317,7 +348,6 @@ public final class com/timkrest/framehud/FrameHudConfig {
 	public final fun getFrameBudgetsMs ()Ljava/util/Map;
 	public final fun getKeptRuns ()I
 	public final fun getMetricsSampleWindowFrames ()I
-	public final fun getMetricsThreadName ()Ljava/lang/String;
 	public final fun getMetricsThrottleIntervalMs ()J
 	public final fun getNameScreensByFragment ()Z
 	public final fun getOverlayMode ()Lcom/timkrest/framehud/OverlayMode;
@@ -565,18 +595,22 @@ public final class com/timkrest/framehud/FramePhases$Companion {
 
 public final class com/timkrest/framehud/FrameWindowStats {
 	public static final field Companion Lcom/timkrest/framehud/FrameWindowStats$Companion;
-	public synthetic fun <init> (IFFFFLcom/timkrest/framehud/FrameHistory;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (IIFFFFLcom/timkrest/framehud/PhaseAverages;Lcom/timkrest/framehud/FrameHistory;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()I
-	public final fun component2 ()F
+	public final fun component2 ()I
 	public final fun component3 ()F
 	public final fun component4 ()F
 	public final fun component5 ()F
-	public final fun component6 ()Lcom/timkrest/framehud/FrameHistory;
+	public final fun component6 ()F
+	public final fun component7 ()Lcom/timkrest/framehud/PhaseAverages;
+	public final fun component8 ()Lcom/timkrest/framehud/FrameHistory;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getFps ()I
 	public final fun getFrameBudgetMs ()F
 	public final fun getFrames ()Lcom/timkrest/framehud/FrameHistory;
 	public final fun getJankPercent ()F
+	public final fun getLateFramePhases ()Lcom/timkrest/framehud/PhaseAverages;
+	public final fun getLateFrames ()I
 	public final fun getP95FrameMs ()F
 	public final fun getWorstFrameMs ()F
 	public fun hashCode ()I
@@ -641,13 +675,12 @@ public abstract interface annotation class com/timkrest/framehud/InternalFrameHu
 }
 
 public final class com/timkrest/framehud/IntervalComparison {
-	public synthetic fun <init> (Lcom/timkrest/framehud/IntervalId;IILjava/util/List;Ljava/util/List;Ljava/util/List;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lcom/timkrest/framehud/IntervalId;ILjava/util/List;Ljava/util/List;Ljava/util/List;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Lcom/timkrest/framehud/IntervalId;
 	public final fun component2 ()I
-	public final fun component3 ()I
+	public final fun component3 ()Ljava/util/List;
 	public final fun component4 ()Ljava/util/List;
 	public final fun component5 ()Ljava/util/List;
-	public final fun component6 ()Ljava/util/List;
 	public final fun delta (Lcom/timkrest/framehud/BaselineMetric;)Lcom/timkrest/framehud/MetricDelta;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun gap (Lcom/timkrest/framehud/BaselineMetric;)Lcom/timkrest/framehud/ComparisonGap;
@@ -656,7 +689,6 @@ public final class com/timkrest/framehud/IntervalComparison {
 	public final fun getId ()Lcom/timkrest/framehud/IntervalId;
 	public final fun getMetrics ()Ljava/util/List;
 	public final fun getPhases ()Ljava/util/List;
-	public final fun getRecordedRuns ()I
 	public final fun getUncompared ()Ljava/util/List;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
@@ -778,8 +810,8 @@ public final class com/timkrest/framehud/JankCause$Gc : com/timkrest/framehud/Ja
 	public synthetic fun <init> (FLkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()F
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getRecentTimePercent ()F
 	public fun getSummary ()Ljava/lang/String;
-	public final fun getTimePercent ()F
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -875,7 +907,7 @@ public final class com/timkrest/framehud/JankDiagnosis {
 }
 
 public final class com/timkrest/framehud/JankDiagnosis$Companion {
-	public final fun getHEALTHY ()Lcom/timkrest/framehud/JankDiagnosis;
+	public final fun getNOT_MEASURED ()Lcom/timkrest/framehud/JankDiagnosis;
 }
 
 public final class com/timkrest/framehud/JankSeverity : java/lang/Enum {
@@ -936,7 +968,7 @@ public final class com/timkrest/framehud/MeasurementConfidence$Companion {
 
 public final class com/timkrest/framehud/MemoryStats {
 	public static final field Companion Lcom/timkrest/framehud/MemoryStats$Companion;
-	public synthetic fun <init> (IIIIIIJLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (IIIIIIJFLkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()I
 	public final fun component2 ()I
 	public final fun component3 ()I
@@ -944,13 +976,15 @@ public final class com/timkrest/framehud/MemoryStats {
 	public final fun component5 ()I
 	public final fun component6 ()I
 	public final fun component7 ()J
+	public final fun component8 ()F
 	public fun equals (Ljava/lang/Object;)Z
-	public final fun getGcCount ()I
-	public final fun getGcTimeMs ()J
+	public final fun getBlockingGcCount ()I
+	public final fun getBlockingGcTimeMs ()J
 	public final fun getMaxHeapMb ()I
 	public final fun getNativeHeapMb ()I
 	public final fun getPeakNativeHeapMb ()I
 	public final fun getPeakUsedHeapMb ()I
+	public final fun getRecentBlockingGcPercent ()F
 	public final fun getUsedHeapMb ()I
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
@@ -961,18 +995,20 @@ public final class com/timkrest/framehud/MemoryStats$Companion {
 }
 
 public final class com/timkrest/framehud/MetricDelta {
-	public synthetic fun <init> (Lcom/timkrest/framehud/BaselineMetric;FFILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lcom/timkrest/framehud/BaselineMetric;FFIFLkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Lcom/timkrest/framehud/BaselineMetric;
 	public final fun component2 ()F
 	public final fun component3 ()F
 	public final fun component4 ()I
+	public final fun component5 ()F
 	public fun equals (Ljava/lang/Object;)Z
-	public final fun getBaseline ()F
+	public final fun getBaselineMedian ()F
 	public final fun getBaselineRuns ()I
 	public final fun getChange ()F
 	public final fun getChangePercent ()Ljava/lang/Float;
 	public final fun getCurrent ()F
 	public final fun getMetric ()Lcom/timkrest/framehud/BaselineMetric;
+	public final fun getNoise ()F
 	public final fun getSummary ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
@@ -998,6 +1034,7 @@ public final class com/timkrest/framehud/MetricValue$Companion {
 
 public final class com/timkrest/framehud/OverlayMode : java/lang/Enum {
 	public static final field APP_WINDOW Lcom/timkrest/framehud/OverlayMode;
+	public static final field NONE Lcom/timkrest/framehud/OverlayMode;
 	public static final field PREFER_SYSTEM Lcom/timkrest/framehud/OverlayMode;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lcom/timkrest/framehud/OverlayMode;
@@ -1039,21 +1076,22 @@ public final class com/timkrest/framehud/PhaseAverages {
 	public final fun component9 ()Ljava/lang/Float;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun get (Lcom/timkrest/framehud/FramePhase;)Ljava/lang/Float;
-	public final fun getAnimation ()F
-	public final fun getBottleneck ()F
+	public final fun getAnimationMs ()F
+	public final fun getBottleneckMs ()F
 	public final fun getBottleneckStage ()Lcom/timkrest/framehud/PipelineStage;
-	public final fun getCommandIssue ()F
-	public final fun getCpu ()F
-	public final fun getDraw ()F
-	public final fun getGpu ()Ljava/lang/Float;
-	public final fun getInput ()F
-	public final fun getLayout ()F
-	public final fun getRender ()F
-	public final fun getSwapBuffers ()F
-	public final fun getSync ()F
-	public final fun getTotal ()F
-	public final fun getUnattributed ()F
-	public final fun getUnknownDelay ()F
+	public final fun getCommandIssueMs ()F
+	public final fun getCpuMs ()F
+	public final fun getCulprit ()Lcom/timkrest/framehud/FramePhase;
+	public final fun getDrawMs ()F
+	public final fun getGpuMs ()Ljava/lang/Float;
+	public final fun getInputMs ()F
+	public final fun getLayoutMs ()F
+	public final fun getRenderMs ()F
+	public final fun getSwapBuffersMs ()F
+	public final fun getSyncMs ()F
+	public final fun getTotalMs ()F
+	public final fun getUnattributedMs ()F
+	public final fun getUnknownDelayMs ()F
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -1081,6 +1119,7 @@ public final class com/timkrest/framehud/PipelineStage : java/lang/Enum {
 	public static final field GPU Lcom/timkrest/framehud/PipelineStage;
 	public static final field RENDER Lcom/timkrest/framehud/PipelineStage;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getPhases ()Ljava/util/List;
 	public static fun valueOf (Ljava/lang/String;)Lcom/timkrest/framehud/PipelineStage;
 	public static fun values ()[Lcom/timkrest/framehud/PipelineStage;
 }
@@ -1222,10 +1261,12 @@ public final class com/timkrest/framehud/ThermalStats$Companion {
 }
 
 public final class com/timkrest/framehud/UncomparedMetric {
-	public synthetic fun <init> (Lcom/timkrest/framehud/BaselineMetric;Lcom/timkrest/framehud/ComparisonGap;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lcom/timkrest/framehud/BaselineMetric;Lcom/timkrest/framehud/ComparisonGap;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Lcom/timkrest/framehud/BaselineMetric;
 	public final fun component2 ()Lcom/timkrest/framehud/ComparisonGap;
+	public final fun component3 ()I
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBaselineRuns ()I
 	public final fun getGap ()Lcom/timkrest/framehud/ComparisonGap;
 	public final fun getMetric ()Lcom/timkrest/framehud/BaselineMetric;
 	public final fun getSummary ()Ljava/lang/String;

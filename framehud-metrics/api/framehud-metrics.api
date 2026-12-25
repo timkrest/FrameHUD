@@ -2,6 +2,8 @@ public final class com/timkrest/framehud/FrameHud {
 	public static final field INSTANCE Lcom/timkrest/framehud/FrameHud;
 	public final fun compareWithBaseline (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun counter (Ljava/lang/String;)Lcom/timkrest/framehud/FrameHudCounter;
+	public final fun disable ()V
+	public final fun enable ()V
 	public final fun exportSession (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun forgetWindow (Landroid/view/Window;)V
 	public final fun getBaselineOverride ()Lcom/timkrest/framehud/Baseline;
@@ -16,7 +18,6 @@ public final class com/timkrest/framehud/FrameHud {
 	public final fun getProcessStats ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getScreen ()Ljava/lang/String;
 	public final fun getThermalStats ()Lkotlinx/coroutines/flow/StateFlow;
-	public final fun hide ()V
 	public final fun history (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun incidents (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun install (Landroid/app/Application;)V
@@ -35,8 +36,7 @@ public final class com/timkrest/framehud/FrameHud {
 	public final fun setMark (Ljava/lang/String;)V
 	public final fun setScreen (Ljava/lang/String;)V
 	public final fun shareSession (Landroid/app/Activity;Lcom/timkrest/framehud/SessionExport;)V
-	public final fun show ()V
-	public final fun toggle ()V
+	public final fun toggleEnabled ()V
 	public final fun toggleFreeze ()V
 }
 
