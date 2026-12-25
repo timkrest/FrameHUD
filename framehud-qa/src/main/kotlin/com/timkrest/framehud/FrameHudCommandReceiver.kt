@@ -44,20 +44,17 @@ internal class FrameHudCommandReceiver : BroadcastReceiver() {
                 FrameHud.retainTrace()
                 resultData = FrameHud.config.perfettoTrigger?.let { "asked $it" } ?: "no Perfetto trigger configured"
             }
-            ACTION_BASELINE -> {
-                val file = context.application?.let(::baselineFile)
-                respondAsync("baseline") {
-                    if (FrameHud.saveBaseline() == null) "nothing collected" else file?.absolutePath ?: "baseline updated"
+            ACTION_BASELINE -> respondAsync("baseline") {
+                when (FrameHud.saveBaseline()) {
+                    null -> "nothing collected"
+                    else -> context.application?.let(::baselineFile)?.absolutePath ?: "baseline updated"
                 }
             }
-            ACTION_HISTORY -> {
-                val file = context.application?.let(::historyFile)
-                respondAsync("history") {
-                    when {
-                        FrameHud.config.keptRuns == 0 -> "no runs kept, keptRuns is 0"
-                        FrameHud.history().isEmpty() -> "no earlier run recorded"
-                        else -> file?.absolutePath ?: "history read"
-                    }
+            ACTION_HISTORY -> respondAsync("history") {
+                when {
+                    FrameHud.config.keptRuns == 0 -> "no runs kept, keptRuns is 0"
+                    FrameHud.history().isEmpty() -> "no earlier run recorded"
+                    else -> context.application?.let(::historyFile)?.absolutePath ?: "history read"
                 }
             }
         }

@@ -258,8 +258,7 @@ public object FrameHud {
     public suspend fun saveBaseline(): Baseline? {
         val application = installedApplication("save a baseline")
         val stats = engine.runStats()?.takeIf { it.session.frames > 0 } ?: return null
-        val file = baselineFile(application)
-        return withContext(Dispatchers.IO) { savedBaseline.updated(file, stats) }
+        return withContext(Dispatchers.IO) { savedBaseline.updated(baselineFile(application), stats) }
     }
 
     @AnyThread
