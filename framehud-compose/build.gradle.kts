@@ -12,10 +12,10 @@ android {
 
 dependencies {
     implementation(libs.androidx.compose.foundation.minimum)
-    implementation(libs.coroutines.core)
+    implementation(libs.coroutines.core.minimum)
 
     compileOnly(project(":framehud-noop"))
 
-    testImplementation(libs.junit4)
+    testImplementation(libs.junit4.minimum)
     testImplementation(libs.kotlin.test)
 }

@@ -16,6 +16,11 @@ android {
         unitTests.isReturnDefaultValues = true
     }
 
+    lint {
+        val enforcedByKotlinc = "UnsafeOptInUsageError"
+        disable += enforcedByKotlinc
+    }
+
     sourceSets.getByName("androidTest") {
         kotlin.srcDir(rootProject.file("test-support/kotlin"))
         kotlin.srcDir(rootProject.file("test-support/activity"))
@@ -24,14 +29,14 @@ android {
 
 dependencies {
     api(project(":framehud-api"))
-    api(libs.coroutines.core)
-    implementation(libs.androidx.activity)
-    implementation(libs.androidx.annotation)
-    implementation(libs.androidx.core)
-    implementation(libs.androidx.tracing)
-    compileOnly(libs.androidx.fragment)
+    api(libs.coroutines.core.minimum)
+    implementation(libs.androidx.activity.minimum)
+    implementation(libs.androidx.annotation.minimum)
+    implementation(libs.androidx.core.minimum)
+    implementation(libs.androidx.tracing.minimum)
+    compileOnly(libs.androidx.fragment.minimum)
 
-    testImplementation(libs.junit4)
+    testImplementation(libs.junit4.minimum)
     testImplementation(libs.kotlin.test)
 
     androidTestImplementation(libs.androidx.test.core)

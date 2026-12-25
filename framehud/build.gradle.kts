@@ -16,13 +16,13 @@ dependencies {
     api(project(":framehud-metrics"))
     implementation(project(":framehud-qa"))
 
-    implementation(libs.androidx.annotation)
-    implementation(libs.coroutines.core)
-    implementation(libs.coroutines.android)
+    implementation(libs.androidx.annotation.minimum)
+    implementation(libs.coroutines.core.minimum)
+    implementation(libs.coroutines.android.minimum)
 
-    testImplementation(libs.junit4)
+    testImplementation(libs.junit4.minimum)
     testImplementation(libs.kotlin.test)
-    testImplementation(libs.coroutines.test)
+    testImplementation(libs.coroutines.test.minimum)
 
     androidTestImplementation(libs.androidx.test.core)
     androidTestImplementation(libs.androidx.test.runner)

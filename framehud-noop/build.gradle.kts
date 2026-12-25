@@ -5,8 +5,8 @@ plugins {
 
 dependencies {
     api(project(":framehud-api"))
-    api(libs.coroutines.core)
-    implementation(libs.androidx.annotation)
+    api(libs.coroutines.core.minimum)
+    implementation(libs.androidx.annotation.minimum)
 }
 
 val checkApiParity by tasks.registering {

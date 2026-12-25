@@ -8,10 +8,10 @@ plugins {
 }
 
 dependencies {
-    api(libs.androidx.compose.runtime.annotation)
-    implementation(libs.androidx.annotation)
+    compileOnly(libs.androidx.compose.runtime.annotation)
+    implementation(libs.androidx.annotation.minimum)
 
-    testImplementation(libs.junit4)
+    testImplementation(libs.junit4.minimum)
     testImplementation(libs.kotlin.test)
 }
 
