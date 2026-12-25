@@ -97,7 +97,7 @@ ses  p50  11.8  p95  19.6  p99  28.4
 ses 4312f 1m12s jank 6.4% frz0 run3
 lost 2.1s
 mem 84/256 ▲96 · nat 37 ▲41 MB
-gc x3 · 18 ms
+blocking gc x3 · 18 ms
 therm none · hr 0.68
 cpu 62% ▲140 · pss 214 ▲240 MB
 thr 38 ▲44 · fd 210 ▲260

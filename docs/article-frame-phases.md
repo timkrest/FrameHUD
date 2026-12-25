@@ -175,10 +175,11 @@ Fixed thresholds were the first thing I shipped. They held on one phone and flap
 same commit, same test, different verdict. A threshold is a claim about a device, and I had been
 writing it as a claim about the code.
 
-So a threshold can instead be relative to a **baseline**: one averaged number per interval, kept in
-a file next to the reports, which CI pulls after a run and pushes back before the next. A run is
-compared with earlier runs on the same device and the same Android version; a baseline from another
-device comes back inconclusive.
+So a threshold can instead be relative to a **baseline**: the figures of the last ten runs per
+interval, kept in a file next to the reports, which CI pulls after a run and pushes back before the
+next. A run is compared with their median, and a change has to stand out from the spread between
+them. It only works on the same device and the same Android version; a baseline from another device
+comes back inconclusive.
 
 ```kotlin
 @get:Rule val noJank = DetectJankAfterTestSuccess(JankThresholds(maxJankPercent = 2f))

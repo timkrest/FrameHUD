@@ -23,8 +23,8 @@ Such a build does not have to be debuggable. Collection, events, exports and the
 on a release-signed QA flavour. What stays behind `android:debuggable` is the `run-as` fallback
 [an export](#exporting-a-session) needs on a device with no external storage.
 
-The panel reads nothing an app cannot. It is built on the `StateFlow`s and the events below, so a
-build that wants its own readout, in views or in its own telemetry, has everything it needs here.
+Every number on the panel comes from the `StateFlow`s below and from `screens()`, so a build that
+wants its own readout, in views or in its own telemetry, has everything it needs here.
 
 ## Configure
 
@@ -47,8 +47,8 @@ FrameHud.config = FrameHud.config.copy(metricsSampleWindowFrames = 240)
 | `keptRuns` | `0` | Runs kept in `framehud/history.json`, the run in progress included. Zero writes no file. |
 | `nameScreensByFragment` | `true` | Names a screen after the fragment on it instead of its activity. |
 
-`enable()`, `disable()` and `toggleEnabled()` are shortcuts for `enabled`: they switch collection, and the
-panel goes with it. To hide the panel alone, set `overlayMode = NONE`.
+`enable()`, `disable()` and `toggleEnabled()` are shortcuts for `enabled`: they switch collection,
+and the panel goes with it. To hide the panel alone, set `overlayMode = NONE`.
 
 `config`, `screen`, `mark` and `context` are set on the main thread; elsewhere the setter throws
 `IllegalStateException`. Reading them works from any thread. A name that breaks
@@ -347,10 +347,10 @@ It takes any `ScrollableState`, and leaves alone a mark set elsewhere while the 
 It needs Compose 1.7 or later and runs on whichever FrameHUD build the variant has, so a release
 build that calls it needs `framehud-noop`.
 
-Frames that begin to draw while the mark is set belong to it. The header reads `▸ scroll` instead of the timing
-and every event fired meanwhile carries the name; clearing the mark reports a `MarkEnded` whose
-stats cover that stretch alone. The panel's own rows keep covering the usual window and session, and
-the header only labels them.
+Frames that begin to draw while the mark is set belong to it. The header reads `▸ scroll` instead of
+the timing and every event fired meanwhile carries the name; clearing the mark reports a `MarkEnded`
+whose stats cover that stretch alone. The panel's own rows keep covering the usual window and
+session, and the header only labels them.
 
 Leaving or renaming the screen clears the mark, so a gesture never spills into the next screen.
 
@@ -451,18 +451,20 @@ same rule, and FrameHUD refuses a name that breaks it rather than let a trace me
 
 ## Lost time
 
-`IntervalStats.lostTimeMs` sums how far the late frames ran past the budget in force. Jank percent counts
-every late frame as one bad frame however late it ran; lost time keeps the size of the miss, so two
-screens at the same 5% jank stop looking alike.
+`IntervalStats.lostTimeMs` sums how far the late frames ran past the budget in force. Jank percent
+counts every late frame as one bad frame however late it ran; lost time keeps the size of the miss,
+so two screens at the same 5% jank stop looking alike.
 
 The panel adds a line for it once it is above zero, both reports have it per session and per screen,
 and `JankThresholds(maxLostTimeMs = 500f)` fails a test on it.
 
 ## Frame budgets
 
-A frame is janky when it runs past the deadline the display gave it: 16.7 ms at 60 Hz, 8.3 ms at
-120 Hz. A screen that has to hold 120 Hz on a 60 Hz test device, or one you already know is heavy,
-can be judged against a number you pick instead.
+A frame is janky when it runs past the deadline the display gave it. Below Android 12 that is one
+refresh interval, 16.7 ms at 60 Hz and 8.3 ms at 120 Hz. From Android 12 the system names the
+deadline of every frame itself, and it can be longer than the interval. A screen that has to hold
+120 Hz on a 60 Hz test device, or one you already know is heavy, can be judged against a number you
+pick instead.
 
 ```kotlin
 FrameHud.config = FrameHud.config.copy(
@@ -480,7 +482,7 @@ the baseline it is compared against.
 
 While such a screen is in focus the panel follows the same budget: the number in the header and the
 line across the sparkline. `IntervalReport.frameBudgetMs` says which budget judged a row, and both
-reports print it: the mean of the budgets that judged the interval, 16.7 on a 60 Hz display. An
+reports print it: the mean of the budgets that judged the interval. An
 interval with no single budget, to the millisecond, behind 95% of its frames reports none: every
 frame there was judged by its own deadline.
 
@@ -608,8 +610,8 @@ that moment. FrameHUD leaves those two with the system as they change, through
 `setProcessStateSummary`, and the system hands them back once the process is gone, so the exit lands
 on the run when a later process reads the history and writes it back to the file. The system keeps
 one such summary per process: an app that leaves its own there loses it while runs are kept. A
-process that ended in the background has no screen, and a run killed on its first activity,
-before any write, has no record to carry its exit. The summary holds 128 bytes: a mark that does not fit is
+process that ended in the background has no screen, and a run killed on its first activity, before
+any write, has no record to carry its exit. The summary holds 128 bytes: a mark that does not fit is
 left out first, then the screen.
 
 An ANR also keeps `mainThreadStack`: the main thread's frames from the trace the system dumped, top
@@ -668,8 +670,8 @@ with their median, so one bad run among them does not move it. The report also s
 far apart the recorded runs usually are, 1.4826 times the median distance from the median. A change
 smaller than the noise says nothing about the app.
 
-Record ten runs of the same scenario on the same build before trusting the comparison. Five is the
-least the gate judges by. After that add only runs you accept as normal, because a slow run you save
+Record ten runs of the same scenario on the same build before trusting the comparison. The gate
+starts to judge at eight. After that add only runs you accept as normal, because a slow run you save
 becomes part of the baseline.
 
 Jank percent and lost time depend on the frame budget that judged them, so each budget has its own
@@ -777,9 +779,9 @@ A rule that opens a mark belongs inside this one, because ending a mark reaches 
 
 ## When something looks wrong
 
-- **No panel.** `enabled` is false, `overlayMode` is `NONE`, or the code runs in a secondary process: FrameHUD starts from a
-  `ContentProvider`, which Android creates in the main process only. Without the overlay permission
-  the panel lives in the app window and comes back on every activity, see
+- **No panel.** `enabled` is false, `overlayMode` is `NONE`, or the code runs in a secondary process:
+  FrameHUD starts from a `ContentProvider`, which Android creates in the main process only. Without
+  the overlay permission the panel lives in the app window and comes back on every activity, see
   [Overlay permission](#overlay-permission)
 - **The numbers stand still.** Nothing is drawing. A static screen produces no frames to report
 - **`gpu` reads `n/a`.** The device or its driver does not report GPU time, see
@@ -857,10 +859,11 @@ release may still make. Both are caught by the compiler, and rebuilding against 
 settles both:
 
 - An input you build gains a field, which changes the signature of its constructor and `copy`:
-  `FrameHudConfig` gains an option, or `Baseline`, `BaselineEnvironment` or an `IntervalId` grows.
-  Building them is the point, so they stay public and grow with it.
-- A sealed type gains a subtype: a new event, a new confidence issue, a new jank cause. A `when`
-  over it that has no `else` stops compiling.
+  `FrameHudConfig` gains an option, `JankThresholds` or `BaselineThresholds` a limit, or `Baseline`
+  with its parts, `BaselineEnvironment` or an `IntervalId` grows. Building them is the point, so they
+  stay public and grow with it.
+- A sealed type gains a subtype or an enum a constant: a new event, a new confidence issue, a new
+  jank cause, a new `ExitReason`. A `when` over it that has no `else` stops compiling.
 
 Everything FrameHUD hands you, the stats, events, jank causes, confidence issues and comparisons,
 carries no public constructor and no `copy`, so it gains figures without breaking anyone. A test

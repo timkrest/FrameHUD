@@ -33,8 +33,9 @@ drops the panel and keeps the rest, which is the closest FrameHUD gets to JankSt
   quantities.
 - FrameHUD measures a manual pass, Macrobenchmark measures repeated iterations, and Play Vitals
   combines many devices and sessions.
-- Frame budget depends on refresh rate: 16.7 ms at 60 Hz and 8.3 ms at 120 Hz. `frameBudgetsMs`
-  replaces it with a number you pick, which no other tool knows about.
+- Frame budget depends on refresh rate: 16.7 ms at 60 Hz and 8.3 ms at 120 Hz, or longer when Android
+  12 and later hands out a longer deadline. `frameBudgetsMs` replaces it with a number you pick, which
+  no other tool knows about.
 - “First frame” also differs: Macrobenchmark measures process startup; FrameHUD measures a new
   Activity instance, including screen recreation.
 - Time to usable is the closer pair: on a launch it ends on the same `reportFullyDrawn` signal as

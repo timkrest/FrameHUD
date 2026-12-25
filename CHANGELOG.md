@@ -7,6 +7,68 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+Record the baseline again after this update: the old file is ignored.
+
+### Added
+
+- `OverlayMode.NONE` collects without a panel.
+- `JankAssertions.assertNoJank` takes an `interval`, so a test can judge one screen or one mark.
+- `BaselineThresholds.minBaselineRuns`: a figure with fewer recorded runs, eight by default, is not
+  judged.
+- `FrameWindowStats.lateFrames` and `lateFramePhases`: how many frames of the window were late and
+  where their time went.
+- `MemoryStats.recentBlockingGcPercent`: the share of the last five seconds spent in blocking GC.
+
+### Changed
+
+- A frame counts on the screen, the mark and the run that were set when it began to draw, however
+  late its report comes. The last frames before a pause, a rename or a reset are no longer lost or
+  moved to the next screen. Reads, exports, `ScreenEnded` and `MarkEnded` wait up to half a second
+  for reports still on their way.
+- The jank cause and the verdict come from the late frames alone. They used to come from the average
+  frame, so a few frames that waited to start were blamed on whatever stage the smooth ones spent
+  longest in.
+- A baseline keeps the last ten values of every figure instead of a running mean. A run is compared
+  with their median and has to move further than the runs differ among themselves. Jank and lost time
+  are kept for each frame budget apart, and runs on an adaptive display compare with each other.
+- Percentiles are the mean of the frames in their bucket instead of the edge of the bucket.
+- GC counts only blocking collections. A concurrent one does not stop the app and no longer explains
+  jank.
+- The panel is built after the first frame of the activity it appears over, and its content is put
+  together off the main thread. `FirstFrame` no longer includes it.
+- `metricsThrottleIntervalMs` only limits how often `metrics` is published. Jank is looked for every
+  250 ms.
+- A run is written to `history.json` when the app leaves the foreground and at most every 30 seconds
+  while activities change, not on every pause. Rotating the device writes nothing.
+- PSS and `/proc` are read every five seconds instead of also on every activity change.
+- `FrameHud.show()`, `hide()` and `toggle()` are `enable()`, `disable()` and `toggleEnabled()`.
+- The fields of `PhaseAverages` end in `Ms`, `JankDiagnosis.HEALTHY` is `NOT_MEASURED`, and
+  `MemoryStats.gcCount` and `gcTimeMs` are `blockingGcCount` and `blockingGcTimeMs`.
+- `FrameHudCounter` asks for an opt-in to implement it.
+- The export schema is 9, the baseline schema is 4.
+
+### Removed
+
+- `FrameHudConfig.metricsThreadName`.
+- `BaselineEntry.of`, `MetricDelta.baseline` and `IntervalComparison.recordedRuns`. Build an entry from
+  `BaselineValues`, and read `baselineMedian`, `noise` and `baselineRuns` of the delta.
+
+### Fixed
+
+- `unattributed` no longer counts swap buffers and the GPU twice when they overlap.
+- A refresh rate change no longer marks an interval judged by a fixed budget from `frameBudgetsMs`.
+- A jank burst exactly as long as the threshold is no longer lost to rounding.
+- A window passed to `measureWindow` that also gets focus no longer counts every frame twice, and a
+  frame the system reports twice counts once.
+- A CPU reading no longer averages over the time the app spent in the background.
+- The panel could stay on screen after the app left it, or stay on the activity that lost focus in
+  split screen.
+- On a display with a cutout the panel could be dragged past the edge, and a panel pushed back from the
+  edge did not follow the finger at once.
+- The panel fits the screen at a large font scale, and TalkBack reads its state and the names of its
+  buttons.
+- On API 35 and later the panel's own redraws no longer count when the system picks a refresh rate.
+
 ## [0.22.0] - 2026-12-23
 
 ### Changed
