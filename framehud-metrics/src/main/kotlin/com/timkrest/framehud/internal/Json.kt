@@ -2,13 +2,43 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.timkrest.framehud.internal
 
-internal fun buildJsonObject(build: JsonObjectScope.() -> Unit): String {
+internal fun buildJsonObject(build: JsonObjectScope.() -> Unit): String = writeJson(JsonLines.Compact, build)
+
+internal fun buildIndentedJsonObject(build: JsonObjectScope.() -> Unit): String = writeJson(JsonLines.Indented(depth = 1), build)
+
+private fun writeJson(lines: JsonLines, build: JsonObjectScope.() -> Unit): String {
     val out = StringBuilder()
-    JsonObjectScope(out).writeObject(build)
+    JsonObjectScope(out, lines).writeObject(build)
     return out.toString()
 }
 
-internal class JsonObjectScope(private val out: StringBuilder) {
+internal sealed interface JsonLines {
+
+    val nested: JsonLines
+
+    fun startLine(out: StringBuilder)
+
+    fun startClosingLine(out: StringBuilder)
+
+    data object Compact : JsonLines {
+        override val nested: JsonLines get() = this
+        override fun startLine(out: StringBuilder) = Unit
+        override fun startClosingLine(out: StringBuilder) = Unit
+    }
+
+    data class Indented(private val depth: Int) : JsonLines {
+        override val nested: JsonLines get() = Indented(depth + 1)
+        override fun startLine(out: StringBuilder) = startLine(out, depth)
+        override fun startClosingLine(out: StringBuilder) = startLine(out, depth - 1)
+
+        private fun startLine(out: StringBuilder, depth: Int) {
+            out.append('\n')
+            repeat(depth) { out.append("  ") }
+        }
+    }
+}
+
+internal class JsonObjectScope(private val out: StringBuilder, private val lines: JsonLines) {
 
     private var isEmpty = true
 
@@ -44,31 +74,35 @@ internal class JsonObjectScope(private val out: StringBuilder) {
 
     fun putObject(name: String, build: JsonObjectScope.() -> Unit) {
         writeName(name)
-        JsonObjectScope(out).writeObject(build)
+        JsonObjectScope(out, lines.nested).writeObject(build)
     }
 
     fun putArray(name: String, build: JsonArrayScope.() -> Unit) {
         writeName(name)
-        JsonArrayScope(out).writeArray(build)
+        JsonArrayScope(out, lines.nested).writeArray(build)
     }
 
     fun writeObject(build: JsonObjectScope.() -> Unit) {
         out.append('{')
         build()
+        if (!isEmpty) lines.startClosingLine(out)
         out.append('}')
     }
 
     private fun writeName(name: String) {
         if (!isEmpty) out.append(',')
         isEmpty = false
+        lines.startLine(out)
         writeString(out, name)
         out.append(':')
     }
 }
 
-internal class JsonArrayScope(private val out: StringBuilder) {
+internal class JsonArrayScope(private val out: StringBuilder, private val lines: JsonLines) {
 
     private var isEmpty = true
+
+    private var holdsObjects = false
 
     fun add(value: String?) {
         writeSeparator()
@@ -87,12 +121,15 @@ internal class JsonArrayScope(private val out: StringBuilder) {
 
     fun addObject(build: JsonObjectScope.() -> Unit) {
         writeSeparator()
-        JsonObjectScope(out).writeObject(build)
+        holdsObjects = true
+        lines.startLine(out)
+        JsonObjectScope(out, lines.nested).writeObject(build)
     }
 
     fun writeArray(build: JsonArrayScope.() -> Unit) {
         out.append('[')
         build()
+        if (holdsObjects) lines.startClosingLine(out)
         out.append(']')
     }
 
