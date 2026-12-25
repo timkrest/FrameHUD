@@ -375,7 +375,7 @@ class MetricsEngineTest {
             engine.setScreen(WINDOW)
         }
         displayFirstFrame(beforeItsReport = renameTheScreen) {
-            awaitUntil { events.any { it is FrameHudEvent.FirstFrame } }
+            awaitUntil { events.any { it is FrameHudEvent.ScreenEnded } }
 
             assertFirstFrameThenScreenEnded()
             assertEquals(emptyMap(), events.filterIsInstance<FrameHudEvent.FirstFrame>().single().context)
