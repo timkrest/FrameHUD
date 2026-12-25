@@ -35,6 +35,8 @@ internal class IntervalAccumulators(
     var screenName: String? = null
         private set
 
+    private var isCollecting = false
+
     val markName: String? get() = activeMark?.name
 
     val fixedBudgetMs: Float? get() = budgetMsUnder(screenName, markName)
@@ -66,6 +68,7 @@ internal class IntervalAccumulators(
     }
 
     private inline fun forEachOn(fromScreen: String?, action: (SessionAccumulator, fixedBudgetMs: Float?) -> Unit) {
+        if (!isCollecting) return
         action(session, sessionBudgetMs)
         val screenBudgetMs = budgetMsUnder(fromScreen, onMark = null)
         screenTotals.collecting(fromScreen)?.let { action(it, screenBudgetMs) }
@@ -101,12 +104,14 @@ internal class IntervalAccumulators(
     }
 
     fun startCollecting(label: String?, atNs: Long) {
+        isCollecting = true
         session.startCollecting(atNs)
         screenTotals.resume(atNs)
         beginScreen(label, atNs)
     }
 
     fun stopCollecting(atNs: Long) {
+        isCollecting = false
         session.stopCollecting(atNs)
         screen.stopCollecting(atNs)
         screenTotals.pause(atNs)
@@ -122,7 +127,6 @@ internal class IntervalAccumulators(
     }
 
     private fun beginScreen(label: String?, atNs: Long) {
-        screenTotals.end(screenName, atNs)
         screenName = label
         screen.clear(atNs)
         screen.startCollecting(atNs)
@@ -134,10 +138,7 @@ internal class IntervalAccumulators(
         screenTotals.begin(name, atNs)?.let(::seedEnvironment)
     }
 
-    fun endWindow(name: String?, atNs: Long) {
-        if (name == screenName) return
-        screenTotals.end(name, atNs)
-    }
+    fun endWindow(name: String?, atNs: Long) = screenTotals.end(name, atNs)
 
     fun beginMark(name: String, atNs: Long) {
         endMark(atNs)

@@ -11,7 +11,6 @@ import java.util.TimeZone
 
 internal class SessionSnapshot(
     val takenAtEpochMs: Long,
-    val takenAtNs: Long,
     val timeZone: TimeZone,
     val frameHudVersion: String,
     val packageName: String,
@@ -23,8 +22,6 @@ internal class SessionSnapshot(
     val baseline: BaselineComparison,
     val measured: ExportStats,
 ) {
-
-    fun frameEndEpochMs(endNs: Long): Long = takenAtEpochMs - (takenAtNs - endNs) / NS_PER_MS_LONG
 
     fun formatTimestamp(epochMs: Long): String = format("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", epochMs)
 

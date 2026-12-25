@@ -40,6 +40,7 @@ class FrameAggregatorTest {
 
     @Test
     fun `a frame past its deadline is janky`() {
+        aggregator.startCollecting()
         aggregator.addFrame(totalMs = 16.67f, deadlineNs = DEADLINE_60HZ_NS)
 
         assertEquals(1, aggregator.metrics.value.window.lateFrames)
@@ -272,6 +273,7 @@ class FrameAggregatorTest {
 
     @Test
     fun `resizing clears the window but not the session`() {
+        aggregator.startCollecting()
         aggregator.addFrame(totalMs = 10f)
         advancePastThrottle()
         aggregator.addFrame(totalMs = 12f)
@@ -469,6 +471,18 @@ class FrameAggregatorTest {
     }
 
     @Test
+    fun `a dialog drawing while the session is paused is not counted`() {
+        aggregator.startCollecting("Home")
+        aggregator.beginWindow("promo")
+        aggregator.stopCollecting()
+
+        aggregator.addFrame(totalMs = 40f, screen = "promo")
+
+        assertEquals(0, aggregator.interval(IntervalId.Session).frames)
+        assertEquals(0, aggregator.interval(IntervalId.Screen("promo")).frames)
+    }
+
+    @Test
     fun `a forgotten window keeps its frames and stops counting`() {
         aggregator.startCollecting("Home")
         aggregator.beginWindow("promo")
@@ -478,15 +492,6 @@ class FrameAggregatorTest {
 
         assertEquals(1, aggregator.interval(IntervalId.Screen("promo")).frames)
         assertEquals(2, aggregator.interval(IntervalId.Session).frames)
-    }
-
-    @Test
-    fun `a window cannot end a screen with the same name`() {
-        aggregator.startCollecting("Home")
-        aggregator.endWindow("Home")
-        aggregator.addFrame(totalMs = 10f)
-
-        assertEquals(1, aggregator.interval(IntervalId.Screen("Home")).frames)
     }
 
     @Test
@@ -718,7 +723,12 @@ class FrameAggregatorTest {
 
     private fun FrameAggregator.stopCollecting() = stopCollecting(atNs = clock.nanos)
 
-    private fun FrameAggregator.restartScreen(label: String? = null) = restartScreen(label, atNs = clock.nanos)
+    private fun FrameAggregator.restartScreen(label: String? = null): IntervalStats {
+        val left = screenName
+        val ended = restartScreen(label, atNs = clock.nanos)
+        if (left != label) endWindow(left, atNs = clock.nanos)
+        return ended
+    }
 
     private fun FrameAggregator.beginWindow(screen: String) = beginWindow(screen, atNs = clock.nanos)
 

@@ -293,7 +293,7 @@ private fun HtmlScope.worstFrames(snapshot: SessionSnapshot) = with(snapshot) {
         table {
             headings("Time", "Duration")
             for (frame in measured.worstFrames) {
-                cells(formatTimeOfDay(frameEndEpochMs(frame.endNs)), formatMs(frame.totalMs))
+                cells(formatTimeOfDay(frame.endedAtEpochMs), formatMs(frame.totalMs))
             }
         }
     }

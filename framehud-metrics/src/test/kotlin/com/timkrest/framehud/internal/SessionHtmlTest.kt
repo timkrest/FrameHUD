@@ -62,7 +62,7 @@ class SessionHtmlTest {
             context = mapOf("variant" to "b"),
             session = IntervalStats.of(frames = 120, p95FrameMs = 18f, jankPercent = 7.5f, frozenFrames = 1),
             window = windowOf(totalsMs = floatArrayOf(10f, 40f), budgetsMs = floatArrayOf(16f, 16f)),
-            worstFrames = listOf(WorstFrames.Frame(totalMs = 812.5f, endNs = TAKEN_AT_NS - 1_000_000_000L)),
+            worstFrames = listOf(WorstFrames.Frame(totalMs = 812.5f, endedAtEpochMs = TAKEN_AT_EPOCH_MS - 1_000L)),
         ).toHtml()
 
         assertTrue(html.startsWith("<!doctype html>"))
@@ -136,7 +136,7 @@ class SessionHtmlTest {
         context = mapOf("variant" to "b"),
         session = IntervalStats.of(droppedReports = 2),
         window = windowOf(totalsMs = floatArrayOf(10f, 40f), budgetsMs = floatArrayOf(16f, 16f)),
-        worstFrames = listOf(WorstFrames.Frame(totalMs = 812.5f, endNs = TAKEN_AT_NS)),
+        worstFrames = listOf(WorstFrames.Frame(totalMs = 812.5f, endedAtEpochMs = TAKEN_AT_EPOCH_MS)),
         incidents = listOf(incidentFixture()),
     )
 

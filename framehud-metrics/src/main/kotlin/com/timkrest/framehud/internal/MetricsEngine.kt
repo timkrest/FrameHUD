@@ -118,6 +118,8 @@ internal class MetricsEngine(
     @Volatile
     private var focus: Focus? = null
 
+    private var countedFocus: Focus? = null
+
     private var isRunning = false
 
     @get:AnyThread
@@ -167,10 +169,14 @@ internal class MetricsEngine(
         screenChanged(label)
         if (start != null && start.precedesCreation) collector.expectFirstFrame(window, creation = start)
         val measured = windows.claim(window)
-        focus = Focus(window, measured)
+        val focused = Focus(window, measured)
+        focus = focused
         metricsThread.atBoundary { atNs ->
-            monitors.startCollecting()
-            sampleMonitors()
+            guarded("sampling the monitors") {
+                monitors.startCollecting()
+                sampleMonitors()
+            }
+            countedFocus = focused
             aggregator.startCollecting(label, atNs)
             count(measured, on = CountedScreen(label), atNs)
             collector.expectUsable(measured, label, start ?: ScreenStart(atNs))
@@ -283,6 +289,7 @@ internal class MetricsEngine(
         val release = windows.releaseUnlessClaimedAgain(measured)
         metricsThread.atBoundary { atNs ->
             metricsThread.started?.stopTicking()
+            countedFocus = null
             jankWatch.onScreenEnded()
             aggregator.stopCollecting(atNs)
             monitors.stopCollecting()
@@ -461,7 +468,7 @@ internal class MetricsEngine(
         collector.onTick()
         aggregator.onTick()
         sampleMonitors()
-        if (focus == null) return
+        if (focus == null || focus !== countedFocus) return
         reportJank(choreographerTickMonitor.liveTicksPerSecond, mainThreadWatchdog.latestBlock)
     }
 

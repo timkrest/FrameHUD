@@ -85,7 +85,7 @@ class FrameBoundariesTest {
 
     @Test
     fun `a boundary that fails does not hold the next one`() {
-        boundaries.add(atNs = 100) { error("broken") }
+        boundaries.settle(added(atNs = 100) { error("broken") })
         addBoundary("next", atNs = 200)
 
         boundaries.beforeFrame(drawStartNs = 300)
@@ -93,5 +93,19 @@ class FrameBoundariesTest {
         assertEquals(listOf("next at 200"), ran)
     }
 
-    private fun addBoundary(name: String, atNs: Long) = boundaries.add(atNs) { ran += "$name at $it" }
+    @Test
+    fun `a frame runs the boundary before it even while its message is on the way`() {
+        val reset = added(atNs = 100) { ran += "reset" }
+
+        boundaries.beforeFrame(drawStartNs = 110)
+        assertEquals(listOf("reset"), ran)
+
+        boundaries.settle(reset)
+        graceEnds.removeFirst()()
+        assertEquals(listOf("reset"), ran)
+    }
+
+    private fun addBoundary(name: String, atNs: Long) = boundaries.settle(added(atNs) { ran += "$name at $it" })
+
+    private fun added(atNs: Long, action: (Long) -> Unit) = FrameBoundaries.Boundary(atNs, action).also(boundaries::add)
 }

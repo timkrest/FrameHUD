@@ -59,11 +59,10 @@ internal fun SessionSnapshot.toJson(): String = buildJsonObject {
     putObject("window") { putWindow(measured.metrics) }
     putArray("worstFrames") {
         for (frame in measured.worstFrames) {
-            val endedAtEpochMs = frameEndEpochMs(frame.endNs)
             addObject {
                 put("totalMs", frame.totalMs)
-                put("at", formatTimestamp(endedAtEpochMs))
-                put("atMs", endedAtEpochMs)
+                put("at", formatTimestamp(frame.endedAtEpochMs))
+                put("atMs", frame.endedAtEpochMs)
             }
         }
     }

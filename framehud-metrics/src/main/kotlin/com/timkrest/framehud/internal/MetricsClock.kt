@@ -15,6 +15,8 @@ internal interface MetricsClock {
     fun epochMs(): Long
 }
 
+internal fun MetricsClock.epochMsAt(monotonicNs: Long): Long = epochMs() - (nanoTime() - monotonicNs) / NS_PER_MS_LONG
+
 internal object SystemMetricsClock : MetricsClock {
 
     override fun elapsedRealtimeMs(): Long = SystemClock.elapsedRealtime()

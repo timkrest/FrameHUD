@@ -44,7 +44,6 @@ internal fun sessionSnapshotFixture(
     flightRecording: FlightRecording? = null,
 ) = SessionSnapshot(
     takenAtEpochMs = TAKEN_AT_EPOCH_MS,
-    takenAtNs = TAKEN_AT_NS,
     timeZone = TimeZone.getTimeZone("UTC"),
     frameHudVersion = "1.2.3",
     packageName = "com.example.app",
@@ -114,7 +113,6 @@ internal fun windowOf(totalsMs: FloatArray, budgetsMs: FloatArray) = FrameWindow
 )
 
 internal const val TAKEN_AT_EPOCH_MS = 1_700_000_000_000L
-internal const val TAKEN_AT_NS = 1_000_000_000_000L
 
 internal fun comparisonFixture(): BaselineComparison = Baseline(
     environment = RECORDED_ENVIRONMENT,

@@ -29,7 +29,6 @@ internal fun sessionSnapshot(
     val environment = BaselineEnvironment.current()
     return SessionSnapshot(
         takenAtEpochMs = System.currentTimeMillis(),
-        takenAtNs = System.nanoTime(),
         timeZone = TimeZone.getDefault(),
         frameHudVersion = BuildConfig.FRAMEHUD_VERSION,
         packageName = application.packageName,

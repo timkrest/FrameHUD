@@ -203,9 +203,8 @@ class SessionJsonTest {
 
     @Test
     fun `a worst frame has a wall-clock time`() {
-        val oneSecondBeforeTakenNs = TAKEN_AT_NS - 1_000_000_000L
         val json = sessionSnapshotFixture(
-            worstFrames = listOf(WorstFrames.Frame(totalMs = 812.5f, endNs = oneSecondBeforeTakenNs)),
+            worstFrames = listOf(WorstFrames.Frame(totalMs = 812.5f, endedAtEpochMs = TAKEN_AT_EPOCH_MS - 1_000L)),
         ).toJson()
 
         assertContains(

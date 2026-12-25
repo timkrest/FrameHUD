@@ -70,7 +70,7 @@ class FrameAttributionTest {
     @Test
     fun `a frame drawn before a reset stays out of the new run`() {
         bind(activity, "Home", atMs = 0)
-        boundaries.add(ms(100)) { aggregator.reset(it) }
+        atBoundary(ms(100)) { aggregator.reset(it) }
 
         report(activity, drawStartMs = 90, totalMs = 800f)
         report(activity, drawStartMs = 110)
@@ -83,8 +83,8 @@ class FrameAttributionTest {
     @Test
     fun `a mark shorter than the report delay gets its frames`() {
         bind(activity, "Home", atMs = 0)
-        boundaries.add(ms(100)) { aggregator.beginMark("tap", it) }
-        boundaries.add(ms(120)) { aggregator.endMark(it) }
+        atBoundary(ms(100)) { aggregator.beginMark("tap", it) }
+        atBoundary(ms(120)) { aggregator.endMark(it) }
 
         listOf(90L, 105L, 115L, 125L).forEach { report(activity, drawStartMs = it) }
 
@@ -122,28 +122,83 @@ class FrameAttributionTest {
         assertEquals(1_000L, stats(IntervalId.Session).durationMs)
     }
 
+    @Test
+    fun `a dialog keeps its screen when the activity of the same name is renamed`() {
+        val dialog = Any()
+        bind(activity, "Home", atMs = 0)
+        measureDialog(dialog, "Home", atMs = 10)
+        rename(activity, "Checkout", atMs = 100)
+
+        report(dialog, drawStartMs = 110)
+        report(activity, drawStartMs = 120)
+
+        assertEquals(1, stats(IntervalId.Screen("Home")).frames)
+        assertEquals(1, stats(IntervalId.Screen("Checkout")).frames)
+    }
+
+    @Test
+    fun `a dismissed dialog does not end the activity's screen of the same name`() {
+        val dialog = Any()
+        bind(activity, "Home", atMs = 0)
+        measureDialog(dialog, "Home", atMs = 10)
+        val dismissed = measured(dialog)
+        atBoundary(ms(100)) { count(dismissed, on = null, atNs = it) }
+
+        report(activity, drawStartMs = 110)
+
+        assertEquals(1, stats(IntervalId.Screen("Home")).frames)
+    }
+
+    @Test
+    fun `a screen stops its clock when the last window on it is renamed`() {
+        bind(activity, "Home", atMs = 0)
+        rename(activity, "Checkout", atMs = 100)
+        endEveryGrace(atMs = 1_000)
+
+        assertEquals(100L, stats(IntervalId.Screen("Home")).durationMs)
+        assertEquals(900L, stats(IntervalId.Screen("Checkout")).durationMs)
+    }
+
     private fun bind(window: Any, screen: String, atMs: Long) {
         val measured = windows.claim(window)
-        boundaries.add(ms(atMs)) {
+        atBoundary(ms(atMs)) {
             aggregator.startCollecting(screen, it)
-            windows.count(measured, CountedScreen(screen))
+            count(measured, on = CountedScreen(screen), atNs = it)
         }
     }
 
     private fun unbind(window: Any, atMs: Long) {
         val measured = measured(window)
-        boundaries.add(ms(atMs)) {
+        atBoundary(ms(atMs)) {
             aggregator.stopCollecting(it)
-            windows.count(measured, on = null)
+            count(measured, on = null, atNs = it)
         }
     }
 
     private fun rename(window: Any, screen: String, atMs: Long) {
         val measured = measured(window)
-        boundaries.add(ms(atMs)) {
+        atBoundary(ms(atMs)) {
             aggregator.restartScreen(screen, it)
-            windows.count(measured, CountedScreen(screen))
+            count(measured, on = CountedScreen(screen), atNs = it)
         }
+    }
+
+    private fun measureDialog(window: Any, screen: String, atMs: Long) {
+        val measured = windows.claim(window)
+        atBoundary(ms(atMs)) {
+            count(measured, on = CountedScreen(screen), atNs = it)
+            aggregator.beginWindow(screen, it)
+        }
+    }
+
+    private fun count(measured: Measured<Any>, on: CountedScreen?, atNs: Long) {
+        windows.count(measured, on)?.let { aggregator.endWindow(it, atNs) }
+    }
+
+    private fun atBoundary(atNs: Long, action: (Long) -> Unit) {
+        val boundary = FrameBoundaries.Boundary(atNs, action)
+        boundaries.add(boundary)
+        boundaries.settle(boundary)
     }
 
     private fun report(window: Any, drawStartMs: Long, totalMs: Float = 10f) {

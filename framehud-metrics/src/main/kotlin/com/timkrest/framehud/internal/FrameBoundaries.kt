@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.timkrest.framehud.internal
 
+import androidx.annotation.AnyThread
 import androidx.annotation.WorkerThread
 
 @WorkerThread
@@ -10,30 +11,31 @@ internal class FrameBoundaries(
     private val runAfterGrace: (action: () -> Unit) -> Unit,
 ) {
 
-    private class Boundary(val atNs: Long, val action: (atNs: Long) -> Unit)
+    class Boundary(val atNs: Long, val action: (atNs: Long) -> Unit)
 
     private val pending = ArrayDeque<Boundary>()
 
-    fun add(atNs: Long, action: (atNs: Long) -> Unit) {
-        val boundary = Boundary(atNs, action)
-        pending.addLast(boundary)
+    @AnyThread
+    fun add(boundary: Boundary) {
+        synchronized(pending) { pending.addLast(boundary) }
+    }
+
+    fun settle(boundary: Boundary) {
         if (reportsMayCome()) runAfterGrace { runThrough(boundary) } else runThrough(boundary)
     }
 
-    fun beforeFrame(drawStartNs: Long) {
+    fun beforeFrame(drawStartNs: Long) = runFirstWhile { first -> first.atNs <= drawStartNs }
+
+    private fun runThrough(last: Boundary) = runFirstWhile { last in pending }
+
+    private inline fun runFirstWhile(isDue: (first: Boundary) -> Boolean) {
         while (true) {
-            val next = pending.firstOrNull() ?: return
-            if (next.atNs > drawStartNs) return
-            runFirst()
+            val boundary = synchronized(pending) {
+                val first = pending.firstOrNull() ?: return
+                if (!isDue(first)) return
+                pending.removeFirst()
+            }
+            guarded("running a metrics task") { boundary.action(boundary.atNs) }
         }
-    }
-
-    private fun runThrough(last: Boundary) {
-        while (last in pending) runFirst()
-    }
-
-    private fun runFirst() {
-        val boundary = pending.removeFirst()
-        guarded("running a metrics task") { boundary.action(boundary.atNs) }
     }
 }

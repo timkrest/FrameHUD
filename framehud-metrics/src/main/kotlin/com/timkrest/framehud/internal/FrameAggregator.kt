@@ -59,6 +59,11 @@ internal class FrameAggregator(
 
     private var hasReportedGpuDuration = false
 
+    val windowCapacityFrames: Int get() = config.metricsSampleWindowFrames
+
+    var frozenFramesInFocus = 0
+        private set
+
     fun addFrame(
         screen: String?,
         durationsMs: FloatArray,
@@ -82,7 +87,9 @@ internal class FrameAggregator(
         val frameBudgetMs = budgetInForceMs()
         hasReportedGpuDuration = hasReportedGpuDuration || durationsMs[FramePhase.GPU.ordinal] > 0f
         frameWindow.add(durationsMs = durationsMs, frameBudgetMs = frameBudgetMs, frameEndNs = frameEndNs)
-        worstFrames.add(totalMs = durationsMs[FramePhase.TOTAL.ordinal], endNs = frameEndNs)
+        val totalMs = durationsMs[FramePhase.TOTAL.ordinal]
+        if (totalMs > IntervalStats.FROZEN_FRAME_MS) frozenFramesInFocus++
+        worstFrames.add(totalMs = totalMs, endedAtEpochMs = clock.epochMsAt(frameEndNs))
         incidents.addFrame(
             durationsMs = durationsMs,
             frameBudgetMs = frameBudgetMs,
@@ -174,6 +181,7 @@ internal class FrameAggregator(
         frameWindow.clear()
         accumulators.clear(atNs)
         worstFrames.clear()
+        frozenFramesInFocus = 0
         incidents.clear()
         isDrainingToIdle = false
         lastPublishedMs = 0L

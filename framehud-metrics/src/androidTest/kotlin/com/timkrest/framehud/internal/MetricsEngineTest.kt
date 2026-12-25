@@ -254,6 +254,7 @@ class MetricsEngineTest {
 
     @Test
     fun aSlowFrameDrawnRightBeforeARenameCountsOnTheOldScreen() {
+        assumeFrameReportsCarryTheirTime()
         launchOnScreen { scenario ->
             scenario.rightAfterAFrozenFrame { engine.setScreen(NEXT_SCREEN) }
 
@@ -264,6 +265,7 @@ class MetricsEngineTest {
 
     @Test
     fun aSlowFrameDrawnRightBeforeTheScreenClosesIsCounted() {
+        assumeFrameReportsCarryTheirTime()
         launchOnScreen { scenario ->
             scenario.rightAfterAFrozenFrame { engine.unbindWindow() }
 
@@ -273,6 +275,7 @@ class MetricsEngineTest {
 
     @Test
     fun aHandedOverWindowThatGetsFocusCountsEachFrameOnce() {
+        assumeFrameReportsCarryTheirTime()
         runOnMain { engine.start(context) }
         ActivityScenario.launch(BlankActivity::class.java).use { scenario ->
             scenario.drawFrames(DRAWN_FRAMES)
@@ -286,6 +289,9 @@ class MetricsEngineTest {
             assertEquals(1, frozenFramesOn(SCREEN), "the window reported its frame more than once")
         }
     }
+
+    private fun assumeFrameReportsCarryTheirTime() =
+        assumeTrue("a frame report carries its time from API 26", Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
 
     private fun launchOnScreen(test: (ActivityScenario<BlankActivity>) -> Unit) {
         runOnMain { engine.start(context) }

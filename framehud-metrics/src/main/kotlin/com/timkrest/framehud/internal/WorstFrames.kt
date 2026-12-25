@@ -11,14 +11,14 @@ internal class WorstFrames(private val capacity: Int) {
 
     private var entryBarMs = Float.MAX_VALUE
 
-    fun add(totalMs: Float, endNs: Long) {
+    fun add(totalMs: Float, endedAtEpochMs: Long) {
         if (frames.size < capacity) {
-            frames += Frame(totalMs = totalMs, endNs = endNs)
+            frames += Frame(totalMs = totalMs, endedAtEpochMs = endedAtEpochMs)
             if (frames.size == capacity) entryBarMs = weakestMs()
             return
         }
         if (totalMs <= entryBarMs) return
-        frames[weakestIndex()] = Frame(totalMs = totalMs, endNs = endNs)
+        frames[weakestIndex()] = Frame(totalMs = totalMs, endedAtEpochMs = endedAtEpochMs)
         entryBarMs = weakestMs()
     }
 
@@ -33,5 +33,5 @@ internal class WorstFrames(private val capacity: Int) {
 
     private fun weakestMs(): Float = frames[weakestIndex()].totalMs
 
-    data class Frame(val totalMs: Float, val endNs: Long)
+    data class Frame(val totalMs: Float, val endedAtEpochMs: Long)
 }

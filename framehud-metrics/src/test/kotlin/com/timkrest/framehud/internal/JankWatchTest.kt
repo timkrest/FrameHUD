@@ -111,6 +111,17 @@ class JankWatchTest {
     }
 
     @Test
+    fun `a frozen frame of another window is not blamed on the screen in focus`() {
+        aggregator.beginWindow("dialog", atNs = clock.nanos)
+        drawFrame(FROZEN_MS, screen = "dialog")
+
+        sample()
+
+        assertTrue(events.isEmpty(), "$events")
+        assertTrue(aggregator.incidents().isEmpty())
+    }
+
+    @Test
     fun `smooth frames around the late ones do not hide a burst`() {
         repeat(13) { drawFrame(SMOOTH_MS) }
         repeat(FRAMES_OF_A_BURST) { drawFrame(LATE_MS) }
@@ -132,10 +143,10 @@ class JankWatchTest {
         assertEquals(JankCause.LateStart.of(delayMs = 40f), diagnosis.cause)
     }
 
-    private fun drawFrame(totalMs: Float, unknownDelayMs: Float = 0f) {
+    private fun drawFrame(totalMs: Float, unknownDelayMs: Float = 0f, screen: String = SCREEN) {
         clock.elapsedMs += FrameHudConfig.DEFAULT_METRICS_THROTTLE_INTERVAL_MS
         aggregator.addFrame(
-            screen = SCREEN,
+            screen = screen,
             durationsMs = phaseDurationsMs(
                 totalMs = totalMs,
                 layoutMs = LAYOUT_MS,

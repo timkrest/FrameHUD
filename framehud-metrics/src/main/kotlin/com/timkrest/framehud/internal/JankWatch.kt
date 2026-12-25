@@ -38,7 +38,7 @@ internal class JankWatch(
         val trigger = eventDispatcher.onSample(
             diagnosis = diagnosis,
             isJankBurst = isJankBurst(metrics.window),
-            frozenFrames = metrics.session.frozenFrames,
+            frozenFrames = aggregator.frozenFramesInFocus,
             thermalLevel = readings.thermal.level,
             origin = origin,
         )
@@ -55,7 +55,7 @@ internal class JankWatch(
     }
 
     private fun isJankBurst(window: FrameWindowStats): Boolean {
-        val jankPercentOfFullWindow = window.lateFrames * PERCENT / config().metricsSampleWindowFrames
+        val jankPercentOfFullWindow = window.lateFrames * PERCENT / aggregator.windowCapacityFrames
         return JankSeverity.of(jankPercentOfFullWindow) != JankSeverity.NONE
     }
 
