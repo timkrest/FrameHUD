@@ -323,7 +323,7 @@ private fun HtmlScope.environment(snapshot: SessionSnapshot) = with(snapshot) {
         table {
             row("Heap", "${memory.usedHeapMb} of ${memory.maxHeapMb} MB, peak ${memory.peakUsedHeapMb} MB")
             row("Native heap", "${memory.nativeHeapMb} MB, peak ${memory.peakNativeHeapMb} MB")
-            row("GC since reset", "${memory.gcCount} runs, ${memory.gcTimeMs} ms")
+            row("Blocking GC since reset", "${memory.blockingGcCount} runs, ${memory.blockingGcTimeMs} ms")
             val headroom = thermal.headroom?.let { ", headroom ${formatFloat(it)}" }.orEmpty()
             row("Thermal", thermal.level.lowercaseName() + headroom)
             process.cpuPercent?.let { row("Process CPU", peaked(formatPercent(it), formatPercent(process.peakCpuPercent))) }

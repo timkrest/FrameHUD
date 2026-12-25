@@ -54,7 +54,8 @@ class SessionJsonTest {
             """"overrun":$zeroPhase},"frames":[]},""" +
             """"worstFrames":[],""" +
             """"memory":{"usedHeapMb":0,"maxHeapMb":0,"nativeHeapMb":0,"peakUsedHeapMb":0,""" +
-            """"peakNativeHeapMb":0,"gcCount":0,"gcTimeMs":0},""" +
+            """"peakNativeHeapMb":0,"blockingGcCount":0,"blockingGcTimeMs":0,""" +
+            """"recentBlockingGcPercent":0.0},""" +
             """"thermal":{"level":"UNKNOWN","headroom":null},""" +
             """"process":{"cpuPercent":null,"peakCpuPercent":null,"pssMb":null,"peakPssMb":null,""" +
             """"threads":null,"peakThreads":null,"openFiles":null,"peakOpenFiles":null},""" +

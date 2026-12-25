@@ -19,14 +19,13 @@ internal class PollingThread(private val threadName: String) {
 
     private var generation = 0
 
-    fun startPolling(beforeFirstPoll: () -> Unit = {}, poll: () -> Long) {
+    private var pollInFlight: Poll? = null
+
+    fun startPolling(poll: (Poll) -> Long) {
         synchronized(lock) {
             val running = handler ?: start()
             val startedAs = ++generation
-            running.post {
-                beforeFirstPoll()
-                pollAgain(running, startedAs, poll)
-            }
+            running.post { pollAgain(running, startedAs, isFirst = true, poll) }
         }
     }
 
@@ -37,27 +36,41 @@ internal class PollingThread(private val threadName: String) {
     fun quit() {
         synchronized(lock) {
             generation++
+            pollInFlight = null
             thread?.quit()
             thread = null
             handler = null
         }
     }
 
-    fun postOrRunHere(action: () -> Unit) {
-        val running = synchronized(lock) { handler } ?: return action()
-        running.post(action)
+    fun discardPollInFlight(andThen: () -> Unit) {
+        synchronized(lock) {
+            pollInFlight = null
+            andThen()
+        }
     }
 
     @WorkerThread
-    private fun pollAgain(on: Handler, startedAs: Int, poll: () -> Long) {
-        if (synchronized(lock) { startedAs != generation }) return
-        val nextPollInMs = poll()
-        on.postDelayed({ pollAgain(on, startedAs, poll) }, nextPollInMs)
+    private fun pollAgain(on: Handler, startedAs: Int, isFirst: Boolean, poll: (Poll) -> Long) {
+        val current = Poll(isFirst)
+        synchronized(lock) {
+            if (startedAs != generation) return
+            pollInFlight = current
+        }
+        val nextPollInMs = poll(current)
+        on.postDelayed({ pollAgain(on, startedAs, isFirst = false, poll) }, nextPollInMs)
     }
 
     private fun start(): Handler {
         val started = HandlerThread(threadName, Process.THREAD_PRIORITY_BACKGROUND).apply { start() }
         thread = started
         return Handler(started.looper).also { handler = it }
+    }
+
+    inner class Poll(val isFirst: Boolean) {
+
+        fun publish(result: () -> Unit) {
+            synchronized(lock) { if (pollInFlight === this) result() }
+        }
     }
 }

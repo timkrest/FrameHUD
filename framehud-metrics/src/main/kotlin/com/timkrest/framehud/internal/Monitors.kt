@@ -10,7 +10,7 @@ import com.timkrest.framehud.MainThreadBlock
 @WorkerThread
 internal class Monitors(clock: MetricsClock) {
 
-    val memory = MemoryStatsMonitor()
+    val memory = MemoryStatsMonitor(clock)
     val thermal = ThermalMonitor(clock)
     val battery = BatteryMonitor(clock)
     val process = ProcessStatsMonitor(clock, PROCESS_SAMPLE_INTERVAL_MS)

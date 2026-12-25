@@ -163,7 +163,7 @@ private fun JsonObjectScope.putCause(cause: JankCause) {
         }
         is JankCause.Gc -> {
             put("type", "gc")
-            put("timePercent", cause.timePercent)
+            put("recentTimePercent", cause.recentTimePercent)
         }
         is JankCause.VsyncStarvation -> {
             put("type", "vsyncStarvation")
@@ -211,8 +211,9 @@ private fun JsonObjectScope.putMemory(memory: MemoryStats) {
     put("nativeHeapMb", memory.nativeHeapMb)
     put("peakUsedHeapMb", memory.peakUsedHeapMb)
     put("peakNativeHeapMb", memory.peakNativeHeapMb)
-    put("gcCount", memory.gcCount)
-    put("gcTimeMs", memory.gcTimeMs)
+    put("blockingGcCount", memory.blockingGcCount)
+    put("blockingGcTimeMs", memory.blockingGcTimeMs)
+    put("recentBlockingGcPercent", memory.recentBlockingGcPercent)
 }
 
 private fun JsonObjectScope.putThermal(thermal: ThermalStats) {

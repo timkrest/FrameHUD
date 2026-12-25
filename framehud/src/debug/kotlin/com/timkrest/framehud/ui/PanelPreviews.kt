@@ -133,6 +133,6 @@ private val PREVIEW_MEMORY = MemoryStats.of(
     nativeHeapMb = 37,
     peakUsedHeapMb = 96,
     peakNativeHeapMb = 41,
-    gcCount = 3,
-    gcTimeMs = 18L,
+    blockingGcCount = 3,
+    blockingGcTimeMs = 18L,
 )

@@ -6,6 +6,7 @@ import androidx.annotation.AnyThread
 import androidx.compose.runtime.Immutable
 
 @AnyThread
+@SubclassOptInRequired(InternalFrameHudApi::class)
 public interface FrameHudCounter {
 
     public fun set(value: Int)

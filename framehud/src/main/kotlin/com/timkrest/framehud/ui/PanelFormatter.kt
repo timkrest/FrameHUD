@@ -122,7 +122,7 @@ internal fun formatMemory(memory: MemoryStats): String =
     "$LABEL_MEMORY ${memory.usedHeapMb}/${memory.maxHeapMb}${peakOf(memory.peakUsedHeapMb)}" +
         " · nat ${memory.nativeHeapMb}${peakOf(memory.peakNativeHeapMb)} MB"
 
-internal fun formatGc(memory: MemoryStats): String = "$LABEL_GC x${memory.gcCount} · ${memory.gcTimeMs} ms"
+internal fun formatGc(memory: MemoryStats): String = "$LABEL_GC x${memory.blockingGcCount} · ${memory.blockingGcTimeMs} ms"
 
 internal fun formatDroppedReports(droppedReports: Int): String = "$LABEL_DROPPED x$droppedReports"
 

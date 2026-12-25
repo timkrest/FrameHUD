@@ -508,7 +508,9 @@ session report and in every incident, and one the platform will not report on a 
 rather than read as zero.
 
 Sampling runs on its own `framehud-process` thread, because reading PSS walks the process's mappings
-and on an older device that takes long enough to hold up frame collection.
+and on an older device that takes long enough to hold up frame collection. Moving to another screen
+does not bring a sample forward. CPU is empty in the first sample, in the first one after a reset and
+in the first one after the app was away for longer than the usual interval.
 
 ## Counters
 
@@ -575,10 +577,11 @@ FrameHUD writes each one to a file next to the exports.
 FrameHud.config = FrameHud.config.copy(keptRuns = 10)
 ```
 
-A run is everything measured since the process started, or since the last reset. It is written
-whenever the app leaves the foreground, and a run still going rewrites its own record rather than
-adding one, so walking between screens does not fill the file with a single run. A run killed while
-it is showing holds what it had when it last left.
+A run is everything measured since the process started, or since the last reset. It is written when
+the app leaves the foreground, that is when its last started activity stops. Moving to another
+activity writes it too: the first time at once, then at most once every 30 seconds. Rotating writes
+nothing. A run still going rewrites its own record rather than adding one. A run killed while it is
+showing holds what it had at the last write.
 
 ```kotlin
 lifecycleScope.launch {
@@ -599,8 +602,8 @@ that moment. FrameHUD leaves those two with the system as they change, through
 `setProcessStateSummary`, and the system hands them back once the process is gone, so the exit lands
 on the run when a later process reads the history and writes it back to the file. The system keeps
 one such summary per process: an app that leaves its own there loses it while runs are kept. A
-process that ended in the background has no screen, and a run killed before it first left the
-foreground has no record to carry its exit. The summary holds 128 bytes: a mark that does not fit is
+process that ended in the background has no screen, and a run killed on its first activity,
+before any write, has no record to carry its exit. The summary holds 128 bytes: a mark that does not fit is
 left out first, then the screen.
 
 An ANR also keeps `mainThreadStack`: the main thread's frames from the trace the system dumped, top
@@ -742,7 +745,7 @@ A rule that opens a mark belongs inside this one, because ending a mark reaches 
 - **Fragment screens are called `a` or `b`.** R8 renamed them, see the keep rule in
   [Naming screens](#naming-screens)
 - **`history()` is empty.** `keptRuns` is 0 unless set, and the run in progress is never in it
-- **`exit` is null.** Below API 30, or the run was killed before it first left the foreground
+- **`exit` is null.** Below API 30, or the run was killed before its first write
 - **The jank gate says no frames were collected.** The test drew nothing while the rule watched
 
 ## Overlay permission

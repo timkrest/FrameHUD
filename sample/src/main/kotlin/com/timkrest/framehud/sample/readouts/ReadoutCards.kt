@@ -76,7 +76,7 @@ fun MemoryCard(memory: MemoryStats) {
         SampleLine(label = "heap", value = "${memory.usedHeapMb} of ${memory.maxHeapMb} MB")
         SampleLine(label = "peak heap", value = "${memory.peakUsedHeapMb} MB")
         SampleLine(label = "native heap", value = "${memory.nativeHeapMb} MB")
-        SampleLine(label = "gc", value = "${memory.gcCount} in ${memory.gcTimeMs} ms")
+        SampleLine(label = "blocking gc", value = "${memory.blockingGcCount} in ${memory.blockingGcTimeMs} ms")
     }
 }
 
