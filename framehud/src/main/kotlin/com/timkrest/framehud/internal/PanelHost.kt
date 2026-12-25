@@ -40,7 +40,7 @@ internal class PanelHost(private val application: Application) : FrameHudPanel {
 
     private class Shown(val place: PanelPlace, val window: PanelWindow)
 
-    private class Placing(val place: PanelPlace, val job: Job)
+    private class Placing(val place: PanelPlace, val afterDrawOf: Activity, val job: Job)
 
     @SuppressLint("StaticFieldLeak")
     private var shown: Shown? = null
@@ -111,7 +111,8 @@ internal class PanelHost(private val application: Application) : FrameHudPanel {
             return
         }
         val place = placeOver(activity, mode)
-        if (shown?.place == place || placing?.place == place) return
+        val isPlacing = placing?.let { it.place == place && it.afterDrawOf === activity } == true
+        if (shown?.place == place || isPlacing) return
         dismiss()
         placeAfterFirstDraw(activity, place)
     }
@@ -142,7 +143,7 @@ internal class PanelHost(private val application: Application) : FrameHudPanel {
             val mode = panelWindowMode(FrameHud.config) { canDrawOverlays(application) }
             if (mode != null && placeOver(activity, mode) == place) show(activity, place, initial) else sync()
         }
-        placing = Placing(place, job)
+        placing = Placing(place, afterDrawOf = activity, job)
     }
 
     private fun show(activity: Activity, place: PanelPlace, initial: PanelContent) {
