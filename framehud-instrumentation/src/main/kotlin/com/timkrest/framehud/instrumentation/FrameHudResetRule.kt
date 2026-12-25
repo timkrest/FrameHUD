@@ -11,11 +11,7 @@ import java.util.concurrent.CountDownLatch
 
 public class FrameHudResetRule : TestWatcher() {
 
-    override fun starting(description: Description): Unit = clear()
-
-    override fun finished(description: Description): Unit = clear()
-
-    private fun clear() {
+    override fun starting(description: Description) {
         onMainThread {
             FrameHud.screen = null
             FrameHud.mark = null

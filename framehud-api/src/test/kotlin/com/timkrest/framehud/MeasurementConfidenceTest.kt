@@ -71,6 +71,8 @@ class MeasurementConfidenceTest {
                 IntervalFigure.JANK_PERCENT,
                 IntervalFigure.LOST_TIME,
                 IntervalFigure.P50,
+                IntervalFigure.UI_THREAD_PHASES,
+                IntervalFigure.RENDER_PHASES,
             ),
             ConfidenceIssue.ShortSample.of(19).affected,
         )

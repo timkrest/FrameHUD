@@ -42,13 +42,14 @@ public data class MetricDelta private constructor(
 public data class PhaseDelta private constructor(
     val phase: FramePhase,
     val baselineMs: Float,
+    val noiseMs: Float,
     val currentMs: Float,
 ) {
     public val changeMs: Float = currentMs - baselineMs
 
     internal companion object {
-        fun of(phase: FramePhase, baselineMs: Float, currentMs: Float): PhaseDelta =
-            PhaseDelta(phase = phase, baselineMs = baselineMs, currentMs = currentMs)
+        fun of(phase: FramePhase, baseline: BaselineValues, currentMs: Float): PhaseDelta =
+            PhaseDelta(phase = phase, baselineMs = baseline.median, noiseMs = baseline.noise, currentMs = currentMs)
     }
 }
 
@@ -83,11 +84,9 @@ public data class IntervalComparison private constructor(
     val phases: List<PhaseDelta>,
 ) {
     public val grownPhases: List<PhaseDelta> =
-        phases.filter { it.changeMs > 0f }.sortedByDescending { it.changeMs }
+        phases.filter { it.changeMs > it.noiseMs }.sortedByDescending { it.changeMs }
 
     public fun delta(metric: BaselineMetric): MetricDelta? = metrics.firstOrNull { it.metric == metric }
-
-    public fun gap(metric: BaselineMetric): ComparisonGap? = uncompared.firstOrNull { it.metric == metric }?.gap
 
     internal companion object {
         fun of(

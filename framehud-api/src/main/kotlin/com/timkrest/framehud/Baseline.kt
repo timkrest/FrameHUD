@@ -31,7 +31,8 @@ public data class BaselineEnvironment(
 
 public sealed interface BudgetClass {
 
-    public data class SharedBudget(val roundedMs: Int) : BudgetClass {
+    @ConsistentCopyVisibility
+    public data class SharedBudget internal constructor(val roundedMs: Int) : BudgetClass {
         init {
             require(roundedMs >= 0) { "A frame budget must not be negative, got $roundedMs ms" }
         }
@@ -124,7 +125,7 @@ public data class BaselineEntry(
             phases = FramePhase.entries.mapNotNull { phase ->
                 val baseline = phases[phase] ?: return@mapNotNull null
                 val current = run.cleanPhaseMs(phase) ?: return@mapNotNull null
-                PhaseDelta.of(phase = phase, baselineMs = baseline.median, currentMs = current)
+                PhaseDelta.of(phase = phase, baseline = baseline, currentMs = current)
             },
         )
     }
@@ -145,7 +146,7 @@ public data class Baseline(
 
     public fun updatedWith(environment: BaselineEnvironment, intervals: List<IntervalReport>): Baseline {
         val kept = if (environment == this.environment) entries else emptyMap()
-        val updated = intervals.withFrames()
+        val updated = intervals.filter { it.stats.frames >= ConfidenceIssue.ShortSample.MIN_FRAMES_P50 }
             .associate { run -> run.id to (kept[run.id] ?: BaselineEntry()).followedBy(run) }
             .filterValues { it.mostRuns > 0 }
         return Baseline(environment = environment, entries = kept + updated)
@@ -156,7 +157,7 @@ public data class Baseline(
             return BaselineComparison.OtherEnvironment.of(recorded = this.environment, current = environment)
         }
         return BaselineComparison.Compared.of(
-            intervals.withFrames().mapNotNull { run -> entries[run.id]?.compareWith(run) },
+            intervals.filter { it.stats.frames > 0 }.mapNotNull { run -> entries[run.id]?.compareWith(run) },
         )
     }
 }
@@ -168,8 +169,6 @@ private fun List<Float>.median(): Float {
     val middle = size / 2
     return if (size % 2 == 1) sorted[middle] else (sorted[middle - 1] + sorted[middle]) / 2
 }
-
-private fun List<IntervalReport>.withFrames(): List<IntervalReport> = filter { it.stats.frames > 0 }
 
 private fun <K> Map<K, BaselineValues>.followedBy(measured: List<K>, valueOf: (K) -> Float?): Map<K, BaselineValues> =
     this + measured.mapNotNull { key ->
@@ -187,7 +186,7 @@ private fun IntervalReport.cleanValue(metric: BaselineMetric): Float? = when (me
     BaselineMetric.P95_MS -> stats.p95FrameMs
     BaselineMetric.P99_MS -> stats.p99FrameMs
     BaselineMetric.JANK_PERCENT -> stats.jankPercent
-    BaselineMetric.LOST_TIME_MS_PER_FRAME -> stats.lostTimeMs / stats.frames
+    BaselineMetric.LOST_TIME_MS_PER_FRAME -> stats.lostTimeMsPerFrame
     BaselineMetric.FROZEN_PERCENT -> stats.frozenFrames * PERCENT / stats.frames
 }.takeIf { confidenceAgainstBaseline.issuesAffecting(metric.figure).isEmpty() }
 

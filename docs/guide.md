@@ -290,6 +290,7 @@ Its frames count towards the session and towards that screen, so it stands next 
 screens in `screens()`, in both reports and in the baseline comparison. The live panel readings,
 marks and jank events stay with the activity, because that is the window the panel draws over.
 While a window you handed over is itself the one in focus, its frames count on the focused screen.
+Hand the same window over under another name and its next frames count there.
 Disabling FrameHUD forgets every window handed over, so hand them over again after `enable()`.
 
 ## Screen history
@@ -380,7 +381,7 @@ storage falls back to the app's internal directory, which `adb pull` cannot read
 `adb exec-out run-as <package> cat files/framehud/<file>` gets a report out of there, and
 `shareSession` opens the system share sheet either way. Nothing is ever uploaded. A write that
 fails throws rather than returning no export, so a call that must not crash the app catches
-`IOException`. `saveBaseline` and `history` answer the same way.
+`IOException`. `saveBaseline`, `compareWithBaseline` and `history` answer the same way.
 
 ```kotlin
 lifecycleScope.launch {
@@ -457,8 +458,9 @@ same rule, and FrameHUD refuses a name that breaks it rather than let a trace me
 counts every late frame as one bad frame however late it ran; lost time keeps the size of the miss,
 so two screens at the same 5% jank stop looking alike.
 
-The panel adds a line for it once it is above zero, both reports have it per session and per screen,
-and `JankThresholds(maxLostTimeMs = 500f)` fails a test on it.
+The panel adds a line for it once it is above zero, and both reports have it per session and per
+screen. `JankThresholds(maxLostTimeMsPerFrame = 0.5f)` fails a test on it, spread over every frame of
+the run, so a longer test does not need a larger limit.
 
 ## Frame budgets
 
@@ -684,12 +686,13 @@ milliseconds and compare under any budget.
 
 A figure a confidence issue taints stays out of the baseline and out of the comparison, and it never
 pushes a clean value out. Thermal throttling taints every figure of a run. A sample too short taints
-only the figures it cannot support, so the rest of that run still counts. A refresh-rate change taints
-nothing here, because runs are already told apart by the budget that judged them. The report says how
-many runs stand behind each figure.
+only the figures it cannot support, so the rest of that run still counts. A screen or a mark with fewer than
+20 frames adds nothing at all. A refresh-rate change taints nothing here, because runs are already told
+apart by the budget that judged them. The report says how many runs stand behind each figure.
 
-A baseline file written by an older FrameHUD with another schema is ignored, and logcat says to
-record the baseline again.
+A baseline or a history written by an older FrameHUD with another schema is ignored, which logcat
+says, so record the baseline again. A file FrameHUD cannot read, or one a newer version wrote, stays as
+it is: the gate, `compareWithBaseline` and `history` throw, and an export leaves the comparison out.
 
 In code, `saveBaseline` writes the file, `compareWithBaseline` returns the deltas, and
 `FrameHud.baselineOverride` compares against a baseline of your own instead of the file. Start from

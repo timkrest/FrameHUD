@@ -19,19 +19,22 @@ public data class FramePhases private constructor(
     val total: MetricValue,
     val overrun: MetricValue,
 ) {
-    public val cpu: MetricValue = input + animation + layout + draw
+    private val current = PhaseAverages.of { phase -> get(phase)?.currentMs }
 
-    public val render: MetricValue = sync + commandIssue + swapBuffers
+    private val average = PhaseAverages.of { phase -> get(phase)?.averageMs }
 
-    public val unattributed: MetricValue =
-        total - unknownDelay - cpu - sync - commandIssue - longerOf(swapBuffers, gpu ?: MetricValue.ZERO)
+    public val cpu: MetricValue = MetricValue.of(current.cpuMs, average.cpuMs)
 
-    public val bottleneckStage: PipelineStage = PhaseAverages.of { phase -> get(phase)?.averageMs }.bottleneckStage
+    public val render: MetricValue = MetricValue.of(current.renderMs, average.renderMs)
+
+    public val unattributed: MetricValue = MetricValue.of(current.unattributedMs, average.unattributedMs)
+
+    public val bottleneckStage: PipelineStage = average.bottleneckStage
 
     public val bottleneck: MetricValue = when (bottleneckStage) {
         PipelineStage.CPU -> cpu
         PipelineStage.RENDER -> render
-        PipelineStage.GPU -> gpu?.let { MetricValue.of(currentMs = it.currentMs, averageMs = it.averageMs) } ?: MetricValue.ZERO
+        PipelineStage.GPU -> MetricValue.of(current.gpuMs ?: 0f, average.gpuMs ?: 0f)
     }
 
     public operator fun get(phase: FramePhase): MetricValue? = when (phase) {

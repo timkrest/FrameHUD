@@ -79,7 +79,11 @@ public sealed interface ConfidenceIssue {
                 add(IntervalFigure.JANK_PERCENT)
                 add(IntervalFigure.LOST_TIME)
             }
-            if (frames < MIN_FRAMES_P50) add(IntervalFigure.P50)
+            if (frames < MIN_FRAMES_P50) {
+                add(IntervalFigure.P50)
+                add(IntervalFigure.UI_THREAD_PHASES)
+                add(IntervalFigure.RENDER_PHASES)
+            }
         }
         override val summary: String get() = "only $frames frame(s) collected"
 

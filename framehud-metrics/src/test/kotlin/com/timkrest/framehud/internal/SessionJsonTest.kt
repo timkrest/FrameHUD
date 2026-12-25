@@ -229,7 +229,7 @@ class SessionJsonTest {
             """{"metric":"P95_MS","baselineMedian":10.0,"noise":1.4826,"baselineRuns":3,"current":12.0,""" +
                 """"change":2.0,"changePercent":20.0}""",
         )
-        assertContains(json, """{"phase":"LAYOUT","baselineMs":4.0,"currentMs":7.0,"changeMs":3.0}""")
+        assertContains(json, """{"phase":"LAYOUT","baselineMs":4.0,"noiseMs":0.0,"currentMs":7.0,"changeMs":3.0}""")
     }
 
     @Test

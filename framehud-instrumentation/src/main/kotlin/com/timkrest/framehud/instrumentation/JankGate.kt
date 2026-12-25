@@ -24,20 +24,13 @@ internal sealed interface GateVerdict {
 internal fun List<GateVerdict>.throwOrWarn(onInconclusive: OnInconclusive, warn: (String) -> Unit) {
     val failures = filterIsInstance<GateVerdict.Fail>()
     if (failures.isNotEmpty()) throw AssertionError(failures.joinToString("\n") { it.message })
-    val inconclusiveLast = sortedBy { it is GateVerdict.Inconclusive }
-    inconclusiveLast.forEach { it.throwOrWarn(onInconclusive, warn) }
-}
-
-private fun GateVerdict.throwOrWarn(onInconclusive: OnInconclusive, warn: (String) -> Unit) {
-    when (this) {
-        GateVerdict.Pass -> Unit
-        is GateVerdict.NothingToCompare -> warn(message)
-        is GateVerdict.Fail -> throw AssertionError(message)
-        is GateVerdict.Inconclusive -> when (onInconclusive) {
-            OnInconclusive.FAIL -> throw AssertionError(message)
-            OnInconclusive.WARN -> warn(message)
-            OnInconclusive.SKIP -> throw AssumptionViolatedException(message)
-        }
+    filterIsInstance<GateVerdict.NothingToCompare>().forEach { warn(it.message) }
+    val doubts = filterIsInstance<GateVerdict.Inconclusive>().joinToString("\n") { it.message }
+    if (doubts.isEmpty()) return
+    when (onInconclusive) {
+        OnInconclusive.FAIL -> throw AssertionError(doubts)
+        OnInconclusive.WARN -> warn(doubts)
+        OnInconclusive.SKIP -> throw AssumptionViolatedException(doubts)
     }
 }
 
@@ -89,7 +82,12 @@ private fun JankThresholds.thresholdChecks(stats: IntervalStats): List<GateCheck
     limitCheck(IntervalFigure.JANK_PERCENT, stats.jankPercent, maxJankPercent, "jank %.1f%% over %.1f%%"),
     frozenFramesCheck(stats.frozenFrames),
     limitCheck(IntervalFigure.P95, stats.p95FrameMs, maxP95FrameMs, "p95 %.1f ms over %.1f ms"),
-    limitCheck(IntervalFigure.LOST_TIME, stats.lostTimeMs, maxLostTimeMs, "lost time %.1f ms over %.1f ms"),
+    limitCheck(
+        IntervalFigure.LOST_TIME,
+        stats.lostTimeMsPerFrame,
+        maxLostTimeMsPerFrame,
+        "lost time %.2f ms per frame over %.2f ms",
+    ),
 )
 
 private fun JankThresholds.frozenFramesCheck(frozenFrames: Int): GateCheck.Measured? {

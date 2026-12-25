@@ -86,7 +86,7 @@ class BaselineTest {
         assertNull(baseline.session(BaselineMetric.P95_MS))
         val interval = baseline.comparedWith(sessionOf(p95FrameMs = 10f))
         assertNull(interval.delta(BaselineMetric.P95_MS))
-        assertEquals(ComparisonGap.BASELINE_HAS_NONE, interval.gap(BaselineMetric.P95_MS))
+        assertEquals(ComparisonGap.BASELINE_HAS_NONE, interval.gapOf(BaselineMetric.P95_MS))
     }
 
     @Test
@@ -112,8 +112,8 @@ class BaselineTest {
         val interval = recorded(sessionOf(jankPercent = 2f, budgetMs = 16.7f))
             .comparedWith(sessionOf(jankPercent = 2f, budgetMs = null))
 
-        assertEquals(ComparisonGap.OTHER_FRAME_BUDGET, interval.gap(BaselineMetric.JANK_PERCENT))
-        assertEquals(ComparisonGap.OTHER_FRAME_BUDGET, interval.gap(BaselineMetric.LOST_TIME_MS_PER_FRAME))
+        assertEquals(ComparisonGap.OTHER_FRAME_BUDGET, interval.gapOf(BaselineMetric.JANK_PERCENT))
+        assertEquals(ComparisonGap.OTHER_FRAME_BUDGET, interval.gapOf(BaselineMetric.LOST_TIME_MS_PER_FRAME))
     }
 
     @Test
@@ -141,6 +141,13 @@ class BaselineTest {
 
         assertEquals(listOf(20f), updated.session(BaselineMetric.P95_MS)?.oldestFirst)
         assertEquals(OTHER_ENVIRONMENT, updated.environment)
+    }
+
+    @Test
+    fun `a run too short for its median does not enter the baseline`() {
+        val glimpse = sessionOf(frames = 3, frozenFrames = 1, issues = listOf(ConfidenceIssue.ShortSample.of(3)))
+
+        assertEquals(emptyMap(), recorded(glimpse).entries)
     }
 
     @Test
@@ -214,6 +221,15 @@ class BaselineTest {
     }
 
     @Test
+    fun `a phase that grew within its noise is not named`() {
+        val interval = recorded(List(3) { run -> sessionOf(phases = PhaseAverages.of(layoutMs = 4f + run)) })
+            .comparedWith(sessionOf(phases = PhaseAverages.of(layoutMs = 6f)))
+
+        assertEquals(1f, interval.phases.single { it.phase == FramePhase.LAYOUT }.changeMs)
+        assertEquals(emptyList(), interval.grownPhases)
+    }
+
+    @Test
     fun `a phase counts only the runs that reported it`() {
         val baseline = recorded(
             sessionOf(phases = PhaseAverages.of(gpuMs = 10f)),
@@ -231,6 +247,8 @@ class BaselineTest {
 
     private fun Baseline.session(metric: BaselineMetric): BaselineValues? =
         entries.getValue(IntervalId.Session)[metric, BudgetClass.OwnDeadlines]
+
+    private fun IntervalComparison.gapOf(metric: BaselineMetric): ComparisonGap = uncompared.single { it.metric == metric }.gap
 
     private fun Baseline.comparedWith(run: IntervalReport): IntervalComparison =
         assertNotNull(assertIs<BaselineComparison.Compared>(compare(ENVIRONMENT, listOf(run))).interval(run.id))

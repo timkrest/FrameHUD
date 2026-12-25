@@ -21,15 +21,17 @@ internal fun JsonValue.Obj.phaseAverages(): PhaseAverages? {
     return PhaseAverages.of { phase -> float(phase.jsonKey()) }
 }
 
-private fun FramePhase.jsonKey(): String = when (this) {
-    FramePhase.UNKNOWN_DELAY -> "unknownDelayMs"
-    FramePhase.INPUT -> "inputMs"
-    FramePhase.ANIMATION -> "animationMs"
-    FramePhase.LAYOUT -> "layoutMs"
-    FramePhase.DRAW -> "drawMs"
-    FramePhase.SYNC -> "syncMs"
-    FramePhase.COMMAND_ISSUE -> "commandIssueMs"
-    FramePhase.SWAP_BUFFERS -> "swapBuffersMs"
-    FramePhase.GPU -> "gpuMs"
-    FramePhase.TOTAL -> "totalMs"
+internal fun FramePhase.jsonName(): String = when (this) {
+    FramePhase.UNKNOWN_DELAY -> "unknownDelay"
+    FramePhase.INPUT -> "input"
+    FramePhase.ANIMATION -> "animation"
+    FramePhase.LAYOUT -> "layout"
+    FramePhase.DRAW -> "draw"
+    FramePhase.SYNC -> "sync"
+    FramePhase.COMMAND_ISSUE -> "commandIssue"
+    FramePhase.SWAP_BUFFERS -> "swapBuffers"
+    FramePhase.GPU -> "gpu"
+    FramePhase.TOTAL -> "total"
 }
+
+private fun FramePhase.jsonKey(): String = "${jsonName()}Ms"

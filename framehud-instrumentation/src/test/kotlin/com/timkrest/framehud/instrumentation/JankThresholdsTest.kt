@@ -57,10 +57,10 @@ class JankThresholdsTest {
     fun `lost time is checked only with a limit, and a rate change taints it`() {
         val stats = session(lostTimeMs = 800f)
         assertIs<GateVerdict.Pass>(JankThresholds().verdict(TAG, stats))
-        assertIs<GateVerdict.Fail>(JankThresholds(maxLostTimeMs = 500f).verdict(TAG, stats))
+        assertIs<GateVerdict.Fail>(JankThresholds(maxLostTimeMsPerFrame = 1f).verdict(TAG, stats))
 
         val rateChanged = session(lostTimeMs = 800f, issues = listOf(ConfidenceIssue.RefreshRateChanged.of(setOf(60, 120))))
-        assertIs<GateVerdict.Inconclusive>(JankThresholds(maxLostTimeMs = 500f).verdict(TAG, rateChanged))
+        assertIs<GateVerdict.Inconclusive>(JankThresholds(maxLostTimeMsPerFrame = 1f).verdict(TAG, rateChanged))
     }
 
     @Test
@@ -124,6 +124,15 @@ class JankThresholdsTest {
             val failure = assertFailsWith<AssertionError> { verdicts.throwOrWarn(mode) { error("should not warn") } }
             assertEquals("regression", failure.message)
         }
+    }
+
+    @Test
+    fun `every doubt is named when nothing failed`() {
+        val verdicts = listOf(GateVerdict.Inconclusive("limits"), GateVerdict.Inconclusive("baseline"))
+
+        val failure = assertFailsWith<AssertionError> { verdicts.throwOrWarn(OnInconclusive.FAIL) { error("should not warn") } }
+
+        assertEquals("limits\nbaseline", failure.message)
     }
 
     private fun session(

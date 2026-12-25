@@ -104,7 +104,7 @@ class BaselineThresholdsTest {
     @Test
     fun `jank recorded only under another budget warns`() {
         val thresholds = BaselineThresholds(metrics = setOf(BaselineMetric.JANK_PERCENT))
-        val baseline = jankUnder(BudgetClass.SharedBudget(17))
+        val baseline = jankUnder(BudgetClass.of(17f))
 
         val verdict = thresholds.verdictOf(baseline, run(jankPercent = 50f, budgetMs = 8.3f))
 

@@ -20,6 +20,8 @@ public data class IntervalStats private constructor(
     val phases: PhaseAverages,
     val confidence: MeasurementConfidence,
 ) {
+    public val lostTimeMsPerFrame: Float = if (frames == 0) 0f else lostTimeMs / frames
+
     public companion object {
         @InternalFrameHudApi
         public fun of(

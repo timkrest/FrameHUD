@@ -6,6 +6,7 @@ import com.timkrest.framehud.BaselineComparison
 import com.timkrest.framehud.CounterReading
 import com.timkrest.framehud.FrameHistory
 import com.timkrest.framehud.FrameHudEvent
+import com.timkrest.framehud.FramePhase
 import com.timkrest.framehud.IntervalComparison
 import com.timkrest.framehud.IntervalId
 import com.timkrest.framehud.JankCause
@@ -108,16 +109,7 @@ private fun JsonObjectScope.putWindow(metrics: PerformanceMetrics) {
     put("frameBudgetMs", window.frameBudgetMs)
     putObject("phases") {
         put("bottleneckStage", phases.bottleneckStage.name)
-        putPhase("unknownDelay", phases.unknownDelay)
-        putPhase("input", phases.input)
-        putPhase("animation", phases.animation)
-        putPhase("layout", phases.layout)
-        putPhase("draw", phases.draw)
-        putPhase("sync", phases.sync)
-        putPhase("commandIssue", phases.commandIssue)
-        putPhase("swapBuffers", phases.swapBuffers)
-        putPhase("gpu", phases.gpu)
-        putPhase("total", phases.total)
+        for (phase in FramePhase.entries) putPhase(phase.jsonName(), phases[phase])
         putPhase("overrun", phases.overrun)
     }
     if (window.lateFrames > 0) {
@@ -306,6 +298,7 @@ private fun JsonObjectScope.putIntervalComparison(interval: IntervalComparison) 
             addObject {
                 put("phase", delta.phase.name)
                 put("baselineMs", delta.baselineMs)
+                put("noiseMs", delta.noiseMs)
                 put("currentMs", delta.currentMs)
                 put("changeMs", delta.changeMs)
             }

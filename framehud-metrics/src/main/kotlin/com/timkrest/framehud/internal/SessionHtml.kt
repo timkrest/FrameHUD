@@ -11,6 +11,7 @@ import com.timkrest.framehud.IntervalComparison
 import com.timkrest.framehud.IntervalStats
 import com.timkrest.framehud.MainThreadBlock
 import com.timkrest.framehud.PhaseAverages
+import com.timkrest.framehud.PipelineStage
 
 internal fun SessionSnapshot.toHtml(): String = buildString {
     append("<!doctype html>\n<html lang=\"en\">\n<head>\n")
@@ -146,22 +147,20 @@ private fun HtmlScope.phases(measured: ExportStats) = with(measured) {
         meta("Session ${session.phases.boundBy()}, screen ${screen.phases.boundBy()}.")
         table {
             headings("", "Session", "Screen", "Peak since reset")
-            phaseRow(measured, FramePhase.UNKNOWN_DELAY.label(), metrics.phases.unknownDelay.peakMs) { it.unknownDelayMs }
-            phaseRow(measured, FramePhase.INPUT.label(), metrics.phases.input.peakMs) { it.inputMs }
-            phaseRow(measured, FramePhase.ANIMATION.label(), metrics.phases.animation.peakMs) { it.animationMs }
-            phaseRow(measured, FramePhase.LAYOUT.label(), metrics.phases.layout.peakMs) { it.layoutMs }
-            phaseRow(measured, FramePhase.DRAW.label(), metrics.phases.draw.peakMs) { it.drawMs }
+            phaseRow(measured, FramePhase.UNKNOWN_DELAY)
+            for (phase in PipelineStage.CPU.phases) phaseRow(measured, phase)
             phaseRow(measured, "UI thread", peakMs = null) { it.cpuMs }
-            phaseRow(measured, FramePhase.SYNC.label(), metrics.phases.sync.peakMs) { it.syncMs }
-            phaseRow(measured, FramePhase.COMMAND_ISSUE.label(), metrics.phases.commandIssue.peakMs) { it.commandIssueMs }
-            phaseRow(measured, FramePhase.SWAP_BUFFERS.label(), metrics.phases.swapBuffers.peakMs) { it.swapBuffersMs }
+            for (phase in PipelineStage.RENDER.phases) phaseRow(measured, phase)
             phaseRow(measured, "Render thread", peakMs = null) { it.renderMs }
-            if (session.phases.gpuMs != null) phaseRow(measured, FramePhase.GPU.label(), metrics.phases.gpu?.peakMs) { it.gpuMs }
+            if (session.phases.gpuMs != null) phaseRow(measured, FramePhase.GPU)
             phaseRow(measured, "Unattributed", peakMs = null) { it.unattributedMs }
-            phaseRow(measured, FramePhase.TOTAL.label(), metrics.phases.total.peakMs) { it.totalMs }
+            phaseRow(measured, FramePhase.TOTAL)
         }
     }
 }
+
+private fun TableScope.phaseRow(measured: ExportStats, phase: FramePhase) =
+    phaseRow(measured, phase.label(), measured.metrics.phases[phase]?.peakMs) { it[phase] }
 
 private fun TableScope.phaseRow(
     measured: ExportStats,
