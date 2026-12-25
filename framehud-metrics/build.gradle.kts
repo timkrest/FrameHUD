@@ -15,6 +15,11 @@ android {
         unitTests.isReturnDefaultValues = true
     }
 
+    lint {
+        val enforcedByKotlinc = "UnsafeOptInUsageError"
+        disable += enforcedByKotlinc
+    }
+
     sourceSets.getByName("androidTest") {
         kotlin.srcDir(rootProject.file("test-support/kotlin"))
         kotlin.srcDir(rootProject.file("test-support/activity"))
