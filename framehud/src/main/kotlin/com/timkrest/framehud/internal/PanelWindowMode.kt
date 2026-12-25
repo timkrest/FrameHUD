@@ -3,6 +3,7 @@
 package com.timkrest.framehud.internal
 
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.view.WindowManager
 import com.timkrest.framehud.FrameHudConfig
 import com.timkrest.framehud.OverlayMode
@@ -20,4 +21,11 @@ internal fun panelWindowMode(config: FrameHudConfig, canDrawOverlays: () -> Bool
         OverlayMode.APP_WINDOW -> PanelWindowMode.APP
         OverlayMode.PREFER_SYSTEM -> if (canDrawOverlays()) PanelWindowMode.SYSTEM else PanelWindowMode.APP
     }
+}
+
+internal sealed interface PanelPlace {
+
+    data class AboveActivities(val displayId: Int) : PanelPlace
+
+    data class InActivity(val activity: Activity, val offersOverlayPermission: Boolean) : PanelPlace
 }

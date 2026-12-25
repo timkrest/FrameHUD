@@ -7,7 +7,6 @@ import android.app.Activity
 import android.app.Application
 import android.os.Build
 import android.util.Log
-import androidx.annotation.ChecksSdkIntAtLeast
 import androidx.annotation.MainThread
 import com.timkrest.framehud.FrameHud
 import com.timkrest.framehud.FrameHudPanel
@@ -39,12 +38,12 @@ import kotlinx.coroutines.launch
 @MainThread
 internal class PanelHost(private val application: Application) : FrameHudPanel {
 
-    @SuppressLint("StaticFieldLeak")
-    private var window: PanelWindow? = null
+    private class Shown(val place: PanelPlace, val window: PanelWindow)
 
-    private class Placing(val mode: PanelWindowMode, val activity: Activity, val job: Job) {
-        fun isFor(mode: PanelWindowMode, activity: Activity) = this.mode == mode && this.activity === activity
-    }
+    private class Placing(val place: PanelPlace, val job: Job)
+
+    @SuppressLint("StaticFieldLeak")
+    private var shown: Shown? = null
 
     private var placing: Placing? = null
 
@@ -97,78 +96,83 @@ internal class PanelHost(private val application: Application) : FrameHudPanel {
         .conflate()
         .flowOn(Dispatchers.Default)
 
-    @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.O)
-    private val canRequestOverlayPermission: Boolean
-        get() = FrameHud.config.overlayMode == OverlayMode.PREFER_SYSTEM &&
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
-
     override fun sync() {
-        leaving?.cancel()
         refreshIntervalMs.value = FrameHud.config.metricsThrottleIntervalMs
         val mode = panelWindowMode(FrameHud.config) { canDrawOverlays(application) }
         val activity = FrameHud.focusedActivity
-        when {
-            mode == null -> dismiss()
-            activity == null -> leaveActivity(mode)
-            window?.belongsTo(mode, activity) == true -> Unit
-            placing?.isFor(mode, activity) == true -> Unit
-            else -> {
-                dismiss()
-                place(mode, activity)
-            }
+        if (mode == PanelWindowMode.SYSTEM && activity == null && shown?.place is PanelPlace.AboveActivities) {
+            leaveUnlessAnotherActivityComes()
+            return
         }
-    }
-
-    private fun leaveActivity(mode: PanelWindowMode) {
-        val isAboveActivities = mode == PanelWindowMode.SYSTEM && window?.mode == PanelWindowMode.SYSTEM
-        if (!isAboveActivities) {
+        leaving?.cancel()
+        leaving = null
+        if (mode == null || activity == null) {
             dismiss()
             return
         }
+        val place = placeOver(activity, mode)
+        if (shown?.place == place || placing?.place == place) return
+        dismiss()
+        placeAfterFirstDraw(activity, place)
+    }
+
+    private fun placeOver(activity: Activity, mode: PanelWindowMode): PanelPlace = when (mode) {
+        PanelWindowMode.SYSTEM -> PanelPlace.AboveActivities(overlayDisplayId(activity))
+        PanelWindowMode.APP -> PanelPlace.InActivity(
+            activity = activity,
+            offersOverlayPermission = FrameHud.config.overlayMode == OverlayMode.PREFER_SYSTEM &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.O,
+        )
+    }
+
+    private fun leaveUnlessAnotherActivityComes() {
+        if (leaving != null) return
         leaving = scope.launch {
             delay(NEXT_ACTIVITY_GRACE_MS)
+            leaving = null
             dismiss()
         }
     }
 
-    private fun place(mode: PanelWindowMode, activity: Activity) {
+    private fun placeAfterFirstDraw(activity: Activity, place: PanelPlace) {
         val job = scope.launch {
             activity.window.decorView.awaitFirstDraw()
             val initial = content.first()
             placing = null
-            show(mode, activity, initial)
+            val mode = panelWindowMode(FrameHud.config) { canDrawOverlays(application) }
+            if (mode != null && placeOver(activity, mode) == place) show(activity, place, initial) else sync()
         }
-        placing = Placing(mode, activity, job)
+        placing = Placing(place, job)
     }
 
-    private fun show(mode: PanelWindowMode, activity: Activity, initial: PanelContent) {
-        val canRequest = mode == PanelWindowMode.APP && canRequestOverlayPermission
-        if (canRequest) logAppWindowFallbackOnce()
-        val context = when (mode) {
-            PanelWindowMode.SYSTEM -> systemOverlayContext(application, shownOver = activity)
-            PanelWindowMode.APP -> activity
+    private fun show(activity: Activity, place: PanelPlace, initial: PanelContent) {
+        val offersPermission = place is PanelPlace.InActivity && place.offersOverlayPermission
+        if (offersPermission) logAppWindowFallbackOnce()
+        val (context, mode) = when (place) {
+            is PanelPlace.AboveActivities -> systemOverlayContext(application, shownOver = activity) to PanelWindowMode.SYSTEM
+            is PanelPlace.InActivity -> place.activity to PanelWindowMode.APP
         }
-        val panel = Panel(context).apply { bind(initial, updates = content, actions = panelActions(canRequest)) }
-        val created = PanelWindow(context = context, mode = mode, startPosition = lastPosition, content = panel)
-        if (created.show()) window = created
+        val panel = Panel(context).apply { bind(initial, updates = content, actions = panelActions(offersPermission)) }
+        val window = PanelWindow(context = context, mode = mode, startPosition = lastPosition, content = panel)
+        if (window.show()) shown = Shown(place, window)
     }
 
     private fun dismiss() {
         placing?.job?.cancel()
         placing = null
-        window?.let { current ->
-            lastPosition = current.position
-            current.dismiss()
+        shown?.window?.let { window ->
+            lastPosition = window.position
+            window.dismiss()
         }
-        window = null
+        shown = null
     }
 
-    private fun panelActions(canRequest: Boolean) = PanelActions(
+    private fun panelActions(offersPermission: Boolean) = PanelActions(
         showNextDetail = { detail.value = detail.value.next() },
         toggleView = { view.value = view.value.next() },
         toggleFrozen = FrameHud::toggleFreeze,
         reset = FrameHud::reset,
-        requestOverlayPermission = if (canRequest) ::requestOverlayPermission else null,
+        requestOverlayPermission = if (offersPermission) ::requestOverlayPermission else null,
     )
 
     private fun requestOverlayPermission() {

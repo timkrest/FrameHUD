@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.timkrest.framehud.internal
 
-import android.app.Activity
 import android.content.ComponentCallbacks
 import android.content.Context
 import android.content.res.Configuration
@@ -22,7 +21,7 @@ import kotlin.math.roundToInt
 @MainThread
 internal class PanelWindow(
     private val context: Context,
-    val mode: PanelWindowMode,
+    mode: PanelWindowMode,
     startPosition: PanelPosition?,
     content: View,
 ) {
@@ -74,9 +73,6 @@ internal class PanelWindow(
 
     val position: PanelPosition
         get() = PanelPosition(x = layoutParams.x, y = layoutParams.y)
-
-    fun belongsTo(mode: PanelWindowMode, activity: Activity): Boolean =
-        this.mode == mode && (mode == PanelWindowMode.SYSTEM || context === activity)
 
     fun show(): Boolean {
         isAdded = guarded("adding the panel window") { windowManager.addView(view, layoutParams) }
