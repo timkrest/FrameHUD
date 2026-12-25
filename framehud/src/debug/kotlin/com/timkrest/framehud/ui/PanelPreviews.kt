@@ -17,7 +17,7 @@ import com.timkrest.framehud.MemoryStats
 import com.timkrest.framehud.PerformanceMetrics
 import com.timkrest.framehud.ProcessStats
 import com.timkrest.framehud.ThermalStats
-import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.emptyFlow
 
 internal class PanelPreviews(context: Context, attributes: AttributeSet) : LinearLayout(context, attributes) {
 
@@ -25,10 +25,7 @@ internal class PanelPreviews(context: Context, attributes: AttributeSet) : Linea
         orientation = VERTICAL
         val spacing = PanelScale(resources).dpPx(PREVIEW_SPACING_DP)
         for (content in PREVIEWS) {
-            val panel = Panel(context).apply {
-                bind(flowOf(content), PREVIEW_ACTIONS)
-                show(content)
-            }
+            val panel = Panel(context).apply { bind(content, updates = emptyFlow(), actions = PREVIEW_ACTIONS) }
             addView(panel, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = spacing })
         }
     }

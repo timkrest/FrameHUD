@@ -37,7 +37,7 @@ FrameHud.config = FrameHud.config.copy(metricsSampleWindowFrames = 240)
 | Option | Default | What it controls |
 | --- | --- | --- |
 | `enabled` | `true` | While false, no window is added and no frames are collected. |
-| `overlayMode` | `PREFER_SYSTEM` | `APP_WINDOW` keeps the panel inside the app window and never uses the permission. |
+| `overlayMode` | `PREFER_SYSTEM` | `APP_WINDOW` keeps the panel inside the app window and never uses the permission. `NONE` collects without a panel. |
 | `eventListeners` | `[LogcatEventListener]` | Who receives first-frame, usable-frame, jank, frozen-frame, thermal, screen, interaction and internal-failure events. |
 | `metricsSampleWindowFrames` | `120` | How much history `avg` and the percentiles cover. |
 | `metricsThrottleIntervalMs` | `400` | How often the panel may redraw. Lower values cost more to render. |
@@ -48,7 +48,8 @@ FrameHud.config = FrameHud.config.copy(metricsSampleWindowFrames = 240)
 | `keptRuns` | `0` | Runs kept in `framehud/history.json`, the run in progress included. Zero writes no file. |
 | `nameScreensByFragment` | `true` | Names a screen after the fragment on it instead of its activity. |
 
-`show()`, `hide()` and `toggle()` are shortcuts for `enabled`.
+`enable()`, `disable()` and `toggleEnabled()` are shortcuts for `enabled`: they switch collection, and the
+panel goes with it. To hide the panel alone, set `overlayMode = NONE`.
 
 `config`, `screen`, `mark` and `context` are set on the main thread; elsewhere the setter throws
 `IllegalStateException`. Reading them works from any thread. A name that breaks
@@ -282,7 +283,7 @@ dialog.setOnDismissListener { FrameHud.forgetWindow(dialog.window!!) }
 Its frames count towards the session and towards that screen, so it stands next to the activity
 screens in `screens()`, in both reports and in the baseline comparison. The live panel readings,
 marks and jank events stay with the activity, because that is the window the panel draws over.
-Hiding FrameHUD forgets every window handed over, so hand them over again after `show()`.
+Disabling FrameHUD forgets every window handed over, so hand them over again after `enable()`.
 
 ## Screen history
 
@@ -729,7 +730,7 @@ A rule that opens a mark belongs inside this one, because ending a mark reaches 
 
 ## When something looks wrong
 
-- **No panel.** `enabled` is false, or the code runs in a secondary process: FrameHUD starts from a
+- **No panel.** `enabled` is false, `overlayMode` is `NONE`, or the code runs in a secondary process: FrameHUD starts from a
   `ContentProvider`, which Android creates in the main process only. Without the overlay permission
   the panel lives in the app window and comes back on every activity, see
   [Overlay permission](#overlay-permission)
@@ -749,6 +750,9 @@ A rule that opens a mark belongs inside this one, because ending a mark reaches 
 With `SYSTEM_ALERT_WINDOW` granted, the panel lives in a system window and survives moving between
 screens. Without it the window belongs to the current activity, so the panel is recreated on every
 screen change, and a `⧉` button appears that opens the permission screen.
+
+Either way the panel is on screen only while an activity of the app is in focus, and it is built after
+that activity has drawn its first frame.
 
 The library never opens it on its own. Set `overlayMode = APP_WINDOW` to stay in the app window and
 hide that button.

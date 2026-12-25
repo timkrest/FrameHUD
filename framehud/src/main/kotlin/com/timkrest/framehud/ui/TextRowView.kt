@@ -4,10 +4,11 @@ package com.timkrest.framehud.ui
 
 import android.content.Context
 import android.graphics.Canvas
+import android.view.View
 import kotlin.math.ceil
 import kotlin.math.max
 
-internal class TextRowView(context: Context) : DrawnTextView(context) {
+internal class TextRowView(context: Context) : View(context) {
 
     private val text = panelText(resources)
 
@@ -16,8 +17,6 @@ internal class TextRowView(context: Context) : DrawnTextView(context) {
     private var runsWidth = 0f
 
     private var reservedWidth = 0f
-
-    override val spokenText: String get() = runs.joinToString(separator = "") { it.text }
 
     fun reserveWidthOf(widest: String) {
         reservedWidth = text.widthOf(widest)

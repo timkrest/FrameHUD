@@ -49,7 +49,7 @@ fun SessionScreen(
                 onReset = state::reset,
                 onShare = { state.share(activity) },
                 onSaveBaseline = state::saveBaseline,
-                onToggleCollecting = FrameHud::toggle,
+                onToggleCollecting = FrameHud::toggleEnabled,
                 onMeasureDialog = state::showDialog,
                 onRetainTrace = state::retainTrace,
             )

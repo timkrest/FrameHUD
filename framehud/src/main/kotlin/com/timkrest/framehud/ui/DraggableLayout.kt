@@ -19,6 +19,10 @@ internal class DraggableLayout(context: Context) : FrameLayout(context) {
 
     private var grabbed: GrabbedPanel? = null
 
+    init {
+        leaveFrameRateToTheApp()
+    }
+
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {

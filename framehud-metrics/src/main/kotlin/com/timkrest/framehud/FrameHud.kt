@@ -199,15 +199,15 @@ public object FrameHud {
         this.panel = panel
     }
 
-    public fun show() {
+    public fun enable() {
         config = currentConfig.copy(enabled = true)
     }
 
-    public fun hide() {
+    public fun disable() {
         config = currentConfig.copy(enabled = false)
     }
 
-    public fun toggle() {
+    public fun toggleEnabled() {
         config = currentConfig.copy(enabled = !currentConfig.enabled)
     }
 
@@ -323,7 +323,7 @@ public object FrameHud {
             startCollecting()
             activityTracker.focusedActivity?.let(::renameScreenOf)
         }
-        panel?.onConfigChanged()
+        panel?.sync()
     }
 
     private fun startCollecting(start: ScreenStart? = null) {
@@ -353,12 +353,12 @@ public object FrameHud {
         if (previous !== activity) engine.unbindWindow()
         val start = activityTracker.takeScreenStart(activity)
         if (currentConfig.enabled) startCollecting(start)
-        panel?.onScreenFocused()
+        panel?.sync()
     }
 
     private fun onActivityLost() {
         engine.unbindWindow()
-        panel?.onScreenLost()
+        panel?.sync()
         recordRun()
     }
 

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.timkrest.framehud.ui
 
-internal const val PANEL_WIDTH_DP = 250f
+internal const val PANEL_MIN_WIDTH_DP = 250f
 internal const val PANEL_PADDING_DP = 8f
 internal const val PANEL_CORNER_RADIUS_DP = 8f
 internal const val PANEL_BORDER_WIDTH_DP = 1f
@@ -18,6 +18,8 @@ internal const val SPARKLINE_CORNER_RADIUS_DP = 3f
 internal const val SPARKLINE_BUDGET_STROKE_DP = 1f
 internal const val SPARKLINE_BAR_GAP_DP = 0.5f
 internal const val SPARKLINE_MIN_SLOT_WIDTH_DP = 2f
+
+internal const val PANEL_TEXT_COLUMNS = 42
 
 internal const val TEXT_SIZE_SP = 10f
 internal const val LINE_HEIGHT_SP = 13f

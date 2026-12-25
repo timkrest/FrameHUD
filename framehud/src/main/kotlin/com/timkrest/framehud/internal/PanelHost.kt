@@ -3,11 +3,9 @@
 package com.timkrest.framehud.internal
 
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.app.Application
-import android.content.Context
 import android.os.Build
-import android.os.Handler
-import android.os.Looper
 import android.util.Log
 import androidx.annotation.ChecksSdkIntAtLeast
 import androidx.annotation.MainThread
@@ -23,18 +21,36 @@ import com.timkrest.framehud.ui.PanelDetail
 import com.timkrest.framehud.ui.PanelReadings
 import com.timkrest.framehud.ui.PanelView
 import com.timkrest.framehud.ui.panelContent
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.launch
 
 @MainThread
 internal class PanelHost(private val application: Application) : FrameHudPanel {
 
     @SuppressLint("StaticFieldLeak")
     private var window: PanelWindow? = null
+
+    private class Placing(val mode: PanelWindowMode, val activity: Activity, val job: Job) {
+        fun isFor(mode: PanelWindowMode, activity: Activity) = this.mode == mode && this.activity === activity
+    }
+
+    private var placing: Placing? = null
+
+    private var leaving: Job? = null
+
+    private val scope = MainScope()
 
     private var lastPosition: PanelPosition? = null
 
@@ -76,79 +92,75 @@ internal class PanelHost(private val application: Application) : FrameHudPanel {
             screens = screens,
             isEmulator = isEmulatorDevice,
         )
-    }.distinctUntilChanged()
-
-    private val mainHandler = Handler(Looper.getMainLooper())
-
-    private val hideInBackground = Runnable { window?.setVisible(false) }
+    }
+        .distinctUntilChanged()
+        .conflate()
+        .flowOn(Dispatchers.Default)
 
     @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.O)
     private val canRequestOverlayPermission: Boolean
         get() = FrameHud.config.overlayMode == OverlayMode.PREFER_SYSTEM &&
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
 
-    override fun onConfigChanged() {
+    override fun sync() {
+        leaving?.cancel()
         refreshIntervalMs.value = FrameHud.config.metricsThrottleIntervalMs
-        if (!FrameHud.config.enabled) {
+        val mode = panelWindowMode(FrameHud.config) { canDrawOverlays(application) }
+        val activity = FrameHud.focusedActivity
+        when {
+            mode == null -> dismiss()
+            activity == null -> leaveActivity(mode)
+            window?.belongsTo(mode, activity) == true -> Unit
+            placing?.isFor(mode, activity) == true -> Unit
+            else -> {
+                dismiss()
+                place(mode, activity)
+            }
+        }
+    }
+
+    private fun leaveActivity(mode: PanelWindowMode) {
+        val isAboveActivities = mode == PanelWindowMode.SYSTEM && window?.mode == PanelWindowMode.SYSTEM
+        if (!isAboveActivities) {
             dismiss()
             return
         }
-        dismissIfWindowModeChanged()
-        show()
-    }
-
-    override fun onScreenFocused() {
-        cancelPendingHide()
-        if (FrameHud.config.enabled) {
-            dismissIfWindowModeChanged()
-            show()
-        }
-        window?.setVisible(true)
-    }
-
-    override fun onScreenLost() {
-        if (window?.mode == PanelWindowMode.APP) {
+        leaving = scope.launch {
+            delay(NEXT_ACTIVITY_GRACE_MS)
             dismiss()
-        } else {
-            mainHandler.postDelayed(hideInBackground, BACKGROUND_HIDE_DELAY_MS)
         }
     }
 
-    private fun show() {
-        cancelPendingHide()
-        if (window != null) return
-        val mode = resolveWindowMode()
-        val windowContext = when (mode) {
-            PanelWindowMode.SYSTEM -> systemOverlayContext(application, FrameHud.focusedActivity)
-            PanelWindowMode.APP -> FrameHud.focusedActivity ?: return
+    private fun place(mode: PanelWindowMode, activity: Activity) {
+        val job = scope.launch {
+            activity.window.decorView.awaitFirstDraw()
+            val initial = content.first()
+            placing = null
+            show(mode, activity, initial)
         }
-        if (mode == PanelWindowMode.APP && canRequestOverlayPermission) logAppWindowFallbackOnce()
-        val created = createWindow(context = windowContext, mode = mode)
+        placing = Placing(mode, activity, job)
+    }
+
+    private fun show(mode: PanelWindowMode, activity: Activity, initial: PanelContent) {
+        val canRequest = mode == PanelWindowMode.APP && canRequestOverlayPermission
+        if (canRequest) logAppWindowFallbackOnce()
+        val context = when (mode) {
+            PanelWindowMode.SYSTEM -> systemOverlayContext(application, shownOver = activity)
+            PanelWindowMode.APP -> activity
+        }
+        val panel = Panel(context).apply { bind(initial, updates = content, actions = panelActions(canRequest)) }
+        val created = PanelWindow(context = context, mode = mode, startPosition = lastPosition, content = panel)
         if (created.show()) window = created
     }
 
     private fun dismiss() {
-        cancelPendingHide()
+        placing?.job?.cancel()
+        placing = null
         window?.let { current ->
             lastPosition = current.position
             current.dismiss()
         }
         window = null
-    }
-
-    private fun dismissIfWindowModeChanged() {
-        val current = window ?: return
-        if (current.mode != resolveWindowMode()) dismiss()
-    }
-
-    private fun cancelPendingHide() {
-        mainHandler.removeCallbacks(hideInBackground)
-    }
-
-    private fun createWindow(context: Context, mode: PanelWindowMode): PanelWindow {
-        val canRequest = mode == PanelWindowMode.APP && canRequestOverlayPermission
-        val panel = Panel(context).apply { bind(content, panelActions(canRequest)) }
-        return PanelWindow(context = context, mode = mode, startPosition = lastPosition, content = panel)
     }
 
     private fun panelActions(canRequest: Boolean) = PanelActions(
@@ -163,13 +175,6 @@ internal class PanelHost(private val application: Application) : FrameHudPanel {
         FrameHud.focusedActivity?.let(::openOverlayPermissionSettings)
     }
 
-    private fun resolveWindowMode(): PanelWindowMode =
-        if (FrameHud.config.overlayMode == OverlayMode.PREFER_SYSTEM && canDrawOverlays(application)) {
-            PanelWindowMode.SYSTEM
-        } else {
-            PanelWindowMode.APP
-        }
-
     private fun logAppWindowFallbackOnce() {
         if (hasLoggedAppWindowFallback) return
         hasLoggedAppWindowFallback = true
@@ -177,6 +182,6 @@ internal class PanelHost(private val application: Application) : FrameHudPanel {
     }
 
     private companion object {
-        const val BACKGROUND_HIDE_DELAY_MS = 300L
+        const val NEXT_ACTIVITY_GRACE_MS = 300L
     }
 }

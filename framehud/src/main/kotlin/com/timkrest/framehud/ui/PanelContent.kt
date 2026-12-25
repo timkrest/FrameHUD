@@ -9,14 +9,18 @@ internal sealed interface PanelContent {
 
     val isFrozen: Boolean
 
+    val spoken: String
+
     data class Mini(
         override val isFrozen: Boolean,
+        override val spoken: String,
         val window: FrameWindowStats,
         val summary: List<ColoredText>,
     ) : PanelContent
 
     data class Readings(
         override val isFrozen: Boolean,
+        override val spoken: String,
         val status: List<ColoredText>,
         val fps: ColoredText,
         val charted: FrameWindowStats?,
@@ -34,8 +38,14 @@ internal fun panelContent(
 ): PanelContent {
     val metrics = readings.metrics
     val window = metrics.window
+    val spoken = formatSpoken(window, controls.isFrozen)
     if (controls.detail == PanelDetail.MINI) {
-        return PanelContent.Mini(controls.isFrozen, window = window, summary = buildMiniLine(metrics, isEmulator))
+        return PanelContent.Mini(
+            isFrozen = controls.isFrozen,
+            spoken = spoken,
+            window = window,
+            summary = buildMiniLine(metrics, isEmulator),
+        )
     }
     val status = headerStatus(
         controls = controls,
@@ -45,6 +55,7 @@ internal fun panelContent(
     )
     return PanelContent.Readings(
         isFrozen = controls.isFrozen,
+        spoken = spoken,
         status = if (isEmulator) listOf(EMULATOR_BADGE, status) else listOf(status),
         fps = ColoredText(formatFps(window.fps), fpsColor(window.fps, metrics.display.refreshRateHz)),
         charted = window.takeIf { controls.view == PanelView.METRICS },

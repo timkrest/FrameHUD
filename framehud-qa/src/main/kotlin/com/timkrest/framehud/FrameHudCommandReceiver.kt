@@ -19,11 +19,11 @@ internal class FrameHudCommandReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
             ACTION_ENABLE -> {
-                FrameHud.show()
+                FrameHud.enable()
                 resultData = "enabled"
             }
             ACTION_DISABLE -> {
-                FrameHud.hide()
+                FrameHud.disable()
                 resultData = "disabled"
             }
             ACTION_RESET -> {

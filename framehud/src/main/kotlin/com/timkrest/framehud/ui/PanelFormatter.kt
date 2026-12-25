@@ -51,6 +51,13 @@ private fun aligned(value: Float, width: Int): String = fixed(value, decimals = 
 
 internal fun formatFps(fps: Int): String = if (fps == 0) LABEL_IDLE else "$fps FPS"
 
+internal fun formatSpoken(window: FrameWindowStats, isFrozen: Boolean): String = listOfNotNull(
+    SPOKEN_PANEL,
+    SPOKEN_FROZEN.takeIf { isFrozen },
+    formatFps(window.fps),
+    "$LABEL_COLUMN_JANK ${fixed(window.jankPercent, decimals = 0)}%",
+).joinToString()
+
 internal fun formatMark(mark: String): String = MARK_PREFIX + truncated(mark, MARK_WIDTH)
 
 internal val SCREEN_COLUMNS_HEADER_LINE: String = screenColumns(

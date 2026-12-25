@@ -3,6 +3,7 @@
 package com.timkrest.framehud.ui
 
 import android.app.Activity
+import android.content.res.Configuration
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
@@ -16,9 +17,11 @@ import com.timkrest.framehud.ProcessStats
 import com.timkrest.framehud.ThermalStats
 import com.timkrest.framehud.internal.atMostEvery
 import com.timkrest.framehud.shared.awaitUntil
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.concurrent.atomic.AtomicInteger
@@ -40,7 +43,9 @@ class PanelTest {
 
     private val activeMark = MutableStateFlow<String?>(null)
 
-    private val content: Flow<PanelContent> = combine(metrics.atMostEvery(MutableStateFlow(REFRESH_INTERVAL_MS)), activeMark, ::contentOf)
+    private val content: Flow<PanelContent> =
+        combine(metrics.atMostEvery(MutableStateFlow(REFRESH_INTERVAL_MS)), activeMark, ::contentOf)
+            .flowOn(Dispatchers.Default)
 
     private val actions = PanelActions(
         showNextDetail = { taps.incrementAndGet() },
@@ -140,11 +145,38 @@ class PanelTest {
         assertEquals(0, taps.get(), "the finger that froze the panel also tapped it")
     }
 
-    private fun onShownPanel(block: (Panel) -> Unit) {
+    @Test
+    fun largeTextKeepsEveryColumnInsideThePanel() {
+        ActivityScenario.launch(Activity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                listOf(1f, 1.15f, 1.3f, 2f).forEach { fontScale ->
+                    val scaled = activity.createConfigurationContext(
+                        Configuration(activity.resources.configuration).apply { this.fontScale = fontScale },
+                    )
+                    val panel = ReadingsPanel(scaled)
+                    panel.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+
+                    val text = panelText(scaled.resources)
+                    assertTrue(panel.measuredWidth >= text.widthOfColumns(PANEL_TEXT_COLUMNS), "columns cut at $fontScale")
+                    assertTrue(panel.measuredWidth <= scaled.resources.displayMetrics.widthPixels, "off screen at $fontScale")
+                }
+            }
+        }
+    }
+
+    @Test
+    fun everyButtonSaysWhatItDoes() {
+        onShownPanel(awaitTap = false) { panel ->
+            val buttons = panel.descendants().filterIsInstance<IconButtonView>().map { it.contentDescription }.toList()
+            assertEquals(listOf(SPOKEN_SCREENS, SPOKEN_RESET), buttons)
+        }
+    }
+
+    private fun onShownPanel(awaitTap: Boolean = true, block: (Panel) -> Unit) {
         ActivityScenario.launch(Activity::class.java).use { scenario ->
             scenario.awaitPanel()
             scenario.onActivity { block(it.panel()) }
-            awaitUntil { taps.get() > 0 }
+            if (awaitTap) awaitUntil { taps.get() > 0 }
         }
     }
 
@@ -161,7 +193,7 @@ class PanelTest {
     }
 
     private fun Activity.showPanel(): Panel {
-        val panel = Panel(this).also { it.bind(content, actions) }
+        val panel = Panel(this).also { it.bind(initial = contentOf(metrics.value, activeMark.value), updates = content, actions = actions) }
         val draggable = DraggableLayout(this).apply {
             addView(panel)
             onGrab = { _, _ ->
