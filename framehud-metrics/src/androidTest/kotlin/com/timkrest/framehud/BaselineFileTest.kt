@@ -10,6 +10,7 @@ import com.timkrest.framehud.internal.baselineFile
 import com.timkrest.framehud.shared.BlankActivity
 import com.timkrest.framehud.shared.await
 import com.timkrest.framehud.shared.drawFrames
+import com.timkrest.framehud.shared.drawRunWithoutDroppedReports
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -43,8 +44,8 @@ class BaselineFileTest {
     @Test
     fun aSavedBaselineReachesTheNextReport() {
         ActivityScenario.launch(BlankActivity::class.java).use { scenario ->
-            scenario.drawFrames(FRAMES)
-            val saved = assertNotNull(await { FrameHud.saveBaseline() }, "nothing was collecting")
+            scenario.drawRunWithoutDroppedReports(FRAMES)
+            val saved = assertNotNull(await { FrameHud.saveBaseline() }, "a clean run was left out of the baseline")
             assertTrue(saved.entries.containsKey(IntervalId.Session), "the session never reached the baseline")
             assertTrue(baselineFile(application).length() > 0L, "the baseline file is empty")
 
@@ -63,8 +64,8 @@ class BaselineFileTest {
     @Test
     fun savingTwiceCountsTheRunOnce() {
         ActivityScenario.launch(BlankActivity::class.java).use { scenario ->
-            scenario.drawFrames(FRAMES)
-            assertNotNull(await { FrameHud.saveBaseline() }, "nothing was collecting")
+            scenario.drawRunWithoutDroppedReports(FRAMES)
+            assertNotNull(await { FrameHud.saveBaseline() }, "a clean run was left out of the baseline")
             val afterTheFirstSave = baselineFile(application).readText()
 
             assertNull(await { FrameHud.saveBaseline() }, "the run joined the baseline twice")

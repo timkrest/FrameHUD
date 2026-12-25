@@ -14,6 +14,7 @@ import com.timkrest.framehud.internal.historyFile
 import com.timkrest.framehud.shared.BlankActivity
 import com.timkrest.framehud.shared.awaitCollectorStarted
 import com.timkrest.framehud.shared.drawFrames
+import com.timkrest.framehud.shared.drawRunWithoutDroppedReports
 import com.timkrest.framehud.shared.pollFor
 import com.timkrest.framehud.shared.runOnMain
 import org.junit.After
@@ -113,7 +114,7 @@ class CommandReceiverTest {
     fun theBaselineCommandReturnsTheBaselinePath() {
         ActivityScenario.launch(BlankActivity::class.java).use { scenario ->
             awaitCollectorStarted()
-            scenario.drawFrames(FRAMES)
+            scenario.drawRunWithoutDroppedReports(FRAMES)
 
             val result = assertNotNull(broadcast(Intent(FrameHudCommandReceiver.ACTION_BASELINE)))
             assertTrue(result.endsWith("baseline.json"), "expected a baseline path, got $result")
