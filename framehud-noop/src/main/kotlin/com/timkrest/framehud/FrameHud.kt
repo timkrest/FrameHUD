@@ -72,11 +72,11 @@ public object FrameHud {
 
     public fun forgetWindow(window: Window): Unit = Unit
 
-    public fun show(): Unit = Unit
+    public fun enable(): Unit = Unit
 
-    public fun hide(): Unit = Unit
+    public fun disable(): Unit = Unit
 
-    public fun toggle(): Unit = Unit
+    public fun toggleEnabled(): Unit = Unit
 
     @AnyThread
     public fun reportUsable(): Unit = Unit

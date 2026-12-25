@@ -199,15 +199,15 @@ public object FrameHud {
         this.panel = panel
     }
 
-    public fun show() {
+    public fun enable() {
         config = currentConfig.copy(enabled = true)
     }
 
-    public fun hide() {
+    public fun disable() {
         config = currentConfig.copy(enabled = false)
     }
 
-    public fun toggle() {
+    public fun toggleEnabled() {
         config = currentConfig.copy(enabled = !currentConfig.enabled)
     }
 

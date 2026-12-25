@@ -44,4 +44,5 @@ public data class FrameHudConfig(
 public enum class OverlayMode {
     PREFER_SYSTEM,
     APP_WINDOW,
+    NONE,
 }
