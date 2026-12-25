@@ -57,7 +57,7 @@ layout, запись отрисовки, синхронизация с render-п
 FrameHUD кладёт эту разбивку поверх работающего приложения и ведёт по ней статистику.
 
 ```kotlin
-debugImplementation("com.timkrest:framehud:0.22.0")
+debugImplementation("com.timkrest:framehud:0.23.0")
 ```
 
 Вызывать нечего: `ContentProvider` поднимает панель на старте, и она следует за той активити, у
@@ -253,7 +253,7 @@ main thread blocked 1007 ms · 3 stacks
 ## Ссылки
 
 ```kotlin
-debugImplementation("com.timkrest:framehud:0.22.0")
+debugImplementation("com.timkrest:framehud:0.23.0")
 ```
 
 - [github.com/timkrest/FrameHUD](https://github.com/timkrest/FrameHUD)

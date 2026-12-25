@@ -39,7 +39,7 @@ Macrobenchmark, Perfetto и Play Vitals.
 
 ```kotlin
 dependencies {
-    debugImplementation("com.timkrest:framehud:0.22.0")
+    debugImplementation("com.timkrest:framehud:0.23.0")
 }
 ```
 
@@ -52,7 +52,7 @@ dependencies {
 Noop повторяет API с пустыми телами:
 
 ```kotlin
-releaseImplementation("com.timkrest:framehud-noop:0.22.0")
+releaseImplementation("com.timkrest:framehud-noop:0.23.0")
 ```
 
 ## Требования
@@ -128,7 +128,7 @@ thr 38 ▲44 · fd 210 ▲260
 ## Падение тестов из-за jank
 
 ```kotlin
-androidTestImplementation("com.timkrest:framehud-instrumentation:0.22.0")
+androidTestImplementation("com.timkrest:framehud-instrumentation:0.23.0")
 ```
 
 ```kotlin

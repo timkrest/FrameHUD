@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-25
+
 Record the baseline again after this update: the old `baseline.json` and `history.json` are ignored.
 
 ### Added
@@ -906,7 +908,8 @@ Record the baseline again after this update: the old `baseline.json` and `histor
   `JankThresholds` and `@SkipJankDetection` for failing instrumentation tests on jank.
 - `FrameHud.awaitSessionStats()`, a blocking snapshot of the session for tests.
 
-[Unreleased]: https://github.com/timkrest/FrameHUD/compare/v0.22.0...HEAD
+[Unreleased]: https://github.com/timkrest/FrameHUD/compare/v0.23.0...HEAD
+[0.23.0]: https://github.com/timkrest/FrameHUD/releases/tag/v0.23.0
 [0.22.0]: https://github.com/timkrest/FrameHUD/releases/tag/v0.22.0
 [0.21.0]: https://github.com/timkrest/FrameHUD/releases/tag/v0.21.0
 [0.20.0]: https://github.com/timkrest/FrameHUD/releases/tag/v0.20.0
