@@ -48,14 +48,18 @@ internal class RingBuffer(capacity: Int) {
         return buffer[(writePos - 1 + capacity) % capacity]
     }
 
-    fun windowMax(): Float = reduceWindow { best, sample -> max(best, sample) }
+    operator fun get(indexFromOldest: Int): Float = buffer[(startIndex() + indexFromOldest) % capacity]
+
+    fun windowMax(): Float {
+        if (size == 0) return 0f
+        var result = this[0]
+        for (index in 1 until size) result = max(result, this[index])
+        return result
+    }
 
     fun percentile(percent: Float): Float {
         if (size == 0) return 0f
-        val normalized = percent.coerceIn(0f, PERCENT)
-        if (normalized == 0f) return windowMin()
-        if (normalized == PERCENT) return windowMax()
-        return sortedSamples()[nearestRank(normalized, size) - 1]
+        return sortedSamples()[nearestRank(percent, size) - 1]
     }
 
     fun snapshot(): FloatArray {
@@ -80,18 +84,6 @@ internal class RingBuffer(capacity: Int) {
         writePos = 0
         size = 0
         runningSum = 0.0
-    }
-
-    private fun windowMin(): Float = reduceWindow { best, sample -> min(best, sample) }
-
-    private inline fun reduceWindow(pick: (Float, Float) -> Float): Float {
-        if (size == 0) return 0f
-        val start = startIndex()
-        var result = buffer[start]
-        for (i in 1 until size) {
-            result = pick(result, buffer[(start + i) % capacity])
-        }
-        return result
     }
 
     private fun sortedSamples(): FloatArray {
