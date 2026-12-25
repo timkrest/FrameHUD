@@ -575,12 +575,11 @@ screen changes points at a composable that recomposes more than it should.
 
 `IntervalStats.confidence` lists what got in the way while the stats collected: dropped
 `FrameMetrics` reports, thermal throttling, power save or a battery at 15% or below, a refresh-rate
-change, an emulator, a sample too short. Each issue names the figures it taints:
-an emulator only the render-thread and GPU phases, a refresh-rate change jank percent, lost time and
-streak (never for an interval judged by a budget from `frameBudgetsMs`), a short sample the
-figures it cannot support (p99 below 300 frames, p95, jank percent and lost time below 60, p50 below
-20).
-The rest taint every figure.
+change, an emulator, a sample too short. Each issue names the figures it taints: an emulator only the
+render-thread and GPU phases, a short sample the figures it cannot support (p99 below 300 frames,
+p95, jank percent and lost time below 60, p50 below 20). A refresh-rate change taints none, because
+every frame is judged by the deadline it had. It is listed as a reminder that jank percent then mixes
+frames with different deadlines. The rest taint every figure.
 
 The JSON export carries the issues for the session and the screen, the HTML report lists them, and
 `ScreenEnded`/`MarkEnded` summaries end with `(suspect measurement)`.
@@ -692,8 +691,7 @@ milliseconds and compare under any budget.
 A figure a confidence issue taints stays out of the baseline and out of the comparison, and it never
 pushes a clean value out. Thermal throttling taints every figure of a run. A sample too short taints
 only the figures it cannot support, so the rest of that run still counts. A screen or a mark with fewer than
-20 frames adds nothing at all. A refresh-rate change taints nothing here, because runs are already told
-apart by the budget that judged them. The report says how many runs stand behind each figure.
+20 frames adds nothing at all. The report says how many runs stand behind each figure.
 
 A baseline or a history written by an older FrameHUD with another schema is ignored, which logcat
 says, so record the baseline again. A file FrameHUD cannot read, or one a newer version wrote, stays as

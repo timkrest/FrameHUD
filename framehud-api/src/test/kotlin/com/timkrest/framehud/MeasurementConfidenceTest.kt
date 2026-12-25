@@ -14,14 +14,11 @@ class MeasurementConfidenceTest {
         assertFalse(MeasurementConfidence.CLEAN.isSuspect)
 
         val confidence = MeasurementConfidence.of(
-            issues = listOf(ConfidenceIssue.Emulator, ConfidenceIssue.RefreshRateChanged.of(setOf(60, 120))),
+            issues = listOf(ConfidenceIssue.Emulator, ConfidenceIssue.ShortSample.of(200)),
         )
         assertTrue(confidence.isSuspect)
         assertEquals(listOf(ConfidenceIssue.Emulator), confidence.issuesAffecting(IntervalFigure.RENDER_PHASES))
-        assertEquals(
-            listOf(ConfidenceIssue.RefreshRateChanged.of(setOf(60, 120))),
-            confidence.issuesAffecting(IntervalFigure.JANK_PERCENT),
-        )
+        assertEquals(listOf(ConfidenceIssue.ShortSample.of(200)), confidence.issuesAffecting(IntervalFigure.P99))
     }
 
     @Test
@@ -39,14 +36,10 @@ class MeasurementConfidenceTest {
     }
 
     @Test
-    fun `a refresh rate change does not taint p95 or frozen frames`() {
-        val affected = ConfidenceIssue.RefreshRateChanged.of(setOf(60, 120)).affected
-        assertEquals(
-            setOf(IntervalFigure.JANK_PERCENT, IntervalFigure.LOST_TIME, IntervalFigure.MAX_JANK_STREAK),
-            affected,
-        )
-        assertFalse(IntervalFigure.P95 in affected)
-        assertFalse(IntervalFigure.FROZEN_FRAMES in affected)
+    fun `a refresh rate change is noted and makes no figure suspect`() {
+        val rateChanged = ConfidenceIssue.RefreshRateChanged.of(setOf(60, 120))
+
+        assertFalse(MeasurementConfidence.of(listOf(rateChanged)).isSuspect)
     }
 
     @Test

@@ -55,7 +55,7 @@ public sealed interface ConfidenceIssue {
 
     @ConsistentCopyVisibility
     public data class RefreshRateChanged private constructor(val ratesHz: Set<Int>) : ConfidenceIssue {
-        override val affected: Set<IntervalFigure> get() = FRAME_BUDGET_FIGURES
+        override val affected: Set<IntervalFigure> get() = emptySet()
         override val summary: String
             get() = "refresh rate changed across ${ratesHz.sorted().joinToString(", ")} Hz"
 
@@ -104,7 +104,7 @@ public sealed interface ConfidenceIssue {
 @ConsistentCopyVisibility
 public data class MeasurementConfidence private constructor(val issues: List<ConfidenceIssue>) {
 
-    public val isSuspect: Boolean get() = issues.isNotEmpty()
+    public val isSuspect: Boolean get() = issues.any { it.affected.isNotEmpty() }
 
     public fun issuesAffecting(figure: IntervalFigure): List<ConfidenceIssue> = issues.filter { figure in it.affected }
 
@@ -117,8 +117,5 @@ public data class MeasurementConfidence private constructor(val issues: List<Con
 }
 
 private val ALL_FIGURES: Set<IntervalFigure> = IntervalFigure.entries.toSet()
-
-private val FRAME_BUDGET_FIGURES: Set<IntervalFigure> =
-    setOf(IntervalFigure.JANK_PERCENT, IntervalFigure.LOST_TIME, IntervalFigure.MAX_JANK_STREAK)
 
 private val RENDER_FIGURES: Set<IntervalFigure> = setOf(IntervalFigure.RENDER_PHASES)

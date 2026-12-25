@@ -56,6 +56,8 @@ Record the baseline again after this update: the old `baseline.json` and `histor
   compared with it. A phase is named as grown only past its noise.
 - `assertNoJank` and `compareWithBaseline` throw when `baseline.json` is damaged or cannot be read, and
   `history` when `history.json` is. The gate used to pass as if there were no baseline.
+- A refresh rate change no longer makes a jank or a lost time limit inconclusive, and `isSuspect` is no
+  longer true because of it: every frame is judged by the deadline it had. It is still among the issues.
 - Calling `measureWindow` again with another name renames the window. It used to do nothing.
 - `saveBaseline` returns `null` when the run added nothing. It used to return the baseline as if the run
   had joined it, and `BASELINE` over adb answered with a file that might not exist.

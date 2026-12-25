@@ -48,14 +48,11 @@ class JankThresholdsTest {
     }
 
     @Test
-    fun `lost time is checked only with a limit, and a rate change taints it`() {
+    fun `lost time is checked only with a limit`() {
         val stats = session(lostTimeMs = 800f)
         assertIs<GateVerdict.Pass>(JankThresholds().verdict(TAG, stats))
         assertIs<GateVerdict.Fail>(JankThresholds(maxLostTimeMsPerFrame = 1f).verdict(TAG, stats))
         assertIs<GateVerdict.Pass>(JankThresholds(maxLostTimeMsPerFrame = 2f).verdict(TAG, stats))
-
-        val rateChanged = session(lostTimeMs = 800f, issues = listOf(ConfidenceIssue.RefreshRateChanged.of(setOf(60, 120))))
-        assertIs<GateVerdict.Inconclusive>(JankThresholds(maxLostTimeMsPerFrame = 1f).verdict(TAG, rateChanged))
     }
 
     @Test
@@ -63,14 +60,17 @@ class JankThresholdsTest {
         val emulator = listOf(ConfidenceIssue.Emulator)
         assertIs<GateVerdict.Fail>(JankThresholds().verdict(TAG, session(jankPercent = 12f, issues = emulator)))
 
+        val short = listOf(ConfidenceIssue.ShortSample.of(30))
+        assertIs<GateVerdict.Fail>(JankThresholds().verdict(TAG, session(frozenFrames = 1, issues = short)))
+        assertIs<GateVerdict.Inconclusive>(JankThresholds().verdict(TAG, session(jankPercent = 12f, issues = short)))
+    }
+
+    @Test
+    fun `a run on an adaptive display passes and fails like any other`() {
         val rateChanged = listOf(ConfidenceIssue.RefreshRateChanged.of(setOf(60, 120)))
-        assertIs<GateVerdict.Fail>(JankThresholds().verdict(TAG, session(frozenFrames = 1, issues = rateChanged)))
-        assertIs<GateVerdict.Fail>(
-            JankThresholds(maxP95FrameMs = 20f).verdict(TAG, session(p95FrameMs = 30f, issues = rateChanged)),
-        )
-        assertIs<GateVerdict.Inconclusive>(
-            JankThresholds().verdict(TAG, session(jankPercent = 12f, issues = rateChanged)),
-        )
+
+        assertIs<GateVerdict.Pass>(JankThresholds().verdict(TAG, session(jankPercent = 1f, issues = rateChanged)))
+        assertIs<GateVerdict.Fail>(JankThresholds().verdict(TAG, session(jankPercent = 12f, issues = rateChanged)))
     }
 
     @Test
