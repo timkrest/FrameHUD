@@ -11,10 +11,8 @@ class LatestOnlyTest {
 
     private val delivered = mutableListOf<String>()
 
-    private var accepts = true
-
     private val latest = LatestOnly<String>(
-        post = { task -> accepts.also { if (it) waiting.addLast(task) } },
+        post = waiting::addLast,
         deliver = { delivered += it },
     )
 
@@ -36,18 +34,6 @@ class LatestOnlyTest {
         runWaiting()
 
         assertEquals(listOf("cart", "checkout"), delivered)
-    }
-
-    @Test
-    fun `a refused value does not block the next one`() {
-        accepts = false
-        latest.offer("cart")
-        accepts = true
-
-        latest.offer("checkout")
-        runWaiting()
-
-        assertEquals(listOf("checkout"), delivered)
     }
 
     private fun runWaiting() {

@@ -7,14 +7,13 @@ import java.util.concurrent.atomic.AtomicReference
 
 @AnyThread
 internal class LatestOnly<T : Any>(
-    private val post: (task: () -> Unit) -> Boolean,
+    private val post: (task: () -> Unit) -> Unit,
     private val deliver: (T) -> Unit,
 ) {
 
     private val pending = AtomicReference<T?>()
 
     fun offer(value: T) {
-        if (pending.getAndSet(value) != null) return
-        if (!post { pending.getAndSet(null)?.let(deliver) }) pending.set(null)
+        if (pending.getAndSet(value) == null) post { pending.getAndSet(null)?.let(deliver) }
     }
 }

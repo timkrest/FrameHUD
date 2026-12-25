@@ -48,10 +48,7 @@ public object FrameHud {
     private val historyQueue = oneAtATime { error -> GuardedFailures.report("writing the run history", error) }
 
     private val processExits = ProcessExits(
-        post = { task ->
-            historyQueue.launch { task() }
-            true
-        },
+        post = { task -> historyQueue.launch { task() } },
     )
 
     private val engine = MetricsEngine(::currentConfig, leaveSummary = processExits::leave)
