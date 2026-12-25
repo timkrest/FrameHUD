@@ -43,7 +43,6 @@ FrameHud.config = FrameHud.config.copy(metricsSampleWindowFrames = 240)
 | `metricsThrottleIntervalMs` | `400` | How often `metrics` is published and the panel may redraw. Lower values cost more to render. Jank is looked for every 250 ms whatever this says. |
 | `fallbackRefreshRateHz` | `60` | Refresh rate assumed when the display reports none. |
 | `frameBudgetsMs` | `{}` | Milliseconds a frame may take on an interval, in place of the display deadline. |
-| `metricsThreadName` | `framehud-metrics` | Name of the collecting thread, as it shows up in traces. |
 | `perfettoTrigger` | `null` | Perfetto trigger an incident activates, so a ring-buffer trace keeps the seconds around it. |
 | `keptRuns` | `0` | Runs kept in `framehud/history.json`, the run in progress included. Zero writes no file. |
 | `nameScreensByFragment` | `true` | Names a screen after the fragment on it instead of its activity. |

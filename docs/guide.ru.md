@@ -43,7 +43,6 @@ FrameHud.config = FrameHud.config.copy(metricsSampleWindowFrames = 240)
 | `metricsThrottleIntervalMs` | `400` | Как часто публикуется `metrics` и может перерисовываться панель. Меньше - дороже рендер. Jank ищется каждые 250 мс при любом значении. |
 | `fallbackRefreshRateHz` | `60` | Герцовка, если дисплей её не сообщает. |
 | `frameBudgetsMs` | `{}` | Сколько миллисекунд отводится кадру на интервале вместо дедлайна дисплея. |
-| `metricsThreadName` | `framehud-metrics` | Имя потока сбора, под которым он виден в трейсах. |
 | `perfettoTrigger` | `null` | Триггер Perfetto, который дёргает инцидент, чтобы кольцевой трейс сохранил секунды вокруг него. |
 | `keptRuns` | `0` | Сколько прогонов держать в `framehud/history.json`, считая текущий. Ноль не пишет файла. |
 | `nameScreensByFragment` | `true` | Называет экран по фрагменту на нём, а не по activity. |
