@@ -10,28 +10,25 @@ import java.io.IOException
 
 internal sealed interface Parsed<out T> {
     class Read<T>(val value: T) : Parsed<T>
+    class Outdated(val schema: Int) : Parsed<Nothing>
     class Unreadable(val reason: String) : Parsed<Nothing>
-    class Rejected(val reason: String) : Parsed<Nothing>
 }
 
-internal fun rejected(reason: String): Parsed<Nothing> = Parsed.Rejected(reason)
+internal fun unreadable(reason: String): Parsed<Nothing> = Parsed.Unreadable(reason)
 
 internal fun <T> parseVersioned(text: String, schema: Int, read: (JsonValue) -> Parsed<T>): Parsed<T> {
-    val root = parseJson(text) ?: return rejected("it is not valid JSON")
-    val written = root.int(SCHEMA) ?: return rejected("it names no schema")
+    val root = parseJson(text) ?: return unreadable("it is not valid JSON")
+    val written = root.int(SCHEMA) ?: return unreadable("it names no schema")
     return when {
-        written < schema -> rejected("an older FrameHUD wrote it with schema $written, so it starts over")
-        written > schema -> Parsed.Unreadable("it holds schema $written, this build reads $schema")
+        written < schema -> Parsed.Outdated(written)
+        written > schema -> unreadable("it holds schema $written, this build reads $schema")
         else -> read(root)
     }
 }
 
 @WorkerThread
 internal fun <T> readJson(file: File, maxBytes: Long, empty: T, parse: (String) -> Parsed<T>): T {
-    if (file.length() > maxBytes) {
-        Log.w(LOG_TAG, "Ignoring ${file.path}: it is over $maxBytes bytes")
-        return empty
-    }
+    if (file.length() > maxBytes) throw IOException("Cannot read ${file.path}: it is over $maxBytes bytes")
     val text = try {
         file.readBytes().decodeToString()
     } catch (e: IOException) {
@@ -41,8 +38,8 @@ internal fun <T> readJson(file: File, maxBytes: Long, empty: T, parse: (String) 
     return when (val parsed = parse(text)) {
         is Parsed.Read -> parsed.value
         is Parsed.Unreadable -> throw IOException("Cannot read ${file.path}: ${parsed.reason}")
-        is Parsed.Rejected -> {
-            Log.w(LOG_TAG, "Ignoring ${file.path}: ${parsed.reason}")
+        is Parsed.Outdated -> {
+            Log.w(LOG_TAG, "Starting ${file.path} over: an older FrameHUD wrote it with schema ${parsed.schema}")
             empty
         }
     }

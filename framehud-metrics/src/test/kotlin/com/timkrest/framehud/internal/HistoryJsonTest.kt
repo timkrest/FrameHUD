@@ -71,20 +71,20 @@ class HistoryJsonTest {
     }
 
     @Test
-    fun `a missing value rejects the file`() {
+    fun `a missing value makes the file unreadable`() {
         val json = listOf(storedRun()).toHistoryJson().replace(""""jankPercent":""", """"wasJankPercent":""")
 
-        assertIs<Parsed.Rejected>(parseHistory(json))
+        assertIs<Parsed.Unreadable>(parseHistory(json))
     }
 
     @Test
-    fun `an unknown interval rejects the file`() {
+    fun `an unknown interval makes the file unreadable`() {
         val marked = listOf(recordedInterval(IntervalId.Session), recordedInterval(IntervalId.Mark("fling")))
         val json = listOf(storedRun(intervals = marked))
             .toHistoryJson()
             .replace(""""interval":"mark:fling"""", """"interval":"gesture:fling"""")
 
-        assertIs<Parsed.Rejected>(parseHistory(json))
+        assertIs<Parsed.Unreadable>(parseHistory(json))
     }
 }
 

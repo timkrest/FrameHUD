@@ -52,6 +52,7 @@ class JankThresholdsTest {
         val stats = session(lostTimeMs = 800f)
         assertIs<GateVerdict.Pass>(JankThresholds().verdict(TAG, stats))
         assertIs<GateVerdict.Fail>(JankThresholds(maxLostTimeMsPerFrame = 1f).verdict(TAG, stats))
+        assertIs<GateVerdict.Pass>(JankThresholds(maxLostTimeMsPerFrame = 2f).verdict(TAG, stats))
 
         val rateChanged = session(lostTimeMs = 800f, issues = listOf(ConfidenceIssue.RefreshRateChanged.of(setOf(60, 120))))
         assertIs<GateVerdict.Inconclusive>(JankThresholds(maxLostTimeMsPerFrame = 1f).verdict(TAG, rateChanged))

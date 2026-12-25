@@ -3,6 +3,7 @@
 package com.timkrest.framehud.instrumentation
 
 import android.util.Log
+import com.timkrest.framehud.BaselineComparison
 import com.timkrest.framehud.FrameHud
 import com.timkrest.framehud.IntervalId
 import com.timkrest.framehud.IntervalReport
@@ -20,8 +21,8 @@ public object JankAssertions {
         onInconclusive: OnInconclusive = OnInconclusive.FAIL,
         interval: IntervalId = IntervalId.Session,
     ) {
-        val intervals = runBlocking { withTimeoutOrNull(STATS_TIMEOUT_MS) { FrameHud.intervals() } }
-            ?: throw AssertionError("$tag: the metrics thread did not answer within $STATS_TIMEOUT_MS ms")
+        val (intervals, comparison) = runBlocking { withTimeoutOrNull(STATS_TIMEOUT_MS) { measured(thresholds) } }
+            ?: throw AssertionError("$tag: FrameHud did not answer within $STATS_TIMEOUT_MS ms")
         if (intervals.isEmpty()) {
             throw AssertionError("$tag: FrameHud never collected. Enable it and resume an activity first.")
         }
@@ -30,8 +31,15 @@ public object JankAssertions {
 
         listOfNotNull(
             thresholds.verdict(caption, judged.stats),
-            thresholds.baseline?.verdict(caption, runBlocking { FrameHud.compareWithBaseline(intervals) }, judged),
+            thresholds.baseline?.verdict(caption, comparison, judged),
         ).throwOrWarn(onInconclusive, ::warn)
+    }
+
+    private suspend fun measured(thresholds: JankThresholds): Pair<List<IntervalReport>, BaselineComparison> {
+        val intervals = FrameHud.intervals()
+        val comparison =
+            if (thresholds.baseline == null) BaselineComparison.NoBaseline else FrameHud.compareWithBaseline(intervals)
+        return intervals to comparison
     }
 
     private fun warn(message: String) = Log.w(LogcatEventListener.TAG, message)

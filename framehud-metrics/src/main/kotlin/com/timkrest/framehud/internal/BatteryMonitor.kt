@@ -28,6 +28,7 @@ internal class BatteryMonitor(clock: MetricsClock) {
         val appContext = context.applicationContext
         powerManager = appContext.getSystemService(PowerManager::class.java)
         batteryManager = appContext.getSystemService(BatteryManager::class.java)
+        sampleLimit.clear()
     }
 
     fun sample() {

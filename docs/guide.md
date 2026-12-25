@@ -693,7 +693,8 @@ apart by the budget that judged them. The report says how many runs stand behind
 
 A baseline or a history written by an older FrameHUD with another schema is ignored, which logcat
 says, so record the baseline again. A file FrameHUD cannot read, or one a newer version wrote, stays as
-it is: the gate, `compareWithBaseline` and `history` throw, and an export leaves the comparison out.
+it is: the gate, `saveBaseline`, `compareWithBaseline` and `history` throw, and an export leaves the
+comparison out. Delete the file to start over.
 
 In code, `saveBaseline` writes the file, `compareWithBaseline` returns the deltas, and
 `FrameHud.baselineOverride` compares against a baseline of your own instead of the file. Start from

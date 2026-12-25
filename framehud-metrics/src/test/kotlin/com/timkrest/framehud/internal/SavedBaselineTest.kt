@@ -7,6 +7,7 @@ import com.timkrest.framehud.BaselineComparison
 import com.timkrest.framehud.BaselineMetric
 import com.timkrest.framehud.IntervalId
 import com.timkrest.framehud.IntervalReport
+import com.timkrest.framehud.IntervalStats
 import org.junit.Test
 import java.io.File
 import java.io.IOException
@@ -49,6 +50,18 @@ class SavedBaselineTest {
 
         val saved = baseline.updated(FILE, statsOf(runNumber = 2))
 
+        assertEquals(2, saved.entries.getValue(IntervalId.Session).mostRuns)
+    }
+
+    @Test
+    fun `a run saved too early can be saved again and erases nothing`() {
+        baseline.updated(FILE, statsOf(runNumber = 1))
+        val glimpse = IntervalReport.of(IntervalId.Session, IntervalStats.of(frames = 3))
+
+        val early = baseline.updated(FILE, statsOf(runNumber = 2, interval = glimpse))
+        val saved = baseline.updated(FILE, statsOf(runNumber = 2))
+
+        assertEquals(1, early.entries.getValue(IntervalId.Session).mostRuns)
         assertEquals(2, saved.entries.getValue(IntervalId.Session).mostRuns)
     }
 

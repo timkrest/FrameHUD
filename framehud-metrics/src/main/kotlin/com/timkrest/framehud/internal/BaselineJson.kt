@@ -48,15 +48,15 @@ internal fun parseBaseline(text: String): Parsed<Baseline?> =
     parseVersioned(text, BASELINE_SCHEMA_VERSION, ::baselineIn)
 
 private fun baselineIn(root: JsonValue): Parsed<Baseline?> {
-    val environment = root.obj(ENVIRONMENT)?.environment() ?: return rejected("it names no environment")
-    val intervals = (root.member(INTERVALS) as? JsonValue.Arr)?.items ?: return rejected("it lists no intervals")
+    val environment = root.obj(ENVIRONMENT)?.environment() ?: return unreadable("it names no environment")
+    val intervals = (root.member(INTERVALS) as? JsonValue.Arr)?.items ?: return unreadable("it lists no intervals")
     val entries = LinkedHashMap<IntervalId, BaselineEntry>()
     for (item in intervals) {
-        if (item !is JsonValue.Obj) return rejected("it holds a broken interval")
-        val key = item.string(INTERVAL) ?: return rejected("it holds an unnamed interval")
+        if (item !is JsonValue.Obj) return unreadable("it holds a broken interval")
+        val key = item.string(INTERVAL) ?: return unreadable("it holds an unnamed interval")
         val id = intervalId(key) ?: continue
-        val entry = item.entry() ?: return rejected("its ${id.label} entry is broken")
-        if (entries.put(id, entry) != null) return rejected("it holds ${id.label} twice")
+        val entry = item.entry() ?: return unreadable("its ${id.label} entry is broken")
+        if (entries.put(id, entry) != null) return unreadable("it holds ${id.label} twice")
     }
     return Parsed.Read(Baseline(environment = environment, entries = entries))
 }

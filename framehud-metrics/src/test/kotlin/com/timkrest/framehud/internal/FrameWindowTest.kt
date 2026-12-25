@@ -26,6 +26,13 @@ class FrameWindowTest {
     }
 
     @Test
+    fun `percentile and worst frame use the total time`() {
+        (1..8).forEach { addFrame(totalMs = it.toFloat()) }
+        assertEquals(8f, window.worstTotalMs(), TOLERANCE)
+        assertEquals(4f, window.totalPercentile(50f), TOLERANCE)
+    }
+
+    @Test
     fun `history keeps each frame with its budget`() {
         addFrame(totalMs = 1f, frameBudgetMs = 16.6f)
         addFrame(totalMs = 2f, frameBudgetMs = 8.3f)

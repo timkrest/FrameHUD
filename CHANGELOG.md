@@ -52,10 +52,10 @@ Record the baseline again after this update: the old `baseline.json` and `histor
   are `history`.
 - `JankThresholds.maxLostTimeMs` is `maxLostTimeMsPerFrame` and judges the lost time spread over every
   frame, so the limit does not depend on how long the test runs.
-- A screen or a mark with fewer than 20 frames no longer enters the baseline, and the figures of such a
-  sample are not judged, phases included. A phase is named as grown only past its noise.
-- `assertNoJank` and `compareWithBaseline` throw when the baseline cannot be read. The gate used to pass
-  as if there were none.
+- A screen or a mark with fewer than 20 frames no longer enters the baseline, and its phases are not
+  compared with it. A phase is named as grown only past its noise.
+- `assertNoJank` and `compareWithBaseline` throw when `baseline.json` is damaged or cannot be read, and
+  `history` when `history.json` is. The gate used to pass as if there were no baseline.
 - Calling `measureWindow` again with another name renames the window. It used to do nothing.
 - `FrameHudResetRule` clears before a test and no longer after it, which wiped the session before
   `DetectJankAfterTestSuccess` could judge it.

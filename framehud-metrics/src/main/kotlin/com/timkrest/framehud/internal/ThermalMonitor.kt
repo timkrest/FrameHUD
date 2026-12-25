@@ -37,6 +37,7 @@ internal class ThermalMonitor(clock: MetricsClock) {
     fun bind(context: Context) {
         if (!hasThermalStatus) return
         powerManager = context.applicationContext.getSystemService(PowerManager::class.java)
+        sampleLimit.clear()
     }
 
     @AnyThread

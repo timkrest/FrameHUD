@@ -75,7 +75,7 @@ class BaselineJsonTest {
 
     @Test
     fun `a file with an older schema starts over`() {
-        assertIs<Parsed.Rejected>(parseBaseline(jsonWith(""""schema":4""", """"schema":3""")))
+        assertIs<Parsed.Outdated>(parseBaseline(jsonWith(""""schema":4""", """"schema":3""")))
     }
 
     @Test
@@ -84,9 +84,9 @@ class BaselineJsonTest {
     }
 
     @Test
-    fun `a file without a schema or an environment is rejected`() {
-        assertIs<Parsed.Rejected>(parseBaseline("""{"intervals":[]}"""))
-        assertIs<Parsed.Rejected>(parseBaseline("""{"schema":$BASELINE_SCHEMA_VERSION,"intervals":[]}"""))
+    fun `a file without a schema or an environment is unreadable`() {
+        assertIs<Parsed.Unreadable>(parseBaseline("""{"intervals":[]}"""))
+        assertIs<Parsed.Unreadable>(parseBaseline("""{"schema":$BASELINE_SCHEMA_VERSION,"intervals":[]}"""))
     }
 
     @Test
@@ -99,7 +99,7 @@ class BaselineJsonTest {
     }
 
     @Test
-    fun `a broken entry rejects the file`() {
+    fun `a broken entry makes the file unreadable`() {
         val breakages = mapOf(
             """"P95_MS":[10.0,12.5]""" to listOf(
                 """"P95_MS":[]""",
@@ -122,23 +122,23 @@ class BaselineJsonTest {
 
         for ((valid, broken) in breakages) {
             for (replacement in broken) {
-                assertIs<Parsed.Rejected>(parseBaseline(jsonWith(valid, replacement)), "read $replacement")
+                assertIs<Parsed.Unreadable>(parseBaseline(jsonWith(valid, replacement)), "read $replacement")
             }
         }
     }
 
     @Test
-    fun `a duplicate interval rejects the file`() {
+    fun `a duplicate interval makes the file unreadable`() {
         val twice = Baseline(RECORDED_ENVIRONMENT, mapOf(IntervalId.Session to ENTRY, IntervalId.Mark("fling") to ENTRY))
             .toJson()
             .replace("mark:fling", "session")
 
-        assertIs<Parsed.Rejected>(parseBaseline(twice))
+        assertIs<Parsed.Unreadable>(parseBaseline(twice))
     }
 
     @Test
-    fun `text that is not JSON is rejected`() {
-        assertIs<Parsed.Rejected>(parseBaseline("not json"))
+    fun `text that is not JSON is unreadable`() {
+        assertIs<Parsed.Unreadable>(parseBaseline("not json"))
     }
 
     private fun sessionBaseline() = Baseline(RECORDED_ENVIRONMENT, mapOf(IntervalId.Session to ENTRY))

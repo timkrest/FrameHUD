@@ -19,9 +19,9 @@ internal fun parseHistory(text: String): Parsed<List<StoredRun>> =
     parseVersioned(text, HISTORY_SCHEMA_VERSION, ::historyIn)
 
 private fun historyIn(root: JsonValue): Parsed<List<StoredRun>> {
-    val listed = root.member(RUNS) as? JsonValue.Arr ?: return rejected("it lists no runs")
+    val listed = root.member(RUNS) as? JsonValue.Arr ?: return unreadable("it lists no runs")
     val runs = listed.items.map { item ->
-        item.run() ?: return rejected("it holds a broken run")
+        item.run() ?: return unreadable("it holds a broken run")
     }
     return Parsed.Read(runs)
 }

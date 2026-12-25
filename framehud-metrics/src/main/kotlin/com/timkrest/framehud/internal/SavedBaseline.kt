@@ -28,6 +28,10 @@ internal class SavedBaseline(
         }
         val updated = (kept ?: Baseline(stats.environment, emptyMap()))
             .updatedWith(stats.environment, stats.intervals)
+        if (updated.entries.isEmpty() || updated == kept) {
+            Log.w(LOG_TAG, "This session has nothing long and clean enough for the baseline yet")
+            return@synchronized kept ?: updated
+        }
         write(file, updated)
         savedRunNumbers += stats.runNumber
         updated

@@ -226,14 +226,19 @@ class MetricsEngineTest {
     fun aHandedOverWindowTakesANewName() {
         runOnMain { engine.start(context) }
         ActivityScenario.launch(BlankActivity::class.java).use { scenario ->
+            scenario.onActivity { engine.bindWindow(it.window, screen = SCREEN, start = null) }
+            lateinit var dialog: Dialog
             lateinit var drawn: CountDownLatch
-            scenario.onActivity {
-                engine.measureWindow(it.window, WINDOW)
-                engine.measureWindow(it.window, NEXT_SCREEN)
-                drawn = it.window.postFrames(DRAWN_FRAMES)
+            scenario.onActivity { activity ->
+                dialog = Dialog(activity).apply { show() }
+                val window = assertNotNull(dialog.window, "the dialog has no window to measure")
+                engine.measureWindow(window, WINDOW)
+                engine.measureWindow(window, NEXT_SCREEN)
+                drawn = window.postFrames(DRAWN_FRAMES)
             }
             awaitFrames(drawn, DRAWN_FRAMES)
             awaitMetricsThread()
+            runOnMain { dialog.dismiss() }
 
             assertTrue(framesOn(IntervalId.Screen(NEXT_SCREEN)) > 0, "the window kept the name it had first")
         }
