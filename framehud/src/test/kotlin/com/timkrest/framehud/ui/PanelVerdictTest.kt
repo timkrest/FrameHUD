@@ -23,30 +23,9 @@ class PanelVerdictTest {
         assertEquals(9f, attention.lateFrameAverageMs, TOLERANCE)
     }
 
-    @Test
-    fun `on an emulator render phases are not blamed`() {
-        val attention = assertIs<PanelVerdict.Attention>(
-            verdict(jankPercent = 10f, drawMs = 4f, swapMs = 12f, isEmulator = true),
-        )
-        assertEquals(FramePhase.DRAW, attention.phase)
-    }
-
-    private fun verdict(
-        jankPercent: Float,
-        drawMs: Float = 0f,
-        unknownDelayMs: Float = 0f,
-        swapMs: Float = 0f,
-        isEmulator: Boolean = false,
-    ): PanelVerdict = panelVerdict(
-        window = FrameWindowStats.of(
-            jankPercent = jankPercent,
-            lateFramePhases = PhaseAverages.of(
-                unknownDelayMs = unknownDelayMs,
-                drawMs = drawMs,
-                swapBuffersMs = swapMs,
-            ),
-        ),
-        isEmulator = isEmulator,
+    private fun verdict(jankPercent: Float, drawMs: Float): PanelVerdict = panelVerdict(
+        window = FrameWindowStats.of(jankPercent = jankPercent, lateFramePhases = PhaseAverages.of(drawMs = drawMs)),
+        isEmulator = false,
     )
 
     private companion object {

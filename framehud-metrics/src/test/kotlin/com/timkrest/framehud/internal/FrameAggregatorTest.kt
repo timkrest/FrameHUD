@@ -90,6 +90,23 @@ class FrameAggregatorTest {
     }
 
     @Test
+    fun `freezing holds the published reading until unfrozen`() {
+        aggregator.startCollecting()
+        aggregator.addFrame(totalMs = 10f)
+        aggregator.setFrozen(true)
+
+        advancePastThrottle()
+        aggregator.addFrame(totalMs = 40f)
+
+        assertEquals(10f, aggregator.metrics.value.phases.total.currentMs, TOLERANCE)
+        assertEquals(40f, aggregator.liveMetrics.phases.total.currentMs, TOLERANCE)
+
+        aggregator.setFrozen(false)
+
+        assertEquals(40f, aggregator.metrics.value.phases.total.currentMs, TOLERANCE)
+    }
+
+    @Test
     fun `a frame under budget has a negative overrun`() {
         aggregator.startCollecting()
         aggregator.addFrame(totalMs = 10f, deadlineNs = DEADLINE_60HZ_NS)
@@ -609,6 +626,18 @@ class FrameAggregatorTest {
         aggregator.addFrame(totalMs = 5f)
 
         assertNull(aggregator.intervals().first { it.id == IntervalId.Mark("scroll") }.frameBudgetMs)
+    }
+
+    @Test
+    fun `a reset keeps the screen budget`() {
+        val aggregator = aggregatorBudgeting(IntervalId.Screen("Home") to 8f)
+        aggregator.startCollecting("Home")
+        aggregator.addFrame(totalMs = 10f)
+
+        aggregator.reset()
+
+        assertEquals(8f, aggregator.metrics.value.window.frameBudgetMs, TOLERANCE)
+        assertEquals(0, aggregator.metrics.value.window.history.size)
     }
 
     @Test

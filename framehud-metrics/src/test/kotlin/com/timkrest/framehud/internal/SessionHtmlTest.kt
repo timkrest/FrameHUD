@@ -165,14 +165,18 @@ class SessionHtmlTest {
     }
 
     @Test
-    fun `an issue of one screen is marked`() {
-        val screen = IntervalStats.of(
-            confidence = MeasurementConfidence.of(issues = listOf(ConfidenceIssue.ShortSample.of(12))),
-        )
-        val html = sessionSnapshotFixture(screen = screen).toHtml()
+    fun `the issues of the session are listed and those of one screen are marked`() {
+        val html = sessionSnapshotFixture(
+            session = statsWith(ConfidenceIssue.Emulator),
+            screen = statsWith(ConfidenceIssue.Emulator, ConfidenceIssue.ShortSample.of(12)),
+        ).toHtml()
 
-        assertContains(html, "only 12 frame(s) collected — this screen only")
+        assertContains(html, "<li>running on an emulator</li>")
+        assertContains(html, "<li>only 12 frame(s) collected — this screen only</li>")
     }
+
+    private fun statsWith(vararg issues: ConfidenceIssue) =
+        IntervalStats.of(confidence = MeasurementConfidence.of(issues = issues.toList()))
 
     @Test
     fun `an empty window has no chart`() {

@@ -97,6 +97,14 @@ class PanelLinesTest {
     }
 
     @Test
+    fun `on an emulator only app phases are marked`() {
+        val lines = buildPanelLines(readings(metrics(jankPercent = 30f, layoutMs = 4f, swapMs = 12f)), isEmulator = true)
+        val marked = lines.map { it.text }.filter { it.endsWith(ATTENTION_MARKER) }
+        assertEquals(1, marked.size, marked.toString())
+        assertTrue(marked.single().startsWith(LABEL_LAYOUT), marked.single())
+    }
+
+    @Test
     fun `only the delay and the window rows have dividers`() {
         val divided = panelLines(isEmulator = false).filter { it.hasSeparatorAbove }.map { it.text }
 
