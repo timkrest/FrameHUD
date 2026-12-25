@@ -42,7 +42,6 @@ internal class MainThreadWatchdog(
         latestAtMs = endedMs
     }
 
-    @WorkerThread
     private inner class Watch {
 
         private val sampler = MainThreadSampler()
@@ -53,6 +52,7 @@ internal class MainThreadWatchdog(
 
         private var sampleIntervalMs = FIRST_SAMPLE_INTERVAL_MS
 
+        @WorkerThread
         fun pollOnce(poll: PollingThread.Poll): Long {
             if (poll.isFirst) poll.publish { explainJankWith(MainThreadBlock.NONE, endedMs = 0L) }
             val tickMs = lastTickMs()
