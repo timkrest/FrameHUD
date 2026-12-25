@@ -311,7 +311,13 @@ class FrameAggregatorTest {
 
         assertEquals(PerformanceMetrics.EMPTY, aggregator.metrics.value)
         assertEquals(0, aggregator.sessionStats().frames)
-        assertNull(aggregator.metrics.value.phases.total.peakSinceResetMs)
+
+        aggregator.addFrame(totalMs = 10f)
+        val metrics = aggregator.metrics.value
+        assertEquals(1, metrics.window.history.size)
+        assertEquals(1, metrics.window.fps)
+        assertEquals(10f, metrics.phases.total.peakSinceResetMs ?: 0f, TOLERANCE)
+        assertEquals(10f, metrics.session.p95FrameMs, TOLERANCE)
     }
 
     @Test
