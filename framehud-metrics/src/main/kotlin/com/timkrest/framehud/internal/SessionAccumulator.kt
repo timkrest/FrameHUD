@@ -11,15 +11,15 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 @WorkerThread
-internal class SessionAccumulator(private val clock: MetricsClock, isEmulator: Boolean = false) {
+internal class SessionAccumulator(isEmulator: Boolean = false) {
 
     private val totals = LatencyHistogram()
     private val confidence = ConfidenceTracker(isEmulator)
     private val framesPerBudgetMs = mutableMapOf<Int, BudgetFrames>()
     private val phaseSumsMs = DoubleArray(FramePhase.entries.size)
     private var hasReportedGpuDuration = false
-    private var collectingSinceMs: Long? = null
-    private var collectedMs = 0L
+    private var collectingSinceNs: Long? = null
+    private var collectedNs = 0L
     private var jankyFrames = 0
     private var lostTimeSumMs = 0.0
     private var frozenFrames = 0
@@ -60,18 +60,19 @@ internal class SessionAccumulator(private val clock: MetricsClock, isEmulator: B
 
     fun addBattery(sample: BatterySample) = confidence.addBattery(sample)
 
-    fun startCollecting() {
-        if (collectingSinceMs == null) collectingSinceMs = clock.elapsedRealtimeMs()
+    fun startCollecting(atNs: Long) {
+        if (collectingSinceNs == null) collectingSinceNs = atNs
     }
 
-    fun stopCollecting() {
+    fun stopCollecting(atNs: Long) {
         currentJankStreak = 0
-        val startedMs = collectingSinceMs ?: return
-        collectedMs += clock.elapsedRealtimeMs() - startedMs
-        collectingSinceMs = null
+        collectedNs = collectedNs(atNs)
+        collectingSinceNs = null
     }
 
-    fun stats(durationMs: Long = collectedDurationMs()): IntervalStats {
+    fun stats(atNs: Long): IntervalStats = statsLasting(durationMs = collectedNs(atNs) / NS_PER_MS_LONG)
+
+    fun statsLasting(durationMs: Long): IntervalStats {
         val frames = totals.count
         return IntervalStats.of(
             frames = frames,
@@ -100,7 +101,7 @@ internal class SessionAccumulator(private val clock: MetricsClock, isEmulator: B
         }
     }
 
-    fun clear() {
+    fun clear(atNs: Long) {
         totals.clear()
         confidence.clear()
         framesPerBudgetMs.clear()
@@ -112,12 +113,11 @@ internal class SessionAccumulator(private val clock: MetricsClock, isEmulator: B
         droppedReports = 0
         currentJankStreak = 0
         maxJankStreak = 0
-        collectedMs = 0L
-        if (collectingSinceMs != null) collectingSinceMs = clock.elapsedRealtimeMs()
+        collectedNs = 0L
+        if (collectingSinceNs != null) collectingSinceNs = atNs
     }
 
-    private fun collectedDurationMs(): Long =
-        collectedMs + (collectingSinceMs?.let { clock.elapsedRealtimeMs() - it } ?: 0L)
+    private fun collectedNs(atNs: Long): Long = collectedNs + (collectingSinceNs?.let { atNs - it } ?: 0L)
 
     private class BudgetFrames {
         var frames = 0

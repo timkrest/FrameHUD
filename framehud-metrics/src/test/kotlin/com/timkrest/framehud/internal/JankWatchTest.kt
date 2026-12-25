@@ -30,7 +30,7 @@ class JankWatchTest {
         perfettoTrigger = TRIGGER,
     )
 
-    private val aggregator = FrameAggregator(config, clock, isEmulator = false).apply { startCollecting(SCREEN) }
+    private val aggregator = FrameAggregator(config, clock, isEmulator = false).apply { startCollecting(SCREEN, atNs = 0L) }
 
     private val watch = JankWatch(
         config = { config },

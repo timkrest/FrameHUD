@@ -9,7 +9,6 @@ import com.timkrest.framehud.IntervalReport
 
 @WorkerThread
 internal class IntervalTotals(
-    private val clock: MetricsClock,
     private val isEmulator: Boolean,
     private val idOf: (String) -> IntervalId,
 ) {
@@ -22,27 +21,27 @@ internal class IntervalTotals(
 
     private var hasWarnedAboutNames = false
 
-    fun begin(name: String?): SessionAccumulator? {
+    fun begin(name: String?, atNs: Long): SessionAccumulator? {
         if (name == null) return null
         val accumulator = accumulatorFor(name)
         collectingByName[name] = accumulator
-        if (!isPaused) accumulator?.startCollecting()
+        if (!isPaused) accumulator?.startCollecting(atNs)
         return accumulator
     }
 
-    fun end(name: String?) {
+    fun end(name: String?, atNs: Long) {
         if (name == null) return
-        collectingByName.remove(name)?.stopCollecting()
+        collectingByName.remove(name)?.stopCollecting(atNs)
     }
 
-    fun pause() {
+    fun pause(atNs: Long) {
         isPaused = true
-        forEachCollecting(SessionAccumulator::stopCollecting)
+        forEachCollecting { it.stopCollecting(atNs) }
     }
 
-    fun resume() {
+    fun resume(atNs: Long) {
         isPaused = false
-        forEachCollecting(SessionAccumulator::startCollecting)
+        forEachCollecting { it.startCollecting(atNs) }
     }
 
     fun collecting(name: String?): SessionAccumulator? = if (name == null) null else collectingByName[name]
@@ -51,16 +50,16 @@ internal class IntervalTotals(
         for (accumulator in collectingByName.values) accumulator?.let(action)
     }
 
-    fun intervals(): List<IntervalReport> =
+    fun intervals(atNs: Long): List<IntervalReport> =
         byName.map { (name, accumulator) ->
-            IntervalReport.of(idOf(name), accumulator.stats(), accumulator.frameBudgetMs())
+            IntervalReport.of(idOf(name), accumulator.stats(atNs), accumulator.frameBudgetMs())
         }
 
-    fun clear() {
+    fun clear(atNs: Long) {
         val names = collectingByName.keys.toList()
         byName.clear()
         collectingByName.clear()
-        names.forEach(::begin)
+        names.forEach { begin(it, atNs) }
     }
 
     private fun accumulatorFor(name: String): SessionAccumulator? {
@@ -76,7 +75,7 @@ internal class IntervalTotals(
             }
             return null
         }
-        return SessionAccumulator(clock, isEmulator).also { byName[name] = it }
+        return SessionAccumulator(isEmulator).also { byName[name] = it }
     }
 
     private companion object {

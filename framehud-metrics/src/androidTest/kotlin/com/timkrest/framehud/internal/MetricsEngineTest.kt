@@ -8,6 +8,8 @@ import android.app.Dialog
 import android.content.Context
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.Choreographer
 import android.view.Window
 import androidx.test.core.app.ActivityScenario
@@ -35,7 +37,6 @@ import org.junit.runner.RunWith
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
@@ -48,14 +49,11 @@ class MetricsEngineTest {
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
 
-    private val threadName = "framehud-engine-${NEXT_ID.getAndIncrement()}"
-
     private val events = CopyOnWriteArrayList<FrameHudEvent>()
 
     private val deliveryThreads = CopyOnWriteArrayList<String>()
 
     private var config = FrameHudConfig(
-        metricsThreadName = threadName,
         eventListeners = listOf(
             FrameHudEventListener {
                 deliveryThreads += Thread.currentThread().name
@@ -240,27 +238,82 @@ class MetricsEngineTest {
 
     @Test
     fun noThreadRunsBeforeStart() {
+        val runningBefore = metricsThreads()
         engine.reset()
         runOnMain { engine.applyConfig(config) }
 
-        assertEquals(0, threadsNamed(threadName), "a metrics thread was started before the panel")
+        assertEquals(runningBefore, metricsThreads(), "a metrics thread was started before the panel")
 
         runOnMain { engine.start(context) }
         awaitMetricsThread()
 
-        assertEquals(1, threadsNamed(threadName), "the engine is running more than one metrics thread")
+        assertEquals(runningBefore + 1, metricsThreads(), "the engine is running more than one metrics thread")
+    }
+
+    private fun metricsThreads(): Int = threadsNamed(MetricsSampler.METRICS_THREAD_NAME)
+
+    @Test
+    fun aSlowFrameDrawnRightBeforeARenameCountsOnTheOldScreen() {
+        launchOnScreen { scenario ->
+            scenario.rightAfterAFrozenFrame { engine.setScreen(NEXT_SCREEN) }
+
+            assertEquals(1, frozenFramesOn(SCREEN), "the slow frame left the screen it was drawn on")
+            assertEquals(0, frozenFramesOn(NEXT_SCREEN), "the slow frame moved to the next screen")
+        }
     }
 
     @Test
-    fun renamingTheThreadStopsTheOldOne() {
+    fun aSlowFrameDrawnRightBeforeTheScreenClosesIsCounted() {
+        launchOnScreen { scenario ->
+            scenario.rightAfterAFrozenFrame { engine.unbindWindow() }
+
+            assertEquals(1, frozenFramesOn(SCREEN), "the last frame of the screen was lost")
+        }
+    }
+
+    @Test
+    fun aHandedOverWindowThatGetsFocusCountsEachFrameOnce() {
         runOnMain { engine.start(context) }
-        assertNotNull(await { engine.sessionStats() }, "nothing was collecting")
+        ActivityScenario.launch(BlankActivity::class.java).use { scenario ->
+            scenario.drawFrames(DRAWN_FRAMES)
+            scenario.onActivity {
+                engine.measureWindow(it.window, WINDOW)
+                engine.bindWindow(it.window, screen = SCREEN, start = null)
+            }
 
-        config = config.copy(metricsThreadName = "$threadName-renamed")
-        runOnMain { engine.applyConfig(config) }
+            scenario.rightAfterAFrozenFrame { engine.unbindWindow() }
 
-        assertNotNull(await { engine.sessionStats() }, "the renamed thread answers nothing")
-        assertTrue(awaitThreadGone(threadName), "the retired metrics thread is still running")
+            assertEquals(1, frozenFramesOn(SCREEN), "the window reported its frame more than once")
+        }
+    }
+
+    private fun launchOnScreen(test: (ActivityScenario<BlankActivity>) -> Unit) {
+        runOnMain { engine.start(context) }
+        ActivityScenario.launch(BlankActivity::class.java).use { scenario ->
+            scenario.drawFrames(DRAWN_FRAMES)
+            scenario.onActivity { engine.bindWindow(it.window, screen = SCREEN, start = null) }
+            test(scenario)
+        }
+    }
+
+    private fun ActivityScenario<BlankActivity>.rightAfterAFrozenFrame(change: (Activity) -> Unit) {
+        val changed = CountDownLatch(1)
+        onActivity { activity ->
+            Choreographer.getInstance().postFrameCallback {
+                Thread.sleep(FROZEN_MS)
+                activity.window.decorView.invalidate()
+                Handler(Looper.getMainLooper()).post {
+                    change(activity)
+                    changed.countDown()
+                }
+            }
+        }
+        assertTrue(changed.await(AWAIT_TIMEOUT_MS, TimeUnit.MILLISECONDS), "the frozen frame was never drawn")
+    }
+
+    private fun frozenFramesOn(screen: String): Int {
+        val intervals = assertNotNull(await { engine.intervals() }, "the metrics thread never answered")
+        return intervals.firstOrNull { it.id == IntervalId.Screen(screen) }?.stats?.frozenFrames ?: 0
     }
 
     @Test
@@ -427,29 +480,16 @@ class MetricsEngineTest {
     }
 
     private fun frozenFrameReportedAfter(change: (Activity) -> Unit): FrameHudEvent.FrozenFrames {
-        config = config.copy(metricsThrottleIntervalMs = SAMPLED_AFTER_THE_CHANGE_MS)
-        runOnMain { engine.start(context) }
-        return ActivityScenario.launch(BlankActivity::class.java).use { scenario ->
-            scenario.drawFrames(DRAWN_FRAMES)
-            scenario.onActivity { engine.bindWindow(it.window, screen = SCREEN, start = null) }
-            scenario.onActivity { it.window.postFrozenFrame() }
-            assertTrue(
-                awaitUntil { await { engine.sessionStats() }?.frozenFrames == 1 },
-                "the frozen frame was not counted",
+        lateinit var frozen: FrameHudEvent.FrozenFrames
+        launchOnScreen { scenario ->
+            scenario.rightAfterAFrozenFrame(change)
+
+            frozen = assertNotNull(
+                pollFor { events.filterIsInstance<FrameHudEvent.FrozenFrames>().firstOrNull() },
+                "the frozen frame was not reported, got $events",
             )
-
-            scenario.onActivity(change)
-
-            val reported = pollFor { events.filterIsInstance<FrameHudEvent.FrozenFrames>().firstOrNull() }
-            assertNotNull(reported, "the frozen frame was not reported, got $events")
         }
-    }
-
-    private fun Window.postFrozenFrame() {
-        Choreographer.getInstance().postFrameCallback {
-            Thread.sleep(FROZEN_MS)
-            decorView.invalidate()
-        }
+        return frozen
     }
 
     private fun awaitMetricsThread() {
@@ -464,8 +504,6 @@ class MetricsEngineTest {
     }
 
     private companion object {
-        val NEXT_ID = AtomicInteger()
-
         const val MARK = "scroll"
         const val SCREEN = "checkout"
         const val NEXT_SCREEN = "receipt"
@@ -474,7 +512,6 @@ class MetricsEngineTest {
         const val DRAWN_FRAMES = 20
         const val RATE_NO_DISPLAY_HAS_HZ = 13f
         const val FROZEN_MS = 800L
-        const val SAMPLED_AFTER_THE_CHANGE_MS = 3_000L
         const val FAILED_AT = "reading frame metrics"
         const val FAILED_AT_ANOTHER_CALL = "sampling the main thread"
     }

@@ -261,7 +261,8 @@ public object FrameHud {
     @AnyThread
     public suspend fun history(): List<RecordedRun> {
         val application = installedApplication("read the run history")
-        return withContext(Dispatchers.IO) { runHistory.recorded(historyFile(application), engine.runId) }
+        val runId = engine.runIdAfterPendingReset()
+        return withContext(Dispatchers.IO) { runHistory.recorded(historyFile(application), runId) }
     }
 
     @InternalFrameHudApi

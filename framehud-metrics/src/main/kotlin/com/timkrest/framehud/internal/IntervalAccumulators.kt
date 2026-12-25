@@ -11,22 +11,21 @@ import com.timkrest.framehud.ThermalLevel
 
 @WorkerThread
 internal class IntervalAccumulators(
-    private val clock: MetricsClock,
     private val isEmulator: Boolean,
     budgetsMs: Map<IntervalId, Float>,
 ) {
 
     private class ActiveMark(val name: String, val accumulator: SessionAccumulator)
 
-    private val session = SessionAccumulator(clock, isEmulator)
+    private val session = SessionAccumulator(isEmulator)
 
-    private val screen = SessionAccumulator(clock, isEmulator)
+    private val screen = SessionAccumulator(isEmulator)
 
     private var activeMark: ActiveMark? = null
 
-    private val screenTotals = IntervalTotals(clock, isEmulator, IntervalId::Screen)
+    private val screenTotals = IntervalTotals(isEmulator, IntervalId::Screen)
 
-    private val markTotals = IntervalTotals(clock, isEmulator, IntervalId::Mark)
+    private val markTotals = IntervalTotals(isEmulator, IntervalId::Mark)
 
     private var sessionBudgetMs: Float? = null
 
@@ -110,66 +109,58 @@ internal class IntervalAccumulators(
         forEachActive { it.addBattery(sample) }
     }
 
-    fun startCollecting(label: String? = null) {
-        session.startCollecting()
-        screenTotals.resume()
-        activeMark?.let {
-            markTotals.begin(it.name)
-            it.accumulator.startCollecting()
-        }
-        beginScreen(label)
+    fun startCollecting(label: String?, atNs: Long) {
+        session.startCollecting(atNs)
+        screenTotals.resume(atNs)
+        beginScreen(label, atNs)
     }
 
-    fun stopCollecting() {
-        session.stopCollecting()
-        screen.stopCollecting()
-        screenTotals.pause()
-        activeMark?.let {
-            markTotals.end(it.name)
-            it.accumulator.stopCollecting()
-        }
+    fun stopCollecting(atNs: Long) {
+        session.stopCollecting(atNs)
+        screen.stopCollecting(atNs)
+        screenTotals.pause(atNs)
         latestThermalLevel = null
         latestBattery = null
     }
 
-    fun restartScreen(label: String? = null): IntervalStats {
-        screen.stopCollecting()
-        val ended = screen.stats()
-        beginScreen(label)
+    fun restartScreen(label: String?, atNs: Long): IntervalStats {
+        screen.stopCollecting(atNs)
+        val ended = screen.stats(atNs)
+        beginScreen(label, atNs)
         return ended
     }
 
-    private fun beginScreen(label: String?) {
-        screenTotals.end(screenName)
+    private fun beginScreen(label: String?, atNs: Long) {
+        screenTotals.end(screenName, atNs)
         screenName = label
-        screen.clear()
-        screen.startCollecting()
+        screen.clear(atNs)
+        screen.startCollecting(atNs)
         seedEnvironment(screen)
-        screenTotals.begin(label)?.let(::seedEnvironment)
+        screenTotals.begin(label, atNs)?.let(::seedEnvironment)
     }
 
-    fun beginWindow(name: String) {
-        screenTotals.begin(name)?.let(::seedEnvironment)
+    fun beginWindow(name: String, atNs: Long) {
+        screenTotals.begin(name, atNs)?.let(::seedEnvironment)
     }
 
-    fun endWindow(name: String?) {
+    fun endWindow(name: String?, atNs: Long) {
         if (name == screenName) return
-        screenTotals.end(name)
+        screenTotals.end(name, atNs)
     }
 
-    fun beginMark(name: String) {
-        endMark()
-        val accumulator = SessionAccumulator(clock, isEmulator).apply { startCollecting() }.also(::seedEnvironment)
+    fun beginMark(name: String, atNs: Long) {
+        endMark(atNs)
+        val accumulator = SessionAccumulator(isEmulator).apply { startCollecting(atNs) }.also(::seedEnvironment)
         activeMark = ActiveMark(name, accumulator)
-        markTotals.begin(name)?.let(::seedEnvironment)
+        markTotals.begin(name, atNs)?.let(::seedEnvironment)
     }
 
-    fun endMark(): IntervalStats? {
+    fun endMark(atNs: Long): IntervalStats? {
         val ended = activeMark ?: return null
         activeMark = null
-        markTotals.end(ended.name)
-        ended.accumulator.stopCollecting()
-        return ended.accumulator.stats()
+        markTotals.end(ended.name, atNs)
+        ended.accumulator.stopCollecting(atNs)
+        return ended.accumulator.stats(atNs)
     }
 
     private fun seedEnvironment(accumulator: SessionAccumulator) {
@@ -177,22 +168,22 @@ internal class IntervalAccumulators(
         latestBattery?.let(accumulator::addBattery)
     }
 
-    fun sessionStats(): IntervalStats = session.stats()
+    fun sessionStats(atNs: Long): IntervalStats = session.stats(atNs)
 
-    fun screenStats(): IntervalStats = screen.stats()
+    fun screenStats(atNs: Long): IntervalStats = screen.stats(atNs)
 
-    fun intervals(): List<IntervalReport> = buildList {
-        add(IntervalReport.of(IntervalId.Session, session.stats(), session.frameBudgetMs()))
-        addAll(screenTotals.intervals())
-        addAll(markTotals.intervals())
+    fun intervals(atNs: Long): List<IntervalReport> = buildList {
+        add(IntervalReport.of(IntervalId.Session, session.stats(atNs), session.frameBudgetMs()))
+        addAll(screenTotals.intervals(atNs))
+        addAll(markTotals.intervals(atNs))
     }
 
-    fun clear() {
-        session.clear()
-        screen.clear()
-        activeMark?.accumulator?.clear()
-        screenTotals.clear()
-        markTotals.clear()
+    fun clear(atNs: Long) {
+        session.clear(atNs)
+        screen.clear(atNs)
+        activeMark?.accumulator?.clear(atNs)
+        screenTotals.clear(atNs)
+        markTotals.clear(atNs)
         forEachActive(::seedEnvironment)
     }
 }

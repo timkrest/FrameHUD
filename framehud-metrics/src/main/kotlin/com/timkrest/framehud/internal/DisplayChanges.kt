@@ -9,7 +9,7 @@ import android.os.Looper
 import androidx.annotation.MainThread
 
 @MainThread
-internal class DisplayChanges(private val windows: MeasuredWindows) : DisplayManager.DisplayListener {
+internal class DisplayChanges(private val windows: MeasuredWindows<*>) : DisplayManager.DisplayListener {
 
     private var displayManager: DisplayManager? = null
 

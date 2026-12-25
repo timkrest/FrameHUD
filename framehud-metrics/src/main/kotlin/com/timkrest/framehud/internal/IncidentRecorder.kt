@@ -94,14 +94,14 @@ internal class IncidentRecorder(
 
     private fun windowOf(pending: PendingIncident): IncidentWindow {
         val readings = pending.readings
-        val measured = SessionAccumulator(clock, isEmulator)
+        val measured = SessionAccumulator(isEmulator)
         measured.addThermalLevel(readings.thermal.level)
         measured.addBattery(readings.battery)
         frames.replayInto(measured)
         return IncidentWindow.of(
             trigger = pending.trigger,
             triggeredAtEpochMs = pending.triggeredAtEpochMs,
-            stats = measured.stats(durationMs = frames.durationMs()),
+            stats = measured.statsLasting(durationMs = frames.durationMs()),
             frames = frames.history(),
             framesBeforeTrigger = frames.size - pending.framesAfterTrigger,
             memory = readings.memory,

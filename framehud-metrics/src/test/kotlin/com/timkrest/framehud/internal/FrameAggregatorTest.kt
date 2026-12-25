@@ -679,6 +679,28 @@ class FrameAggregatorTest {
 
     private fun hasThermalIssue(stats: IntervalStats): Boolean = stats.confidence.issues.any { it is ConfidenceIssue.ThermalThrottling }
 
+    private fun FrameAggregator.startCollecting(label: String? = null) = startCollecting(label, atNs = clock.nanos)
+
+    private fun FrameAggregator.stopCollecting() = stopCollecting(atNs = clock.nanos)
+
+    private fun FrameAggregator.restartScreen(label: String? = null) = restartScreen(label, atNs = clock.nanos)
+
+    private fun FrameAggregator.beginWindow(screen: String) = beginWindow(screen, atNs = clock.nanos)
+
+    private fun FrameAggregator.endWindow(screen: String) = endWindow(screen, atNs = clock.nanos)
+
+    private fun FrameAggregator.beginMark(name: String) = beginMark(name, atNs = clock.nanos)
+
+    private fun FrameAggregator.endMark() = endMark(atNs = clock.nanos)
+
+    private fun FrameAggregator.sessionStats() = sessionStats(atNs = clock.nanos)
+
+    private fun FrameAggregator.screenStats() = screenStats(atNs = clock.nanos)
+
+    private fun FrameAggregator.intervals() = intervals(atNs = clock.nanos)
+
+    private fun FrameAggregator.reset() = reset(atNs = clock.nanos)
+
     private fun advancePastThrottle() {
         clock.elapsedMs += FrameHudConfig.DEFAULT_METRICS_THROTTLE_INTERVAL_MS
     }
