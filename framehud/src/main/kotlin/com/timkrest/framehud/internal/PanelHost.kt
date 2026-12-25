@@ -97,12 +97,11 @@ internal class PanelHost(private val application: Application) : FrameHudPanel {
         }
         leaving?.cancel()
         leaving = null
-        val mode = activity?.let { panelWindowMode(FrameHud.config) { canDrawOverlays(application) } }
-        if (activity == null || mode == null) {
+        val place = activity?.let(::placeWantedOver)
+        if (activity == null || place == null) {
             dismiss()
             return
         }
-        val place = placeOver(activity, mode)
         val isPlacing = placing?.let { it.place == place && it.afterDrawOf === activity } == true
         if (shown?.place == place || isPlacing) return
         dismiss()
@@ -113,14 +112,16 @@ internal class PanelHost(private val application: Application) : FrameHudPanel {
         shown?.place is PanelPlace.AboveActivities &&
             panelWindowMode(FrameHud.config, canDrawOverlays = { true }) == PanelWindowMode.SYSTEM
 
-    private fun placeOver(activity: Activity, mode: PanelWindowMode): PanelPlace = when (mode) {
-        PanelWindowMode.SYSTEM -> PanelPlace.AboveActivities(overlayDisplayId(activity))
-        PanelWindowMode.APP -> PanelPlace.InActivity(
-            activity = activity,
-            offersOverlayPermission = FrameHud.config.overlayMode == OverlayMode.PREFER_SYSTEM &&
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.O,
-        )
-    }
+    private fun placeWantedOver(activity: Activity): PanelPlace? =
+        when (panelWindowMode(FrameHud.config) { canDrawOverlays(application) }) {
+            null -> null
+            PanelWindowMode.SYSTEM -> PanelPlace.AboveActivities(overlayDisplayId(activity))
+            PanelWindowMode.APP -> PanelPlace.InActivity(
+                activity = activity,
+                offersOverlayPermission = FrameHud.config.overlayMode == OverlayMode.PREFER_SYSTEM &&
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.O,
+            )
+        }
 
     private fun leaveUnlessAnotherActivityComes() {
         if (leaving != null) return
@@ -136,8 +137,7 @@ internal class PanelHost(private val application: Application) : FrameHudPanel {
             activity.window.decorView.awaitFirstDraw()
             val initial = content.first()
             placing = null
-            val mode = panelWindowMode(FrameHud.config) { canDrawOverlays(application) }
-            if (mode != null && placeOver(activity, mode) == place) show(place, initial) else sync()
+            if (placeWantedOver(activity) == place) show(place, initial) else sync()
         }
         placing = Placing(place, afterDrawOf = activity, job)
     }

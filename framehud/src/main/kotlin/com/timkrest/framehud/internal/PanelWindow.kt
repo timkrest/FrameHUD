@@ -50,8 +50,6 @@ internal class PanelWindow(
         }
     }
 
-    private var isAdded = false
-
     private var moveScheduled = false
 
     private val moveWindow = Runnable {
@@ -75,14 +73,12 @@ internal class PanelWindow(
         get() = PanelPosition(x = layoutParams.x, y = layoutParams.y)
 
     fun show(): Boolean {
-        isAdded = guarded("adding the panel window") { windowManager.addView(view, layoutParams) }
+        val isAdded = guarded("adding the panel window") { windowManager.addView(view, layoutParams) }
         if (isAdded) context.registerComponentCallbacks(configurationCallbacks)
         return isAdded
     }
 
     fun dismiss() {
-        if (!isAdded) return
-        isAdded = false
         context.unregisterComponentCallbacks(configurationCallbacks)
         view.removeCallbacks(moveWindow)
         guarded("removing the panel window") { windowManager.removeViewImmediate(view) }
