@@ -8,7 +8,6 @@ android {
         applicationId = "com.timkrest.framehud.sample"
         versionCode = 1
         versionName = "1.0"
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {

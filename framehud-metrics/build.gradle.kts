@@ -5,7 +5,6 @@ plugins {
 
 android {
     defaultConfig {
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "FRAMEHUD_VERSION", "\"${property("VERSION_NAME")}\"")
         consumerProguardFiles("consumer-rules.pro")
     }
@@ -14,11 +13,6 @@ android {
     }
     testOptions {
         unitTests.isReturnDefaultValues = true
-    }
-
-    lint {
-        val enforcedByKotlinc = "UnsafeOptInUsageError"
-        disable += enforcedByKotlinc
     }
 
     sourceSets.getByName("androidTest") {

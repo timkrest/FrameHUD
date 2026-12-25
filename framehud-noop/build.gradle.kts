@@ -23,15 +23,10 @@ val checkApiParity by tasks.registering {
             error("Missing API dump(s): ${absent.joinToString()}. Run apiDump first.")
         }
 
-        val ignored = Regex("synthetic")
-        fun publicSurface(file: java.io.File) = file.readLines()
-            .filterNot { it.contains(ignored) }
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
-            .toSet()
-
-        val missing = publicSurface(implDump.asFile) - publicSurface(noOpDump.asFile)
-        val extra = publicSurface(noOpDump.asFile) - publicSurface(implDump.asFile)
+        val implemented = implDump.asFile.readLines().toSet()
+        val mirrored = noOpDump.asFile.readLines().toSet()
+        val missing = implemented - mirrored
+        val extra = mirrored - implemented
         if (missing.isNotEmpty() || extra.isNotEmpty()) {
             error(
                 buildString {

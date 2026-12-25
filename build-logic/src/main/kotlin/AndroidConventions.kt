@@ -25,6 +25,7 @@ internal fun CommonExtension<*, *, *, *, *, *>.applyFrameHudDefaults(project: Pr
 
     defaultConfig {
         minSdk = libs.int("androidMinSdk")
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     compileOptions {

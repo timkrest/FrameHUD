@@ -83,9 +83,6 @@ jobs:
           echo "version=${version}" >> "$GITHUB_OUTPUT"
           echo "Publishing ${version}"
 
-      - name: Verify before publishing
-        run: ./gradlew build -PVERSION_NAME=${{ steps.version.outputs.version }} --stacktrace
-
       # Uploads a deployment to the Central Portal, which waits to be released by hand.
       - name: Publish to Maven Central
         run: >

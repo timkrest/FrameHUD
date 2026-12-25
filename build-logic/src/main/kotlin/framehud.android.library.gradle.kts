@@ -14,6 +14,10 @@ android {
     testOptions {
         targetSdk = libs.int("androidCompileSdk")
     }
+    lint {
+        val enforcedByKotlinc = "UnsafeOptInUsageError"
+        disable += enforcedByKotlinc
+    }
 }
 
 checkCompilesDeviceTests()
