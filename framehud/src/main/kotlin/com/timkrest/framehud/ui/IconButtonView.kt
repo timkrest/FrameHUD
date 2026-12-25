@@ -6,9 +6,10 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
+import android.view.View
 import android.widget.Button
 
-internal class IconButtonView(context: Context) : DrawnTextView(context) {
+internal class IconButtonView(context: Context) : View(context) {
 
     private val scale = PanelScale(resources)
 
@@ -18,8 +19,6 @@ internal class IconButtonView(context: Context) : DrawnTextView(context) {
 
     private var icon = ""
 
-    override val spokenText: String get() = icon
-
     init {
         val pressed = GradientDrawable().apply {
             setColor(ButtonBackgroundPressed)
@@ -28,8 +27,9 @@ internal class IconButtonView(context: Context) : DrawnTextView(context) {
         background = StateListDrawable().apply { addState(intArrayOf(android.R.attr.state_pressed), pressed) }
     }
 
-    fun show(icon: String, onClick: () -> Unit) {
+    fun show(icon: String, spoken: String, onClick: () -> Unit) {
         this.icon = icon
+        contentDescription = spoken
         setOnClickListener { onClick() }
         invalidate()
     }

@@ -6,6 +6,7 @@ import android.content.Context
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
+import kotlin.math.max
 
 internal class ReadingsPanel(context: Context) : LinearLayout(context) {
 
@@ -32,20 +33,20 @@ internal class ReadingsPanel(context: Context) : LinearLayout(context) {
 
     init {
         orientation = VERTICAL
-        val width = scale.dpPx(PANEL_WIDTH_DP)
+        val width = max(scale.dpPx(PANEL_MIN_WIDTH_DP), panelText(resources).widthOfColumns(PANEL_TEXT_COLUMNS))
         addView(header, LayoutParams(width, LayoutParams.WRAP_CONTENT))
         addView(sparkline, LayoutParams(width, scale.dpPx(SPARKLINE_HEIGHT_DP)))
         addView(lines, LayoutParams(width, LayoutParams.WRAP_CONTENT))
     }
 
     fun addButtons(actions: PanelActions) {
-        actions.requestOverlayPermission?.let { addButton(ICON_DETACH, it) }
-        addButton(ICON_SCREENS, actions.toggleView)
-        addButton(ICON_RESET, actions.reset)
+        actions.requestOverlayPermission?.let { addButton(ICON_DETACH, SPOKEN_DETACH, it) }
+        addButton(ICON_SCREENS, SPOKEN_SCREENS, actions.toggleView)
+        addButton(ICON_RESET, SPOKEN_RESET, actions.reset)
     }
 
-    private fun addButton(icon: String, onClick: () -> Unit) =
-        header.addView(IconButtonView(context).apply { show(icon, onClick) })
+    private fun addButton(icon: String, spoken: String, onClick: () -> Unit) =
+        header.addView(IconButtonView(context).apply { show(icon, spoken, onClick) })
 
     fun show(content: PanelContent.Readings) {
         status.show(content.status)
