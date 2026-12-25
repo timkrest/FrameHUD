@@ -5,6 +5,7 @@ package com.timkrest.framehud.ui
 import com.timkrest.framehud.FrameHistory
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertSame
 
 class SparklineLayoutTest {
 
@@ -16,6 +17,12 @@ class SparklineLayoutTest {
         )
         val frames = worstFramePerSlot(history = history, slotCount = 4)
         assertEquals(listOf(50f, 10f, 10f, 10f), List(frames.size, frames::totalMsAt))
+    }
+
+    @Test
+    fun `a history that fits is drawn as it is`() {
+        val history = historyOf(totalsMs = floatArrayOf(10f, 50f), budgetsMs = floatArrayOf(16f, 16f))
+        assertSame(history, worstFramePerSlot(history = history, slotCount = 2))
     }
 
     @Test

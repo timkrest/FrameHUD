@@ -22,8 +22,7 @@ internal data class MetricRowContext(
     val frameBudgetMs: Float,
     val attentionLabel: String?,
 ) {
-    fun loadFractionOf(value: MetricValue): Float =
-        if (frameBudgetMs > 0f) (value.averageMs / frameBudgetMs).coerceIn(0f, 1f) else 0f
+    fun loadFractionOf(value: MetricValue): Float = (value.averageMs / frameBudgetMs).coerceIn(0f, 1f)
 }
 
 internal fun textRow(text: String, @ColorInt color: Int): PanelLine =
@@ -53,6 +52,13 @@ internal fun metricRow(
         loadFraction = rowContext.loadFractionOf(value),
         hasSeparatorAbove = false,
     )
+}
+
+internal fun List<PanelLine>.fittingInto(rowCount: Int): List<PanelLine> {
+    if (size <= rowCount) return this
+    if (rowCount == 0) return emptyList()
+    val visible = take(rowCount - 1)
+    return visible + textRow(formatMoreRows(size - visible.size), TextHeader)
 }
 
 internal fun List<PanelLine>.separatedFromRowsAbove(): List<PanelLine> =

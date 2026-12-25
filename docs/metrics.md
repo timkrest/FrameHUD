@@ -160,8 +160,8 @@ against the rate the system asks of the app, which on an adaptive display can be
 Metric rows: green means TOTAL is within budget, grey is normal, red means the window average is
 above the average budget of the same frames.
 
-FPS against the display refresh rate: green at 95% of target or better, grey at 75% or better, red
-below that. Red alone is not a problem on an adaptive display, see below.
+FPS against the rate the system asks of the app, which on an adaptive display can be half the
+display's: green at 95% of that rate or better, grey at 75% or better, red below that.
 
 Jank: below 5% is fine, 5–20% stutters, 20% and up is bad.
 

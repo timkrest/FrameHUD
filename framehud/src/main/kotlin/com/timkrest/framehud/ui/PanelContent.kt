@@ -57,11 +57,12 @@ internal fun panelContent(
         isFrozen = controls.isFrozen,
         spoken = spoken,
         status = if (isEmulator) listOf(EMULATOR_BADGE, status) else listOf(status),
-        fps = ColoredText(formatFps(window.fps), fpsColor(window.fps, metrics.display.refreshRateHz)),
+        fps = ColoredText(formatFps(window.fps), fpsColor(window.fps, metrics.display.frameRateAskedOfTheAppHz)),
         charted = window.takeIf { controls.view == PanelView.METRICS },
-        lines = when (controls.view) {
-            PanelView.METRICS -> buildPanelLines(readings, isEmulator, controls.detail)
-            PanelView.SCREENS -> buildScreenLines(screens)
+        lines = when {
+            controls.view == PanelView.SCREENS -> buildScreenLines(screens)
+            controls.detail == PanelDetail.FRAMES -> buildFrameLines(metrics, isEmulator)
+            else -> buildPanelLines(readings, isEmulator)
         },
     )
 }

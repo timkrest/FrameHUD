@@ -98,13 +98,15 @@ class PanelHostTest {
 
     @Test
     fun collectionGoesOnWithoutThePanel() {
-        ActivityScenario.launch(Activity::class.java).use {
+        ActivityScenario.launch(Activity::class.java).use { scenario ->
             assertTrue(awaitUntil { shownPanels() == 1 }, "the panel never came")
 
             configure { it.copy(overlayMode = OverlayMode.NONE) }
 
             assertTrue(awaitUntil { shownPanels() == 0 }, "the panel stayed")
-            assertTrue(await { FrameHud.gateStats().isCollecting }, "collection stopped with the panel")
+            val framesWithThePanel = collectedFrames()
+            scenario.drawFrames(FRAMES)
+            assertTrue(awaitUntil { collectedFrames() > framesWithThePanel }, "collection stopped with the panel")
         }
     }
 
@@ -168,29 +170,55 @@ class PanelHostTest {
         assertTrue(awaitUntil { shownPanels() == 0 }, "the panel outlived the app's activities")
     }
 
+    @Test
+    fun aSystemPanelStaysTheSameInTheNextActivity() {
+        setOverlayPermission("allow")
+        configure { it.copy(overlayMode = OverlayMode.PREFER_SYSTEM) }
+        ActivityScenario.launch(Activity::class.java).use {
+            assertTrue(awaitUntil { shownPanels() == 1 }, "the panel never came")
+            val panelOfTheFirst = panelsOnMain()
+
+            val next = instrumentation.startActivitySync(
+                Intent(targetContext, TranslucentActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+            try {
+                assertTrue(awaitUntil { next.hasWindowFocus() }, "the next activity never got the focus")
+
+                throughout(LONG_ENOUGH_TO_APPEAR_MS) {
+                    assertEquals(panelOfTheFirst, panelsOnMain(), "the panel was rebuilt for the next activity")
+                }
+            } finally {
+                runOnMain { next.finish() }
+            }
+        }
+    }
+
     private fun configure(change: (FrameHudConfig) -> FrameHudConfig) = runOnMain { FrameHud.config = change(FrameHud.config) }
 
-    private fun assertStaysOffScreen(message: String) {
-        val deadlineMs = SystemClock.uptimeMillis() + LONG_ENOUGH_TO_APPEAR_MS
+    private fun collectedFrames(): Int = await { FrameHud.sessionStats() }.frames
+
+    private fun assertStaysOffScreen(message: String) =
+        throughout(LONG_ENOUGH_TO_APPEAR_MS) { assertEquals(0, shownPanels(), message) }
+
+    private fun throughout(durationMs: Long, check: () -> Unit) {
+        val deadlineMs = SystemClock.uptimeMillis() + durationMs
         while (SystemClock.uptimeMillis() < deadlineMs) {
-            assertEquals(0, shownPanels(), message)
+            check()
             SystemClock.sleep(POLL_MS)
         }
     }
 
     private fun panels(): List<View> = WindowInspector.getGlobalWindowViews().filterIsInstance<DraggableLayout>()
 
-    private fun shownPanels(): Int {
-        var count = 0
-        runOnMain { count = panels().size }
-        return count
+    private fun panelsOnMain(): List<View> {
+        var shown = emptyList<View>()
+        runOnMain { shown = panels() }
+        return shown
     }
 
-    private fun panelHosts(): List<Context> {
-        var hosts = emptyList<Context>()
-        runOnMain { hosts = panels().map { it.context } }
-        return hosts
-    }
+    private fun shownPanels(): Int = panelsOnMain().size
+
+    private fun panelHosts(): List<Context> = panelsOnMain().map { it.context }
 
     private fun setOverlayPermission(mode: String) {
         val output = instrumentation.uiAutomation.executeShellCommand(

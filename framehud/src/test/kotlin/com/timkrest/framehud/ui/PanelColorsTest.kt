@@ -8,12 +8,12 @@ import kotlin.test.assertEquals
 class PanelColorsTest {
 
     @Test
-    fun `fps color depends on the refresh rate`() {
-        assertEquals(TextGood, fpsColor(fps = 60, refreshRateHz = 60f))
-        assertEquals(TextWarning, fpsColor(fps = 60, refreshRateHz = 120f))
-        assertEquals(TextNormal, fpsColor(fps = 100, refreshRateHz = 120f))
-        assertEquals(TextGood, fpsColor(fps = 118, refreshRateHz = 120f))
-        assertEquals(TextHeader, fpsColor(fps = 0, refreshRateHz = 120f))
+    fun `fps color depends on the rate asked of the app`() {
+        assertEquals(TextGood, fpsColor(fps = 60, askedOfTheAppHz = 60f))
+        assertEquals(TextWarning, fpsColor(fps = 60, askedOfTheAppHz = 120f))
+        assertEquals(TextNormal, fpsColor(fps = 100, askedOfTheAppHz = 120f))
+        assertEquals(TextGood, fpsColor(fps = 118, askedOfTheAppHz = 120f))
+        assertEquals(TextHeader, fpsColor(fps = 0, askedOfTheAppHz = 120f))
     }
 
     @Test

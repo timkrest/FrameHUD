@@ -4,13 +4,13 @@ package com.timkrest.framehud.ui
 
 import com.timkrest.framehud.PerformanceMetrics
 
-internal fun buildMiniLine(metrics: PerformanceMetrics, isEmulator: Boolean = false): List<ColoredText> {
+internal fun buildMiniLine(metrics: PerformanceMetrics, isEmulator: Boolean): List<ColoredText> {
     val window = metrics.window
     val verdict = panelVerdict(window, isEmulator)
     return listOfNotNull(
         ColoredText(
             text = formatFps(window.fps).padStart(FPS_FIELD_WIDTH),
-            color = fpsColor(fps = window.fps, refreshRateHz = metrics.display.refreshRateHz),
+            color = fpsColor(fps = window.fps, askedOfTheAppHz = metrics.display.frameRateAskedOfTheAppHz),
         ),
         ColoredText(text = MINI_SEPARATOR + formatJankShort(window.jankPercent), color = jankColor(window.jankPercent)),
         (verdict as? PanelVerdict.Attention)?.let {

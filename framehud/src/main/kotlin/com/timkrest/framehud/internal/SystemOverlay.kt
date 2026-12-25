@@ -22,11 +22,9 @@ internal fun overlayDisplayId(shownOver: Activity): Int =
         shownOver.display?.displayId ?: Display.DEFAULT_DISPLAY
     }
 
-internal fun systemOverlayContext(context: Context, shownOver: Activity?): Context {
+internal fun systemOverlayContext(context: Context, displayId: Int): Context {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return context
-    val display = shownOver?.display
-        ?: context.getSystemService(DisplayManager::class.java)?.getDisplay(Display.DEFAULT_DISPLAY)
-        ?: return context
+    val display = context.getSystemService(DisplayManager::class.java)?.getDisplay(displayId) ?: return context
     return context.createDisplayContext(display)
         .createWindowContext(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, null)
 }

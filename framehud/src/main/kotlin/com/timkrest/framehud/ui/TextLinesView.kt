@@ -30,8 +30,9 @@ internal class TextLinesView(context: Context) : View(context) {
     )
 
     override fun onDraw(canvas: Canvas) {
-        for (index in lines.indices) {
-            val line = lines[index]
+        val rows = lines.fittingInto(rowCount = height / text.lineHeightPx)
+        for (index in rows.indices) {
+            val line = rows[index]
             val top = (index * text.lineHeightPx).toFloat()
             if (line.loadFraction > 0f) {
                 fill.color = line.color

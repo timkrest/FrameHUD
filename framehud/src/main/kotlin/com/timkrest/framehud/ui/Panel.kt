@@ -30,6 +30,8 @@ internal class Panel(context: Context) : FrameLayout(context) {
 
     private lateinit var shown: PanelContent
 
+    private var hasFrozenBorder = false
+
     private var following: Job? = null
 
     private var builtFor = scaleOf(resources.configuration)
@@ -80,6 +82,7 @@ internal class Panel(context: Context) : FrameLayout(context) {
         val padding = scale.dpPx(PANEL_PADDING_DP)
         setPadding(padding, padding, padding, padding)
         frame.cornerRadius = scale.dp(PANEL_CORNER_RADIUS_DP)
+        drawBorder()
         readings.addButtons(actions)
         removeAllViews()
         addView(mini)
@@ -104,7 +107,10 @@ internal class Panel(context: Context) : FrameLayout(context) {
 
     private fun show(content: PanelContent) {
         shown = content
-        frame.setStroke(if (content.isFrozen) PanelScale(resources).dpPx(PANEL_BORDER_WIDTH_DP) else 0, TextFrozen)
+        if (content.isFrozen != hasFrozenBorder) {
+            hasFrozenBorder = content.isFrozen
+            drawBorder()
+        }
         mini.visibility = visibleWhen(content is PanelContent.Mini)
         readings.visibility = visibleWhen(content is PanelContent.Readings)
         when (content) {
@@ -112,6 +118,9 @@ internal class Panel(context: Context) : FrameLayout(context) {
             is PanelContent.Readings -> readings.show(content)
         }
     }
+
+    private fun drawBorder() =
+        frame.setStroke(if (hasFrozenBorder) PanelScale(resources).dpPx(PANEL_BORDER_WIDTH_DP) else 0, TextFrozen)
 
     private fun visibleWhen(shown: Boolean): Int = if (shown) View.VISIBLE else View.GONE
 

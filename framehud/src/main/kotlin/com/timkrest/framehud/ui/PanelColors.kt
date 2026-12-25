@@ -7,10 +7,10 @@ import com.timkrest.framehud.JankSeverity
 import com.timkrest.framehud.ThermalLevel
 
 @ColorInt
-internal fun fpsColor(fps: Int, refreshRateHz: Float): Int = when {
+internal fun fpsColor(fps: Int, askedOfTheAppHz: Float): Int = when {
     fps == 0 -> TextHeader
-    fps >= refreshRateHz * FPS_GOOD_THRESHOLD -> TextGood
-    fps >= refreshRateHz * FPS_WARN_THRESHOLD -> TextNormal
+    fps >= askedOfTheAppHz * FPS_GOOD_THRESHOLD -> TextGood
+    fps >= askedOfTheAppHz * FPS_WARN_THRESHOLD -> TextNormal
     else -> TextWarning
 }
 

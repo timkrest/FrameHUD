@@ -4,17 +4,16 @@ package com.timkrest.framehud.ui
 
 import com.timkrest.framehud.FrameHistory
 import kotlin.math.max
-import kotlin.math.min
 
 internal fun worstFramePerSlot(history: FrameHistory, slotCount: Int): FrameHistory {
-    if (history.size == 0 || slotCount <= 0) return FrameHistory.EMPTY
+    if (slotCount <= 0) return FrameHistory.EMPTY
+    if (history.size <= slotCount) return history
 
-    val barCount = min(history.size, slotCount)
-    val totalsMs = FloatArray(barCount)
-    val budgetsMs = FloatArray(barCount)
-    for (bar in 0 until barCount) {
-        var worst = bar * history.size / barCount
-        val until = (bar + 1) * history.size / barCount
+    val totalsMs = FloatArray(slotCount)
+    val budgetsMs = FloatArray(slotCount)
+    for (bar in 0 until slotCount) {
+        var worst = bar * history.size / slotCount
+        val until = (bar + 1) * history.size / slotCount
         for (index in worst + 1 until until) {
             if (history.overrunMsAt(index) > history.overrunMsAt(worst)) worst = index
         }

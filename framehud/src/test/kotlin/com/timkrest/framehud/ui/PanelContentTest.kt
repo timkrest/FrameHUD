@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.timkrest.framehud.ui
 
+import com.timkrest.framehud.DisplayInfo
+import com.timkrest.framehud.FrameWindowStats
 import com.timkrest.framehud.IntervalReport
 import com.timkrest.framehud.MemoryStats
 import com.timkrest.framehud.PerformanceMetrics
@@ -42,6 +44,18 @@ class PanelContentTest {
         assertIs<PanelContent.Mini>(content(view = PanelView.SCREENS, detail = PanelDetail.MINI))
     }
 
+    @Test
+    fun `the fps are judged by the rate the system asks of the app`() {
+        val atHalfTheDisplayRate = PerformanceMetrics.of(
+            window = FrameWindowStats.of(fps = 60),
+            display = DisplayInfo.of(refreshRateHz = 120f, frameBudgetMs = 16.6f),
+        )
+
+        assertEquals(TextGood, assertIs<PanelContent.Readings>(content(metrics = atHalfTheDisplayRate)).fps.color)
+        val mini = assertIs<PanelContent.Mini>(content(metrics = atHalfTheDisplayRate, detail = PanelDetail.MINI))
+        assertEquals(TextGood, mini.summary.first().color)
+    }
+
     private fun statusOf(
         view: PanelView = PanelView.METRICS,
         isFrozen: Boolean = false,
@@ -58,14 +72,15 @@ class PanelContentTest {
     )
 
     private fun content(
-        view: PanelView,
+        view: PanelView = PanelView.METRICS,
+        metrics: PerformanceMetrics = PerformanceMetrics.EMPTY,
         detail: PanelDetail = PanelDetail.FULL,
         isFrozen: Boolean = false,
         activeMark: String? = null,
         isEmulator: Boolean = false,
     ): PanelContent = panelContent(
         readings = PanelReadings(
-            metrics = PerformanceMetrics.EMPTY,
+            metrics = metrics,
             memory = MemoryStats.EMPTY,
             thermal = ThermalStats.EMPTY,
             process = ProcessStats.EMPTY,

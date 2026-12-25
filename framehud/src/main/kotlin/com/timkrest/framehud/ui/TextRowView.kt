@@ -23,17 +23,19 @@ internal class TextRowView(context: Context) : View(context) {
     }
 
     fun show(shown: List<ColoredText>) {
-        val previousWidth = runsWidth
+        val previousWidthPx = contentWidthPx()
         runs = shown
         runsWidth = shown.fold(0f) { sum, run -> sum + text.widthOf(run.text) }
-        if (runsWidth != previousWidth) requestLayout()
+        if (contentWidthPx() != previousWidthPx) requestLayout()
         invalidate()
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) = setMeasuredDimension(
-        resolveSize(ceil(max(runsWidth, reservedWidth)).toInt(), widthMeasureSpec),
+        resolveSize(contentWidthPx(), widthMeasureSpec),
         resolveSize(text.lineHeightPx, heightMeasureSpec),
     )
+
+    private fun contentWidthPx(): Int = ceil(max(runsWidth, reservedWidth)).toInt()
 
     override fun onDraw(canvas: Canvas) {
         var x = 0f
