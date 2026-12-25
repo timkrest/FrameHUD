@@ -60,7 +60,11 @@ public object FrameHud {
         GuardedFailures.reportTo(engine::onInternalFailure)
     }
 
-    private val activityTracker = ActivityTracker(onFocused = ::onActivityFocused, onLost = ::onActivityLost)
+    private val activityTracker = ActivityTracker(
+        onFocused = ::onActivityFocused,
+        onLost = ::onActivityLost,
+        onAppLeft = ::recordRun,
+    )
 
     private val fragmentScreens = fragmentScreensOrNull(onShown = ::renameScreenOf)
 
@@ -359,7 +363,6 @@ public object FrameHud {
     private fun onActivityLost() {
         engine.unbindWindow()
         panel?.onScreenLost()
-        recordRun()
     }
 
     private fun recordRun() {

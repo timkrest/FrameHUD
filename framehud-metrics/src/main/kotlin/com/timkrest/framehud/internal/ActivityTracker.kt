@@ -16,11 +16,14 @@ import java.util.WeakHashMap
 internal class ActivityTracker(
     private val onFocused: (activity: Activity, previous: Activity?) -> Unit,
     private val onLost: () -> Unit,
+    private val onAppLeft: () -> Unit,
 ) : Application.ActivityLifecycleCallbacks {
 
     private var focusedRef: WeakReference<Activity>? = null
 
     private val focusWatchers = WeakHashMap<Activity, ViewTreeObserver.OnWindowFocusChangeListener>()
+
+    private val startedActivities = mutableSetOf<Activity>()
 
     private val screenStarts = WeakHashMap<Activity, ScreenStart>()
 
@@ -53,9 +56,14 @@ internal class ActivityTracker(
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) screenStarts[activity] = ScreenStart(System.nanoTime())
     }
 
-    override fun onActivityStarted(activity: Activity) = Unit
+    override fun onActivityStarted(activity: Activity) {
+        startedActivities += activity
+    }
 
-    override fun onActivityStopped(activity: Activity) = Unit
+    override fun onActivityStopped(activity: Activity) {
+        startedActivities -= activity
+        if (startedActivities.isEmpty() && !activity.isChangingConfigurations) onAppLeft()
+    }
 
     override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
 

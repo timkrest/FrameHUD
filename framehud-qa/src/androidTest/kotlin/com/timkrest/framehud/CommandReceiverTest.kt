@@ -136,6 +136,7 @@ class CommandReceiverTest {
         ActivityScenario.launch(BlankActivity::class.java).use { scenario ->
             scenario.drawFrames(FRAMES)
         }
+        assertTrue(pollFor { historyFile(application).takeIf { it.exists() } } != null, "leaving the app wrote no run")
         runOnMain { FrameHud.reset() }
 
         val result = pollFor {

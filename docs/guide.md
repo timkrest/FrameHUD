@@ -574,10 +574,10 @@ FrameHUD writes each one to a file next to the exports.
 FrameHud.config = FrameHud.config.copy(keptRuns = 10)
 ```
 
-A run is everything measured since the process started, or since the last reset. It is written
-whenever the app leaves the foreground, and a run still going rewrites its own record rather than
-adding one, so walking between screens does not fill the file with a single run. A run killed while
-it is showing holds what it had when it last left.
+A run is everything measured since the process started, or since the last reset. It is written when
+the app leaves the foreground, that is when its last started activity stops. Moving between
+activities and rotating write nothing. A run still going rewrites its own record rather than adding
+one. A run killed while it is showing holds what it had when the app last left the foreground.
 
 ```kotlin
 lifecycleScope.launch {
