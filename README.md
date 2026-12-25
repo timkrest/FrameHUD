@@ -48,9 +48,6 @@ dependencies {
 There is nothing to call. A `ContentProvider` starts the panel, and it follows whichever activity
 has focus.
 
-Requires `minSdk` 24. Frame phases come from `FrameMetrics`; GPU timings need API 31+ and a driver
-that reports them.
-
 `debugImplementation` already keeps everything out of a release build. Add `framehud-noop` if you
 call `FrameHud` outside `src/debug`, or use `framehud-compose`, which calls it for you. A release
 build has to compile and run those calls, and without noop it has no `FrameHud` class at all. Noop
@@ -59,6 +56,24 @@ mirrors the API with empty bodies:
 ```kotlin
 releaseImplementation("com.timkrest:framehud-noop:0.22.0")
 ```
+
+## Requirements
+
+| | Minimum |
+| --- | --- |
+| `minSdk` | 24 |
+| Kotlin | 2.1 |
+| Android Gradle Plugin | 8.6 |
+| `compileSdk` | 34; `framehud-noop` sets none |
+| Compose, for `framehud-compose` only | 1.7.8 |
+
+A library your app already has at the version below or newer stays as it is. An older one is raised:
+
+- in every build: `kotlin-stdlib` 2.2.0, `kotlinx-coroutines` 1.6.4, `androidx.annotation` 1.2.0
+- with `framehud` or `framehud-metrics`: also `androidx.activity` 1.7.0, `androidx.core` 1.12.0,
+  `androidx.tracing` 1.0.0, and what they depend on, such as `androidx.lifecycle` 2.6.1
+
+Frame phases come from `FrameMetrics`; GPU timings need API 31+ and a driver that reports them.
 
 ## Modules
 

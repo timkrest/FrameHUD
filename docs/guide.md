@@ -338,7 +338,7 @@ MarkWhileScrolling(listState, name = "feed")
 ```
 
 It takes any `ScrollableState`, and leaves alone a mark set elsewhere while the list stands still.
-It needs Compose 1.7 or later and runs on whichever FrameHUD build the variant has, so a release
+It needs Compose 1.7.8 or later and runs on whichever FrameHUD build the variant has, so a release
 build that calls it needs `framehud-noop`.
 
 Frames drawn while the mark is set belong to it. The header reads `▸ scroll` instead of the timing
