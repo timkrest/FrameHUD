@@ -9,7 +9,6 @@ import com.timkrest.framehud.IncidentWindow
 import com.timkrest.framehud.IntervalComparison
 import com.timkrest.framehud.IntervalStats
 import com.timkrest.framehud.MainThreadBlock
-import com.timkrest.framehud.MetricDelta
 import com.timkrest.framehud.PhaseAverages
 import java.util.Locale
 
@@ -194,20 +193,18 @@ private fun HtmlScope.baseline(snapshot: SessionSnapshot) {
 }
 
 private fun HtmlScope.intervalComparison(comparison: IntervalComparison) {
-    meta(
-        "${comparison.id.label} · baseline of ${comparison.recordedRuns} run(s) · " +
-            "${comparison.currentFrames} frames this run",
-    )
+    meta("${comparison.id.label} · ${comparison.currentFrames} frames this run")
     if (comparison.metrics.isNotEmpty()) {
         table {
-            headings("", "Baseline", "Runs", "This run", "Change")
+            headings("", "Baseline median", "Noise", "Runs", "This run", "Change")
             for (delta in comparison.metrics) {
                 row(
                     delta.metric.label(),
-                    delta.metric.format(delta.baseline),
+                    delta.metric.format(delta.baselineMedian),
+                    delta.metric.format(delta.noise),
                     delta.baselineRuns.toString(),
                     delta.metric.format(delta.current),
-                    formatChange(delta),
+                    delta.changeSummary(),
                 )
             }
         }
@@ -217,12 +214,6 @@ private fun HtmlScope.intervalComparison(comparison: IntervalComparison) {
     }
     val grown = comparison.grownPhases.firstOrNull() ?: return
     meta("${grown.grewTheMost()}.")
-}
-
-private fun formatChange(delta: MetricDelta): String {
-    val change = delta.metric.format(delta.change).let { if (delta.change > 0f) "+$it" else it }
-    val percent = delta.changePercent?.let { " ${formatChangePercent(it)}" }.orEmpty()
-    return change + percent
 }
 
 private fun PhaseAverages.boundBy(): String =

@@ -4,16 +4,15 @@ package com.timkrest.framehud.internal
 
 import com.timkrest.framehud.Baseline
 import com.timkrest.framehud.BaselineEntry
-import com.timkrest.framehud.BaselineTrust
-import com.timkrest.framehud.BudgetCandidate
-import com.timkrest.framehud.IntervalFigure
+import com.timkrest.framehud.BaselineMetric
+import com.timkrest.framehud.BaselineValues
+import com.timkrest.framehud.BudgetClass
+import com.timkrest.framehud.FramePhase
 import com.timkrest.framehud.IntervalId
-import com.timkrest.framehud.IntervalStats
-import com.timkrest.framehud.PhaseAverages
 import org.junit.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
-import kotlin.test.assertNull
 
 class BaselineJsonTest {
 
@@ -22,9 +21,9 @@ class BaselineJsonTest {
         val baseline = Baseline(
             environment = RECORDED_ENVIRONMENT,
             entries = mapOf(
-                IntervalId.Session to entry(p95FrameMs = 12.5f),
-                IntervalId.Screen("product/{id}") to entry(p95FrameMs = 20f),
-                IntervalId.Mark("scroll") to entry(p95FrameMs = 30f),
+                IntervalId.Session to ENTRY,
+                IntervalId.Screen("product/{id}") to BaselineEntry(phases = mapOf(FramePhase.GPU to BaselineValues(3f))),
+                IntervalId.Mark("scroll") to BaselineEntry(),
             ),
         )
 
@@ -32,168 +31,113 @@ class BaselineJsonTest {
     }
 
     @Test
-    fun `run counts survive a round trip`() {
-        val baseline = sessionBaseline(
-            entry(
-                p95FrameMs = 10f,
-                runs = 3,
-                trust = BaselineTrust(
-                    cleanRuns = mapOf(IntervalFigure.P95 to 0, IntervalFigure.P99 to 2),
-                    gpuRuns = 1,
-                ),
-            ),
+    fun `a person can read the file`() {
+        assertEquals(
+            """
+            {
+              "schema":4,
+              "environment":{
+                "manufacturer":"Google",
+                "model":"Pixel 8",
+                "apiLevel":34
+              },
+              "intervals":[
+                {
+                  "interval":"session",
+                  "metrics":{
+                    "P95_MS":[10.0,12.5]
+                  },
+                  "budgets":[
+                    {
+                      "frameBudgetMs":17,
+                      "metrics":{
+                        "JANK_PERCENT":[2.0]
+                      }
+                    },
+                    {
+                      "frameBudgetMs":"each frame its own",
+                      "metrics":{
+                        "JANK_PERCENT":[6.0,7.0],
+                        "LOST_TIME_MS_PER_FRAME":[0.5]
+                      }
+                    }
+                  ],
+                  "phases":{
+                    "LAYOUT":[4.0,4.5]
+                  }
+                }
+              ]
+            }
+            """.trimIndent(),
+            sessionBaseline().toJson(),
         )
-
-        assertEquals(baseline, parsedBaseline(baseline.toJson()))
     }
 
     @Test
-    fun `both frame budgets survive a round trip`() {
-        val baseline = sessionBaseline(candidateEntry())
+    fun `an older file is ignored with the advice to record again`() {
+        for (schema in 2 until BASELINE_SCHEMA_VERSION) {
+            val rejected = assertIs<Parsed.Rejected>(parseBaseline(jsonWith(""""schema":4""", """"schema":$schema""")))
 
-        assertEquals(baseline, parsedBaseline(baseline.toJson()))
-    }
-
-    @Test
-    fun `a missing GPU average stays missing`() {
-        val baseline = sessionBaseline()
-
-        assertNull(parsedBaseline(baseline.toJson())?.entries?.getValue(IntervalId.Session)?.phases?.gpu)
-    }
-
-    @Test
-    fun `a file with the previous schema still reads`() {
-        val json = sessionBaseline(entry(p95FrameMs = 10f, frameBudgetMs = 17f)).toJson()
-            .replace(""""schema":$BASELINE_SCHEMA_VERSION""", """"schema":${BASELINE_SCHEMA_VERSION - 1}""")
-            .replace(""""frameBudgetMs":17.0""", """"frameBudgetMs":17""")
-
-        assertEquals(17f, parsedBaseline(json)?.entries?.getValue(IntervalId.Session)?.frameBudgetMs)
+            assertContains(rejected.reason, "record the baseline again")
+        }
     }
 
     @Test
     fun `a file with a newer schema is kept`() {
-        val json = sessionBaseline().toJson()
-            .replace(""""schema":$BASELINE_SCHEMA_VERSION""", """"schema":${BASELINE_SCHEMA_VERSION + 1}""")
-
-        assertIs<Parsed.Unreadable>(parseBaseline(json))
+        assertIs<Parsed.Unreadable>(parseBaseline(jsonWith(""""schema":4""", """"schema":5""")))
     }
 
     @Test
-    fun `a file without a schema is rejected`() {
+    fun `a file without a schema or an environment is rejected`() {
         assertIs<Parsed.Rejected>(parseBaseline("""{"intervals":[]}"""))
-    }
-
-    @Test
-    fun `a file without an environment is rejected`() {
         assertIs<Parsed.Rejected>(parseBaseline("""{"schema":$BASELINE_SCHEMA_VERSION,"intervals":[]}"""))
     }
 
     @Test
     fun `an unknown interval is skipped`() {
-        val json = Baseline(
-            environment = RECORDED_ENVIRONMENT,
-            entries = mapOf(
-                IntervalId.Session to entry(p95FrameMs = 10f),
-                IntervalId.Mark("fling") to entry(p95FrameMs = 20f),
-            ),
-        ).toJson().replace(""""interval":"mark:fling"""", """"interval":"gesture:fling"""")
+        val json = Baseline(RECORDED_ENVIRONMENT, mapOf(IntervalId.Session to ENTRY, IntervalId.Mark("fling") to ENTRY))
+            .toJson()
+            .replace(""""interval":"mark:fling"""", """"interval":"gesture:fling"""")
 
         assertEquals(setOf(IntervalId.Session), parsedBaseline(json)?.entries?.keys)
     }
 
     @Test
-    fun `a missing value rejects the file`() {
-        val json = sessionBaseline().toJson().replace(""""jankPercent":""", """"wasJankPercent":""")
+    fun `a broken entry rejects the file`() {
+        val breakages = mapOf(
+            """"P95_MS":[10.0,12.5]""" to listOf(
+                """"P95_MS":[]""",
+                """"P95_MS":7""",
+                """"P95_MS":[-1.0]""",
+                """"P95_MS":[1e400]""",
+                """"P95_MS":["10"]""",
+                """"P95_MS":[1,2,3,4,5,6,7,8,9,10,11]""",
+                """"P42_MS":[10.0]""",
+                """"JANK_PERCENT":[10.0]""",
+            ),
+            """"frameBudgetMs":17""" to listOf(
+                """"frameBudgetMs":16.7""",
+                """"frameBudgetMs":-1""",
+                """"frameBudgetMs":"each frame its own"""",
+                """"wasFrameBudgetMs":17""",
+            ),
+            """"phases":{""" to listOf(""""wasPhases":{"""),
+        )
 
-        assertIs<Parsed.Rejected>(parseBaseline(json))
-    }
-
-    @Test
-    fun `a run count below one rejects the file`() {
-        val json = sessionBaseline().toJson().replace(""""runs":1""", """"runs":-1""")
-
-        assertIs<Parsed.Rejected>(parseBaseline(json))
-    }
-
-    @Test
-    fun `an invalid clean run count rejects the file`() {
-        val json = sessionBaseline().toJson().replace(""""JANK_PERCENT":0""", """"JANK_PERCENT":-1""")
-
-        assertIs<Parsed.Rejected>(parseBaseline(json))
-    }
-
-    @Test
-    fun `clean runs of the wrong type reject the file`() {
-        val json = sessionBaseline().toJson()
-            .replace(""""cleanRuns":{"JANK_PERCENT":0,"LOST_TIME":0}""", """"cleanRuns":7""")
-
-        assertIs<Parsed.Rejected>(parseBaseline(json))
-    }
-
-    @Test
-    fun `clean runs for a missing phase reject the file`() {
-        val json = sessionBaseline().toJson().replace(""""layoutMs":""", """"wasLayoutMs":""")
-
-        assertIs<Parsed.Rejected>(parseBaseline(json))
-    }
-
-    @Test
-    fun `more clean runs than runs reject the file`() {
-        val json = sessionBaseline().toJson().replace(""""JANK_PERCENT":0""", """"JANK_PERCENT":2""")
-
-        assertIs<Parsed.Rejected>(parseBaseline(json))
-    }
-
-    @Test
-    fun `a fractional run count rejects the file`() {
-        val json = sessionBaseline().toJson().replace(""""runs":1""", """"runs":1.5""")
-
-        assertIs<Parsed.Rejected>(parseBaseline(json))
-    }
-
-    @Test
-    fun `a value too large for a float rejects the file`() {
-        val json = sessionBaseline().toJson().replace(""""p95FrameMs":10.0""", """"p95FrameMs":1e400""")
-
-        assertIs<Parsed.Rejected>(parseBaseline(json))
-    }
-
-    @Test
-    fun `a negative phase average rejects the file`() {
-        val json = sessionBaseline().toJson().replace(""""layoutMs":4.0""", """"layoutMs":-4.0""")
-
-        assertIs<Parsed.Rejected>(parseBaseline(json))
-    }
-
-    @Test
-    fun `a candidate budget with enough runs rejects the file`() {
-        val json = sessionBaseline(candidateEntry()).toJson()
-            .replace(""""budgetMs":8.3,"runs":2""", """"budgetMs":8.3,"runs":3""")
-
-        assertIs<Parsed.Rejected>(parseBaseline(json))
-    }
-
-    @Test
-    fun `a candidate equal to the current budget rejects the file`() {
-        val json = sessionBaseline(candidateEntry()).toJson().replace(""""budgetMs":8.3""", """"budgetMs":16.7""")
-
-        assertIs<Parsed.Rejected>(parseBaseline(json))
-    }
-
-    @Test
-    fun `a candidate with more runs than the entry rejects the file`() {
-        val json = sessionBaseline(candidateEntry()).toJson().replace(""""runs":3""", """"runs":1""")
-
-        assertIs<Parsed.Rejected>(parseBaseline(json))
+        for ((valid, broken) in breakages) {
+            for (replacement in broken) {
+                assertIs<Parsed.Rejected>(parseBaseline(jsonWith(valid, replacement)), "read $replacement")
+            }
+        }
     }
 
     @Test
     fun `a duplicate interval rejects the file`() {
-        val one = sessionBaseline().toJson()
-        val session = one.substringAfter(""""intervals":[""").substringBeforeLast("]")
-        val json = one.replace(session, "$session,$session")
+        val twice = Baseline(RECORDED_ENVIRONMENT, mapOf(IntervalId.Session to ENTRY, IntervalId.Mark("fling") to ENTRY))
+            .toJson()
+            .replace("mark:fling", "session")
 
-        assertIs<Parsed.Rejected>(parseBaseline(json))
+        assertIs<Parsed.Rejected>(parseBaseline(twice))
     }
 
     @Test
@@ -201,45 +145,25 @@ class BaselineJsonTest {
         assertIs<Parsed.Rejected>(parseBaseline("not json"))
     }
 
-    private fun sessionBaseline(entry: BaselineEntry = entry(p95FrameMs = 10f)): Baseline =
-        Baseline(RECORDED_ENVIRONMENT, mapOf(IntervalId.Session to entry))
+    private fun sessionBaseline() = Baseline(RECORDED_ENVIRONMENT, mapOf(IntervalId.Session to ENTRY))
 
-    private fun candidateEntry(): BaselineEntry = entry(
-        p95FrameMs = 10f,
-        runs = 3,
-        frameBudgetMs = 16.7f,
-        trust = BaselineTrust(candidateBudget = BudgetCandidate(budgetMs = 8.3f, runs = 2)),
-    )
+    private fun jsonWith(valid: String, replacement: String): String {
+        val json = sessionBaseline().toJson()
+        assertContains(json, valid)
+        return json.replace(valid, replacement)
+    }
 
-    private fun entry(
-        p95FrameMs: Float,
-        runs: Int = 1,
-        frameBudgetMs: Float? = null,
-        trust: BaselineTrust? = null,
-    ): BaselineEntry {
-        val measured = BaselineEntry.of(
-            stats = IntervalStats.of(
-                frames = 100,
-                p95FrameMs = p95FrameMs,
-                lostTimeMs = 25f,
-                frozenFrames = 1,
-                phases = PhaseAverages.of(layout = 4f, draw = 2f, total = 12f),
+    private companion object {
+        val ENTRY = BaselineEntry(
+            metrics = mapOf(BaselineMetric.P95_MS to BaselineValues(10f, 12.5f)),
+            budgetMetrics = mapOf(
+                BudgetClass.SharedBudget(17) to mapOf(BaselineMetric.JANK_PERCENT to BaselineValues(2f)),
+                BudgetClass.OwnDeadlines to mapOf(
+                    BaselineMetric.JANK_PERCENT to BaselineValues(6f, 7f),
+                    BaselineMetric.LOST_TIME_MS_PER_FRAME to BaselineValues(0.5f),
+                ),
             ),
-            frameBudgetMs = frameBudgetMs,
-            runs = runs,
-        )
-        if (trust == null) return measured
-        return BaselineEntry.restored(
-            runs = measured.runs,
-            p50FrameMs = measured.p50FrameMs,
-            p95FrameMs = measured.p95FrameMs,
-            p99FrameMs = measured.p99FrameMs,
-            jankPercent = measured.jankPercent,
-            lostTimeMsPerFrame = measured.lostTimeMsPerFrame,
-            frozenPercent = measured.frozenPercent,
-            phases = measured.phases,
-            frameBudgetMs = measured.frameBudgetMs,
-            trust = trust,
+            phases = mapOf(FramePhase.LAYOUT to BaselineValues(4f, 4.5f)),
         )
     }
 }

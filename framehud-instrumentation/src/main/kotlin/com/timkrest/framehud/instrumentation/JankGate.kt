@@ -47,7 +47,7 @@ internal sealed interface GateCheck {
 
     data class Measured(override val figure: IntervalFigure, val violationMessage: String?) : GateCheck
 
-    data class Unjudged(override val figure: IntervalFigure, val reason: String) : GateCheck
+    data class TooFewRuns(override val figure: IntervalFigure, val reason: String) : GateCheck
 }
 
 internal fun gateVerdict(
@@ -59,19 +59,23 @@ internal fun gateVerdict(
     val (tainted, trusted) = checks.filterIsInstance<GateCheck.Measured>()
         .partition { confidence.issuesAffecting(it.figure).isNotEmpty() }
 
+    val tooFewRuns = checks.filterIsInstance<GateCheck.TooFewRuns>().joinToString("; ") { it.reason }
+    val notJudged = if (tooFewRuns.isEmpty()) "" else "; not judged: $tooFewRuns"
+
     val trustedViolations = trusted.mapNotNull { it.violationMessage }
     if (trustedViolations.isNotEmpty()) {
-        return GateVerdict.Fail("$tag: ${trustedViolations.joinToString("; ")} $tail")
+        return GateVerdict.Fail("$tag: ${trustedViolations.joinToString("; ")} $tail$notJudged")
     }
 
-    val doubts = tainted.flatMap { confidence.issuesAffecting(it.figure) }.distinct().map { it.summary } +
-        checks.filterIsInstance<GateCheck.Unjudged>().map { it.reason }
-    if (doubts.isEmpty()) return GateVerdict.Pass
+    val doubts = tainted.flatMap { confidence.issuesAffecting(it.figure) }.distinct().map { it.summary }
+    if (doubts.isEmpty()) {
+        return if (tooFewRuns.isEmpty()) GateVerdict.Pass else GateVerdict.NothingToCompare("$tag: $tooFewRuns")
+    }
 
     val taintedViolations = tainted.mapNotNull { it.violationMessage }
     val doubted = doubts.joinToString("; ")
     val reason = if (taintedViolations.isEmpty()) doubted else "${taintedViolations.joinToString("; ")}, but $doubted"
-    return GateVerdict.Inconclusive("$tag: inconclusive — $reason $tail")
+    return GateVerdict.Inconclusive("$tag: inconclusive - $reason $tail$notJudged")
 }
 
 private fun JankThresholds.thresholdChecks(stats: IntervalStats): List<GateCheck> = listOfNotNull(

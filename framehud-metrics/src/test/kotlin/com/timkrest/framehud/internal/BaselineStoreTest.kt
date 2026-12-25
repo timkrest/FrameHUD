@@ -4,9 +4,9 @@ package com.timkrest.framehud.internal
 
 import com.timkrest.framehud.Baseline
 import com.timkrest.framehud.BaselineEntry
+import com.timkrest.framehud.BaselineMetric
+import com.timkrest.framehud.BaselineValues
 import com.timkrest.framehud.IntervalId
-import com.timkrest.framehud.IntervalStats
-import com.timkrest.framehud.PhaseAverages
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -30,18 +30,16 @@ class BaselineStoreTest {
         assertTrue(written.entries.size < baseline.entries.size, "nothing was dropped")
         assertEquals(
             setOf(IntervalId.Session, IntervalId.Screen(WELL_MEASURED)),
-            written.entries.filterValues { it.runs == RUNS_A_LONG_HISTORY }.keys,
+            written.entries.filterValues { it.mostRuns == RUNS_A_LONG_HISTORY }.keys,
         )
     }
 
-    private fun entry(runs: Int): BaselineEntry = BaselineEntry.of(
-        stats = IntervalStats.of(frames = 100, p95FrameMs = 10f, phases = PhaseAverages.of(total = 12f)),
-        runs = runs,
-    )
+    private fun entry(runs: Int): BaselineEntry =
+        BaselineEntry(metrics = mapOf(BaselineMetric.P95_MS to BaselineValues(List(runs) { 10f })))
 
     private companion object {
         const val WELL_MEASURED = "checkout"
         const val RUNS_A_LONG_HISTORY = 9
-        const val SEEN_ONCE = 6_000
+        const val SEEN_ONCE = 7_500
     }
 }

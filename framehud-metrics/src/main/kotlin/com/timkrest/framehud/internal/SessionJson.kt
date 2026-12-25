@@ -16,7 +16,7 @@ import com.timkrest.framehud.MetricValue
 import com.timkrest.framehud.ProcessStats
 import com.timkrest.framehud.ThermalStats
 
-internal const val EXPORT_SCHEMA_VERSION = 8
+internal const val EXPORT_SCHEMA_VERSION = 9
 
 internal fun SessionSnapshot.toJson(): String = buildJsonObject {
     put("schema", EXPORT_SCHEMA_VERSION)
@@ -271,13 +271,13 @@ private fun JsonObjectScope.putBaseline(comparison: BaselineComparison) {
 
 private fun JsonObjectScope.putIntervalComparison(interval: IntervalComparison) {
     put("interval", interval.id.key())
-    put("recordedRuns", interval.recordedRuns)
     put("frames", interval.currentFrames)
     putArray("metrics") {
         for (delta in interval.metrics) {
             addObject {
                 put("metric", delta.metric.name)
-                put("baseline", delta.baseline)
+                put("baselineMedian", delta.baselineMedian)
+                put("noise", delta.noise)
                 put("baselineRuns", delta.baselineRuns)
                 put("current", delta.current)
                 put("change", delta.change)
@@ -290,6 +290,7 @@ private fun JsonObjectScope.putIntervalComparison(interval: IntervalComparison) 
             addObject {
                 put("metric", left.metric.name)
                 put("gap", left.gap.name)
+                put("baselineRuns", left.baselineRuns)
             }
         }
     }

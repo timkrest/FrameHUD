@@ -255,8 +255,7 @@ class SessionHtmlTest {
         val html = sessionSnapshotFixture(baseline = comparisonFixture()).toHtml()
 
         assertContains(html, "Baseline")
-        assertContains(html, "baseline of 3 run(s)")
-        assertContains(html, "<td>10.0 ms</td><td>3</td><td>12.0 ms</td><td>+2.0 ms (+20%)</td>")
+        assertContains(html, "<td>10.0 ms</td><td>1.5 ms</td><td>3</td><td>12.0 ms</td><td>+2.0 ms (+20%)</td>")
         assertContains(html, "Layout grew the most, 4.0 → 7.0 ms.")
     }
 

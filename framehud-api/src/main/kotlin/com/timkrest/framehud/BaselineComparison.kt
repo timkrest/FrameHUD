@@ -4,8 +4,8 @@ package com.timkrest.framehud
 
 import androidx.compose.runtime.Immutable
 import com.timkrest.framehud.internal.PERCENT
+import com.timkrest.framehud.internal.changeSummary
 import com.timkrest.framehud.internal.format
-import com.timkrest.framehud.internal.formatChangePercent
 import com.timkrest.framehud.internal.label
 import com.timkrest.framehud.internal.reason
 
@@ -13,26 +13,28 @@ import com.timkrest.framehud.internal.reason
 @ConsistentCopyVisibility
 public data class MetricDelta private constructor(
     val metric: BaselineMetric,
-    val baseline: Float,
-    val current: Float,
+    val baselineMedian: Float,
+    val noise: Float,
     val baselineRuns: Int,
+    val current: Float,
 ) {
-    internal companion object {
-        fun of(metric: BaselineMetric, baseline: Float, current: Float, baselineRuns: Int): MetricDelta =
-            MetricDelta(metric = metric, baseline = baseline, current = current, baselineRuns = baselineRuns)
-    }
+    public val change: Float = current - baselineMedian
 
-    public val change: Float = current - baseline
-
-    public val changePercent: Float? = if (baseline == 0f) null else change / baseline * PERCENT
+    public val changePercent: Float? = if (baselineMedian == 0f) null else change / baselineMedian * PERCENT
 
     public val summary: String
-        get() = buildString {
-            append(metric.label()).append(' ')
-            append(metric.format(baseline)).append(" → ").append(metric.format(current))
-            changePercent?.let { append(' ').append(formatChangePercent(it)) }
-            append(" from ").append(baselineRuns).append(" baseline run(s)")
-        }
+        get() = "${metric.label()} ${metric.format(current)} against a median of ${metric.format(baselineMedian)}, " +
+            "${changeSummary()}, noise ${metric.format(noise)} over $baselineRuns baseline run(s)"
+
+    internal companion object {
+        fun of(metric: BaselineMetric, baseline: BaselineValues, current: Float): MetricDelta = MetricDelta(
+            metric = metric,
+            baselineMedian = baseline.median,
+            noise = baseline.noise,
+            baselineRuns = baseline.runs,
+            current = current,
+        )
+    }
 }
 
 @Immutable
@@ -61,12 +63,13 @@ public enum class ComparisonGap {
 public data class UncomparedMetric private constructor(
     val metric: BaselineMetric,
     val gap: ComparisonGap,
+    val baselineRuns: Int,
 ) {
     public val summary: String get() = "${metric.label()} ${gap.reason()}"
 
     internal companion object {
-        fun of(metric: BaselineMetric, gap: ComparisonGap): UncomparedMetric =
-            UncomparedMetric(metric = metric, gap = gap)
+        fun of(metric: BaselineMetric, gap: ComparisonGap, baselineRuns: Int): UncomparedMetric =
+            UncomparedMetric(metric = metric, gap = gap, baselineRuns = baselineRuns)
     }
 }
 
@@ -74,7 +77,6 @@ public data class UncomparedMetric private constructor(
 @ConsistentCopyVisibility
 public data class IntervalComparison private constructor(
     val id: IntervalId,
-    val recordedRuns: Int,
     val currentFrames: Int,
     val metrics: List<MetricDelta>,
     val uncompared: List<UncomparedMetric>,
@@ -90,14 +92,12 @@ public data class IntervalComparison private constructor(
     internal companion object {
         fun of(
             id: IntervalId,
-            recordedRuns: Int,
             currentFrames: Int,
             metrics: List<MetricDelta>,
             uncompared: List<UncomparedMetric>,
             phases: List<PhaseDelta>,
         ): IntervalComparison = IntervalComparison(
             id = id,
-            recordedRuns = recordedRuns,
             currentFrames = currentFrames,
             metrics = metrics,
             uncompared = uncompared,

@@ -3,6 +3,7 @@
 package com.timkrest.framehud.instrumentation
 
 import com.timkrest.framehud.FrameHud
+import com.timkrest.framehud.IntervalId
 import org.junit.rules.TestRule
 import org.junit.runner.Description
 import org.junit.runners.model.Statement
@@ -14,6 +15,7 @@ public annotation class SkipJankDetection
 public class DetectJankAfterTestSuccess @JvmOverloads constructor(
     private val thresholds: JankThresholds = JankThresholds(),
     private val onInconclusive: OnInconclusive = OnInconclusive.FAIL,
+    private val interval: IntervalId = IntervalId.Session,
 ) : TestRule {
 
     override fun apply(base: Statement, description: Description): Statement = object : Statement() {
@@ -24,7 +26,12 @@ public class DetectJankAfterTestSuccess @JvmOverloads constructor(
             }
             FrameHud.reset()
             base.evaluate()
-            JankAssertions.assertNoJank(tag = description.displayName, thresholds = thresholds, onInconclusive = onInconclusive)
+            JankAssertions.assertNoJank(
+                tag = description.displayName,
+                thresholds = thresholds,
+                onInconclusive = onInconclusive,
+                interval = interval,
+            )
         }
     }
 

@@ -40,4 +40,4 @@ internal fun Baseline.fittingJson(): ByteArray? = jsonThatFits(
 )
 
 private fun Map<IntervalId, BaselineEntry>.withoutTheLeastMeasured(): Map<IntervalId, BaselineEntry>? =
-    if (size <= 1) null else this - keys.minWith(compareBy({ getValue(it).runs }, { it.key() }))
+    if (size <= 1) null else this - keys.minWith(compareBy({ getValue(it).mostRuns }, { it.key() }))

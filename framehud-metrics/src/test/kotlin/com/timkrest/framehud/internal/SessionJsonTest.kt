@@ -36,7 +36,7 @@ class SessionJsonTest {
             """"jankPercent":0.0,"lostTimeMs":0.0,"frozenFrames":0,"maxJankStreak":0,"droppedReports":0,""" +
             """"phases":{$averages},"confidence":{"suspect":false,"issues":[]}"""
         val zeroPhase = """{"averageMs":0.0,"peakSinceResetMs":null}"""
-        val expected = """{"schema":8,""" +
+        val expected = """{"schema":9,""" +
             """"generatedAt":"2023-11-14T22:13:20.000Z","generatedAtMs":1700000000000,""" +
             """"frameHudVersion":"1.2.3",""" +
             """"app":{"packageName":"com.example.app","versionName":"9.9","versionCode":42},""" +
@@ -226,7 +226,8 @@ class SessionJsonTest {
         assertContains(json, """"baseline":{"comparable":true""")
         assertContains(
             json,
-            """{"metric":"P95_MS","baseline":10.0,"baselineRuns":3,"current":12.0,"change":2.0,"changePercent":20.0}""",
+            """{"metric":"P95_MS","baselineMedian":10.0,"noise":1.4826,"baselineRuns":3,"current":12.0,""" +
+                """"change":2.0,"changePercent":20.0}""",
         )
         assertContains(json, """{"phase":"LAYOUT","baselineMs":4.0,"currentMs":7.0,"changeMs":3.0}""")
     }

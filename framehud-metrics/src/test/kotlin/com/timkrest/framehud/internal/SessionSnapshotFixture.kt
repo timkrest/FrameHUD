@@ -5,10 +5,13 @@ package com.timkrest.framehud.internal
 import com.timkrest.framehud.Baseline
 import com.timkrest.framehud.BaselineComparison
 import com.timkrest.framehud.BaselineEntry
+import com.timkrest.framehud.BaselineMetric
+import com.timkrest.framehud.BaselineValues
 import com.timkrest.framehud.CounterReading
 import com.timkrest.framehud.DisplayInfo
 import com.timkrest.framehud.FrameHistory
 import com.timkrest.framehud.FrameHudEvent
+import com.timkrest.framehud.FramePhase
 import com.timkrest.framehud.FramePhases
 import com.timkrest.framehud.FrameWindowStats
 import com.timkrest.framehud.Incident
@@ -111,7 +114,10 @@ internal const val TAKEN_AT_NS = 1_000_000_000_000L
 internal fun comparisonFixture(): BaselineComparison = Baseline(
     environment = RECORDED_ENVIRONMENT,
     entries = mapOf(
-        IntervalId.Session to BaselineEntry.of(runStats(p95FrameMs = 10f, layoutMs = 4f), runs = 3),
+        IntervalId.Session to BaselineEntry(
+            metrics = mapOf(BaselineMetric.P95_MS to BaselineValues(9f, 10f, 11f)),
+            phases = mapOf(FramePhase.LAYOUT to BaselineValues(4f, 4f, 4f)),
+        ),
     ),
 ).compare(
     environment = RECORDED_ENVIRONMENT,
