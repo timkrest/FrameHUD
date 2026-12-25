@@ -17,10 +17,10 @@ import com.timkrest.framehud.internal.lowercaseName
 private const val LABEL_WIDTH = 8
 private const val VALUE_WIDTH = 5
 private const val MARK_WIDTH = 14
-private const val SCREEN_NAME_WIDTH = 11
+private const val SCREEN_NAME_WIDTH = 20
 private const val COUNTER_NAME_WIDTH = 14
 
-private const val FRAMES_WIDTH = 4
+private const val FRAMES_WIDTH = 5
 private const val SCREEN_VALUE_WIDTH = 5
 private const val FROZEN_WIDTH = 3
 private const val COUNTER_VALUE_WIDTH = 6
@@ -89,6 +89,8 @@ internal fun formatCounterLine(counter: CounterReading): String =
     truncated(counter.name, COUNTER_NAME_WIDTH).padEnd(COUNTER_NAME_WIDTH) +
         " " + counter.value.toString().padStart(COUNTER_VALUE_WIDTH) +
         peakOf(counter.peakSinceReset.takeIf { it > counter.value })
+
+internal fun formatMoreRows(count: Int): String = "+$count rows"
 
 internal fun formatMoreCounters(count: Int): String = "+$count more counters"
 

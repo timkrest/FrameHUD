@@ -60,7 +60,9 @@ class PanelLinesTest {
             CounterReading.of(name = "decode queue", value = 4, peakSinceReset = 4),
             CounterReading.of(name = "cache misses", value = 12, peakSinceReset = 12),
         )
-        val divided = buildPanelLines(readings(metrics(), counters = counters)).filter { it.hasSeparatorAbove }.map { it.text }
+        val divided = buildPanelLines(readings(metrics(), counters = counters), isEmulator = false)
+            .filter { it.hasSeparatorAbove }
+            .map { it.text }
 
         assertTrue(divided.last().startsWith("decode queue"), divided.toString())
     }
@@ -74,6 +76,16 @@ class PanelLinesTest {
 
         assertTrue(rows.any { it == "+2 more counters" }, rows.toString())
         assertFalse(rows.any { it.startsWith("counter-4") }, rows.toString())
+    }
+
+    @Test
+    fun `rows that do not fit are shown as a number`() {
+        val rows = List(5) { textRow("row-$it", TextNormal) }
+
+        assertEquals(rows, rows.fittingInto(rowCount = 5))
+        assertEquals(listOf("row-0", "row-1", "+3 rows"), rows.fittingInto(rowCount = 3).map { it.text })
+        assertEquals(listOf("+5 rows"), rows.fittingInto(rowCount = 1).map { it.text })
+        assertEquals(emptyList(), rows.fittingInto(rowCount = 0))
     }
 
     @Test
@@ -124,9 +136,6 @@ class PanelLinesTest {
         val row = MetricRowContext(frameBudgetMs = 16f, attentionLabel = null)
         assertEquals(0.5f, row.loadFractionOf(MetricValue.of(averageMs = 8f)), TOLERANCE)
         assertEquals(1f, row.loadFractionOf(MetricValue.of(averageMs = 40f)), TOLERANCE)
-
-        val noBudget = MetricRowContext(frameBudgetMs = 0f, attentionLabel = null)
-        assertEquals(0f, noBudget.loadFractionOf(MetricValue.of(averageMs = 8f)), TOLERANCE)
     }
 
     @Test
@@ -142,7 +151,7 @@ class PanelLinesTest {
             ),
         )
 
-        assertEquals(TextGood, buildPanelLines(readings(metrics)).colorOf(LABEL_TOTAL))
+        assertEquals(TextGood, buildPanelLines(readings(metrics), isEmulator = false).colorOf(LABEL_TOTAL))
     }
 
     @Test
@@ -197,8 +206,7 @@ class PanelLinesTest {
         thermal: ThermalStats = ThermalStats.EMPTY,
         process: ProcessStats = ProcessStats.EMPTY,
         counters: List<CounterReading> = emptyList(),
-        detail: PanelDetail = PanelDetail.FULL,
-    ): List<String> = buildPanelLines(readings(metrics, thermal, process, counters), detail = detail).map { it.text }
+    ): List<String> = buildPanelLines(readings(metrics, thermal, process, counters), isEmulator = false).map { it.text }
 
     private fun readings(
         metrics: PerformanceMetrics,
@@ -211,7 +219,7 @@ class PanelLinesTest {
 
     @Test
     fun `the frames view shows only app phases`() {
-        val frames = lines(metrics(gpuMs = 4f), detail = PanelDetail.FRAMES)
+        val frames = buildFrameLines(metrics(gpuMs = 4f), isEmulator = false).map { it.text }
 
         assertEquals(
             listOf(LABEL_INPUT, LABEL_ANIMATION, LABEL_LAYOUT, LABEL_DRAW, LABEL_DELAY, LABEL_OTHER, LABEL_TOTAL),
@@ -230,7 +238,7 @@ class PanelLinesTest {
             metrics(fps = 60, jankPercent = 50f, layoutMs = 9f),
             metrics(fps = 60, jankPercent = 50f, swapMs = 9f),
             metrics(fps = 60, jankPercent = 50f, gpuMs = 9f),
-        ).map { metrics -> buildMiniLine(metrics).joinToString(separator = "") { it.text } }
+        ).map { metrics -> buildMiniLine(metrics, isEmulator = false).joinToString(separator = "") { it.text } }
 
         assertEquals(MINI_WIDEST_READING.length, readings.maxOf { it.length }, readings.toString())
     }

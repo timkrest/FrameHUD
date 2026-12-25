@@ -16,7 +16,7 @@ internal sealed interface PanelVerdict {
     ) : PanelVerdict
 }
 
-internal fun panelVerdict(window: FrameWindowStats, isEmulator: Boolean = false): PanelVerdict {
+internal fun panelVerdict(window: FrameWindowStats, isEmulator: Boolean): PanelVerdict {
     val severity = JankSeverity.of(window.jankPercent)
     if (severity == JankSeverity.NONE) return PanelVerdict.Ok
     val latePhases = if (isEmulator) window.lateFramePhases.withoutHostPhases() else window.lateFramePhases

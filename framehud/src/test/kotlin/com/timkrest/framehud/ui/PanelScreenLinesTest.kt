@@ -28,7 +28,16 @@ class PanelScreenLinesTest {
     fun `a long screen name is cut`() {
         val line = rows(screen("settings/notifications/email")).single()
 
-        assertTrue(line.startsWith("settings/n$ELLIPSIS "), line)
+        assertTrue(line.startsWith("settings/notificati$ELLIPSIS "), line)
+    }
+
+    @Test
+    fun `the table is as wide as the panel`() {
+        val line = rows(screen("settings/notifications/email", frames = 12_345, jankPercent = 100f, p95FrameMs = 700.5f))
+            .single()
+
+        assertEquals(PANEL_TEXT_COLUMNS, SCREEN_COLUMNS_HEADER_LINE.length)
+        assertEquals(PANEL_TEXT_COLUMNS, line.length, line)
     }
 
     @Test

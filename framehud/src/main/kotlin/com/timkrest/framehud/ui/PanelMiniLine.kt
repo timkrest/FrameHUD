@@ -4,7 +4,7 @@ package com.timkrest.framehud.ui
 
 import com.timkrest.framehud.PerformanceMetrics
 
-internal fun buildMiniLine(metrics: PerformanceMetrics, isEmulator: Boolean = false): List<ColoredText> {
+internal fun buildMiniLine(metrics: PerformanceMetrics, isEmulator: Boolean): List<ColoredText> {
     val window = metrics.window
     val verdict = panelVerdict(window, isEmulator)
     return listOfNotNull(

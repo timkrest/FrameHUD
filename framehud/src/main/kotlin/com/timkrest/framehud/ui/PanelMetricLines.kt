@@ -10,18 +10,11 @@ import com.timkrest.framehud.PerformanceMetrics
 import com.timkrest.framehud.PipelineStage
 import com.timkrest.framehud.ThermalLevel
 
-internal fun buildPanelLines(
-    readings: PanelReadings,
-    isEmulator: Boolean = false,
-    detail: PanelDetail = PanelDetail.FULL,
-): List<PanelLine> {
-    val rows = MetricRows(metrics = readings.metrics, isEmulator = isEmulator)
-    return when (detail) {
-        PanelDetail.FULL -> rows.everyStage() + sessionRows(readings)
-        PanelDetail.FRAMES -> rows.stagesTheAppOwns()
-        PanelDetail.MINI -> emptyList()
-    }
-}
+internal fun buildPanelLines(readings: PanelReadings, isEmulator: Boolean): List<PanelLine> =
+    MetricRows(readings.metrics, isEmulator).everyStage() + sessionRows(readings)
+
+internal fun buildFrameLines(metrics: PerformanceMetrics, isEmulator: Boolean): List<PanelLine> =
+    MetricRows(metrics, isEmulator).stagesTheAppOwns()
 
 private class MetricRows(metrics: PerformanceMetrics, private val isEmulator: Boolean) {
 

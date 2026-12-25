@@ -299,11 +299,11 @@ Tap `▤` in the panel header to switch between the metrics and the screens, and
 switch back.
 
 ```
-SCREENS                  118 FPS
-screen       frm  jank   p95 frz
-checkout     640  18.4  31.2   2
-product/{i… 1820   6.1  19.7   0
-cart          90   2.2  13.4   0
+SCREENS                            118 FPS
+screen                 frm  jank   p95 frz
+checkout               640  18.4  31.2   2
+product/{id}          1820   6.1  19.7   0
+cart                    90   2.2  13.4   0
 ```
 
 ```kotlin
