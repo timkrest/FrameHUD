@@ -11,11 +11,16 @@ internal interface Marks {
 @MainThread
 internal class ScrollMark(private val name: String, private val marks: Marks) {
 
+    private var isHolding = false
+
     fun scrolling(isScrolling: Boolean) {
-        if (isScrolling) marks.current = name else release()
+        if (!isScrolling) return release()
+        isHolding = true
+        marks.current = name
     }
 
     fun release() {
-        if (marks.current == name) marks.current = null
+        if (isHolding && marks.current == name) marks.current = null
+        isHolding = false
     }
 }

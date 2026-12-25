@@ -33,6 +33,17 @@ class ScrollMarkTest {
     }
 
     @Test
+    fun `a still list leaves the same mark to the list that scrolls`() {
+        val still = ScrollMark("feed", marks)
+        feed.scrolling(true)
+
+        still.scrolling(false)
+        still.release()
+
+        assertEquals("feed", marks.current)
+    }
+
+    @Test
     fun `a scroll replaces the mark and clears it at the end`() {
         marks.current = "checkout"
 
