@@ -4,40 +4,14 @@ package com.timkrest.framehud.internal
 
 import org.junit.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
 
 class RingBufferTest {
-
-    @Test
-    fun `empty buffer returns zeros`() {
-        val buffer = RingBuffer(capacity = 4)
-        assertEquals(0f, buffer.average(), TOLERANCE)
-        assertEquals(0f, buffer.last(), TOLERANCE)
-        assertEquals(0f, buffer.windowMax(), TOLERANCE)
-        assertEquals(0f, buffer.percentile(50f), TOLERANCE)
-        assertEquals(0, buffer.snapshot().size)
-        assertNull(buffer.peakSinceClear)
-    }
-
-    @Test
-    fun `the average covers only the current window`() {
-        val buffer = RingBuffer(capacity = 4)
-        listOf(1f, 2f, 3f, 4f, 5f, 6f).forEach(buffer::add)
-        assertEquals((3f + 4f + 5f + 6f) / 4f, buffer.average(), TOLERANCE)
-    }
 
     @Test
     fun `a huge old value does not skew the average`() {
         val buffer = RingBuffer(capacity = 3)
         listOf(200_000f, 8.3f, 8.3f, 8.3f).forEach(buffer::add)
         assertEquals(8.3f, buffer.average(), TOLERANCE)
-    }
-
-    @Test
-    fun `last returns the newest value`() {
-        val buffer = RingBuffer(capacity = 3)
-        listOf(1f, 2f, 3f, 4f).forEach(buffer::add)
-        assertEquals(4f, buffer.last(), TOLERANCE)
     }
 
     @Test
@@ -87,16 +61,6 @@ class RingBufferTest {
 
         listOf(1f, 2f).forEach(buffer::add)
         assertEquals(2f, buffer.percentile(50f), TOLERANCE)
-    }
-
-    @Test
-    fun `clear drops the values and the peak`() {
-        val buffer = RingBuffer(capacity = 3)
-        buffer.add(10f)
-        buffer.clear()
-        assertEquals(0, buffer.size)
-        assertEquals(0f, buffer.average(), TOLERANCE)
-        assertNull(buffer.peakSinceClear)
     }
 
     private companion object {

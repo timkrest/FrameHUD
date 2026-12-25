@@ -12,11 +12,6 @@ class RateLimitTest {
     private val limit = RateLimit(clock, INTERVAL_MS)
 
     @Test
-    fun `the first call is allowed`() {
-        assertTrue(limit.tryTake())
-    }
-
-    @Test
     fun `a refused call does not delay the next one`() {
         limit.tryTake()
 

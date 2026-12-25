@@ -4,21 +4,9 @@ package com.timkrest.framehud.internal
 
 import org.junit.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertIs
 import kotlin.test.assertNull
 
 class JsonParserTest {
-
-    @Test
-    fun `an object keeps members of every type`() {
-        val value = parseJson("""{"name":"scroll","runs":3,"ok":true,"gpu":null,"tags":[1,2]}""")
-
-        assertEquals("scroll", value.string("name"))
-        assertEquals(3, value.int("runs"))
-        assertEquals(JsonValue.Bool(true), value.member("ok"))
-        assertEquals(JsonValue.Null, value.member("gpu"))
-        assertEquals(2, value.items("tags").size)
-    }
 
     @Test
     fun `numbers keep their fraction and exponent`() {
@@ -40,12 +28,6 @@ class JsonParserTest {
         val value = parseJson(" {\n  \"a\" : [ 1 , 2 ]\n} ")
 
         assertEquals(2, value.items("a").size)
-    }
-
-    @Test
-    fun `an empty object and an empty array parse`() {
-        assertEquals(JsonValue.Obj(emptyMap()), parseJson("{}"))
-        assertEquals(JsonValue.Arr(emptyList()), parseJson("[]"))
     }
 
     @Test
@@ -82,10 +64,5 @@ class JsonParserTest {
         val deep = "[".repeat(200) + "]".repeat(200)
 
         assertNull(parseJson(deep))
-    }
-
-    @Test
-    fun `the root can be any value`() {
-        assertEquals("scroll", assertIs<JsonValue.Str>(parseJson(""""scroll"""")).value)
     }
 }

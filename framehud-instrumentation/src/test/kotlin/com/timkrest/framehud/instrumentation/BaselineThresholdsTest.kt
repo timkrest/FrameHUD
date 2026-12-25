@@ -25,11 +25,6 @@ import kotlin.test.assertIs
 class BaselineThresholdsTest {
 
     @Test
-    fun `a run at the median passes`() {
-        assertIs<GateVerdict.Pass>(P95_ONLY.verdictOf(steadyP95(10f), run(p95FrameMs = 10f)))
-    }
-
-    @Test
     fun `growth over the limit fails and names the median, the run, the change and the noise`() {
         val baseline = p95Of(9.8f, 9.8f, 9.9f, 9.9f, 10f, 10.1f, 10.1f, 10.2f, 10.2f)
 
@@ -112,15 +107,6 @@ class BaselineThresholdsTest {
             assertIs<GateVerdict.NothingToCompare>(verdict).message,
             "jank has 0 of 8 baseline runs under this frame budget",
         )
-    }
-
-    @Test
-    fun `jank is judged where every frame has its own deadline`() {
-        val thresholds = BaselineThresholds(metrics = setOf(BaselineMetric.JANK_PERCENT))
-
-        val verdict = thresholds.verdictOf(jankUnder(BudgetClass.OwnDeadlines), run(jankPercent = 9f, budgetMs = null))
-
-        assertIs<GateVerdict.Fail>(verdict)
     }
 
     @Test

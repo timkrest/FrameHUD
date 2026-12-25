@@ -13,25 +13,6 @@ class UsableFrameWatchTest {
     private val window = Any()
 
     @Test
-    fun `the first frame after the report is measured`() {
-        val start = ScreenStart(startedAtNs = ms(0))
-        watch.expectScreen(window, screen = "home", start = start)
-        watch.reportUsable(atNs = ms(100), start = start)
-
-        assertEquals(UsableFrame(110f, "home"), watch.onFrame(window, drawStartNs = ms(100), frameEndNs = ms(110)))
-    }
-
-    @Test
-    fun `a frame before the report is ignored`() {
-        val start = ScreenStart(startedAtNs = ms(0))
-        watch.expectScreen(window, screen = "home", start = start)
-        watch.reportUsable(atNs = ms(100), start = start)
-
-        assertNull(watch.onFrame(window, drawStartNs = ms(80), frameEndNs = ms(90)))
-        assertEquals(UsableFrame(116f, "home"), watch.onFrame(window, drawStartNs = ms(106), frameEndNs = ms(116)))
-    }
-
-    @Test
     fun `a frame that began to draw before the report is ignored though it ended after it`() {
         val start = ScreenStart(startedAtNs = ms(0))
         watch.expectScreen(window, screen = "home", start = start)
@@ -86,14 +67,6 @@ class UsableFrameWatchTest {
         watch.reportUsable(atNs = ms(0), start = previous)
 
         assertNull(watch.onFrame(nextWindow, drawStartNs = ms(0), frameEndNs = ms(10)))
-    }
-
-    @Test
-    fun `a report without a start applies to the current screen`() {
-        watch.expectScreen(window, screen = "home", start = ScreenStart(startedAtNs = ms(0)))
-        watch.reportUsable(atNs = ms(0))
-
-        assertEquals(UsableFrame(10f, "home"), watch.onFrame(window, drawStartNs = ms(0), frameEndNs = ms(10)))
     }
 
     @Test

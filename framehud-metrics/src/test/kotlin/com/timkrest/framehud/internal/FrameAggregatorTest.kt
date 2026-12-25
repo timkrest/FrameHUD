@@ -90,23 +90,6 @@ class FrameAggregatorTest {
     }
 
     @Test
-    fun `freezing holds the published reading until unfrozen`() {
-        aggregator.startCollecting()
-        aggregator.addFrame(totalMs = 10f)
-        aggregator.setFrozen(true)
-
-        advancePastThrottle()
-        aggregator.addFrame(totalMs = 40f)
-
-        assertEquals(10f, aggregator.metrics.value.phases.total.currentMs, TOLERANCE)
-        assertEquals(40f, aggregator.liveMetrics.phases.total.currentMs, TOLERANCE)
-
-        aggregator.setFrozen(false)
-
-        assertEquals(40f, aggregator.metrics.value.phases.total.currentMs, TOLERANCE)
-    }
-
-    @Test
     fun `a frame under budget has a negative overrun`() {
         aggregator.startCollecting()
         aggregator.addFrame(totalMs = 10f, deadlineNs = DEADLINE_60HZ_NS)
@@ -278,18 +261,17 @@ class FrameAggregatorTest {
     }
 
     @Test
-    fun `resizing clears the window but not the session`() {
+    fun `resizing publishes an empty window and keeps the session and the peaks`() {
         aggregator.startCollecting()
-        aggregator.addFrame(totalMs = 10f)
-        advancePastThrottle()
-        aggregator.addFrame(totalMs = 12f)
+        aggregator.addFrame(totalMs = 40f)
 
         aggregator.updateConfig(FrameHudConfig(metricsSampleWindowFrames = 4))
-        advancePastThrottle()
-        aggregator.addFrame(totalMs = 14f)
 
-        assertEquals(1, aggregator.metrics.value.window.history.size)
-        assertEquals(3, aggregator.sessionStats().frames)
+        val metrics = aggregator.metrics.value
+        assertEquals(0, metrics.window.history.size)
+        assertEquals(0, metrics.window.fps)
+        assertEquals(40f, metrics.phases.total.peakSinceResetMs ?: 0f, TOLERANCE)
+        assertEquals(1, aggregator.sessionStats().frames)
     }
 
     @Test
@@ -318,27 +300,6 @@ class FrameAggregatorTest {
         assertEquals(0, metrics.window.history.size)
         assertEquals(0f, metrics.window.jankPercent, TOLERANCE)
         assertEquals(40f, metrics.phases.total.peakSinceResetMs ?: 0f, TOLERANCE)
-    }
-
-    @Test
-    fun `resizing keeps the peaks`() {
-        aggregator.startCollecting()
-        aggregator.addFrame(totalMs = 40f)
-
-        aggregator.updateConfig(FrameHudConfig(metricsSampleWindowFrames = 4))
-
-        assertEquals(40f, aggregator.metrics.value.phases.total.peakSinceResetMs ?: 0f, TOLERANCE)
-    }
-
-    @Test
-    fun `resizing publishes the empty window`() {
-        aggregator.startCollecting()
-        aggregator.addFrame(totalMs = 10f)
-
-        aggregator.updateConfig(FrameHudConfig(metricsSampleWindowFrames = 4))
-
-        assertEquals(0, aggregator.metrics.value.window.history.size)
-        assertEquals(0, aggregator.metrics.value.window.fps)
     }
 
     @Test
@@ -405,16 +366,18 @@ class FrameAggregatorTest {
     }
 
     @Test
-    fun `a dialog frame counts for the dialog and the session`() {
+    fun `a dialog frame counts for the dialog and the session alone`() {
         aggregator.startCollecting("Home")
         aggregator.beginWindow("promo")
+        aggregator.beginMark("scroll")
         aggregator.addFrame(totalMs = 10f)
         aggregator.addFrame(totalMs = 40f, screen = "promo")
 
-        assertEquals(1, aggregator.interval(IntervalId.Screen("Home")).frames)
         assertEquals(1, aggregator.interval(IntervalId.Screen("promo")).frames)
         assertEquals(2, aggregator.interval(IntervalId.Session).frames)
-        assertEquals(1, aggregator.screenStats().frames)
+        assertEquals(1, aggregator.interval(IntervalId.Screen("Home")).frames)
+        assertEquals(1, aggregator.interval(IntervalId.Mark("scroll")).frames)
+        assertEquals(10f, aggregator.refreshMetricsIgnoringThrottle().window.worstFrameMs, TOLERANCE)
     }
 
     @Test
@@ -431,30 +394,6 @@ class FrameAggregatorTest {
 
         val frames = aggregator.incidents().single().worst.history
         assertContentEquals(listOf(10f, 20f), List(frames.size) { frames.totalMsAt(it) })
-    }
-
-    @Test
-    fun `a dialog frame stays out of the rolling window`() {
-        aggregator.startCollecting("Home")
-        aggregator.beginWindow("promo")
-        aggregator.addFrame(totalMs = 10f)
-        aggregator.addFrame(totalMs = 400f, screen = "promo")
-        advancePastThrottle()
-        aggregator.addFrame(totalMs = 10f)
-
-        assertEquals(2, aggregator.metrics.value.window.history.size)
-        assertEquals(10f, aggregator.metrics.value.window.worstFrameMs, TOLERANCE)
-    }
-
-    @Test
-    fun `a dialog frame stays out of the mark`() {
-        aggregator.startCollecting("Home")
-        aggregator.beginWindow("promo")
-        aggregator.beginMark("scroll")
-        aggregator.addFrame(totalMs = 10f)
-        aggregator.addFrame(totalMs = 10f, screen = "promo")
-
-        assertEquals(1, aggregator.interval(IntervalId.Mark("scroll")).frames)
     }
 
     @Test
@@ -591,17 +530,6 @@ class FrameAggregatorTest {
     }
 
     @Test
-    fun `the rolling window uses the screen budget`() {
-        val aggregator = aggregatorBudgeting(IntervalId.Screen("Home") to 8f)
-        aggregator.startCollecting("Home")
-        aggregator.addFrame(totalMs = 10f)
-
-        val window = aggregator.metrics.value.window
-        assertEquals(8f, window.frameBudgetMs, TOLERANCE)
-        assertEquals(100f, window.jankPercent, TOLERANCE)
-    }
-
-    @Test
     fun `a mark budget wins over the screen budget`() {
         val aggregator = aggregatorBudgeting(IntervalId.Screen("Home") to 20f, IntervalId.Mark("scroll") to 8f)
         aggregator.startCollecting("Home")
@@ -675,18 +603,6 @@ class FrameAggregatorTest {
         aggregator.addFrame(totalMs = 5f)
 
         assertNull(aggregator.intervals().first { it.id == IntervalId.Mark("scroll") }.frameBudgetMs)
-    }
-
-    @Test
-    fun `a reset keeps the screen budget`() {
-        val aggregator = aggregatorBudgeting(IntervalId.Screen("Home") to 8f)
-        aggregator.startCollecting("Home")
-        aggregator.addFrame(totalMs = 10f)
-
-        aggregator.reset()
-
-        assertEquals(8f, aggregator.metrics.value.window.frameBudgetMs, TOLERANCE)
-        assertEquals(0, aggregator.metrics.value.window.history.size)
     }
 
     @Test

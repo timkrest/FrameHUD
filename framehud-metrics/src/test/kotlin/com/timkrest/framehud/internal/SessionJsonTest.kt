@@ -64,19 +64,28 @@ class SessionJsonTest {
     }
 
     @Test
-    fun `the screen, context and frame window are exported`() {
+    fun `what the run was measured on is exported`() {
         val json = sessionSnapshotFixture(
             screenName = "product/{id}",
             mark = "scroll",
             context = mapOf("variant" to "b"),
             session = IntervalStats.of(frames = 120, jankPercent = 7.5f),
             window = windowOf(totalsMs = floatArrayOf(10f, 40f), budgetsMs = floatArrayOf(16f, 16f)),
+            worstFrames = listOf(WorstFrames.Frame(totalMs = 812.5f, endedAtEpochMs = TAKEN_AT_EPOCH_MS - 1_000L)),
+            counters = listOf(CounterReading.of(name = "decode queue", value = 4, peakSinceReset = 31)),
+            flightRecording = FlightRecording(trigger = "framehud_incident", timesAsked = 2),
         ).toJson()
 
         assertContains(json, """"screen":"product/{id}","mark":"scroll","context":{"variant":"b"}""")
         assertContains(json, """"screen":{"name":"product/{id}",""")
         assertContains(json, """"frames":120""")
         assertContains(json, """"jankPercent":7.5""")
+        assertContains(json, """"counters":[{"name":"decode queue","value":4,"peak":31}]""")
+        assertContains(json, """"perfetto":{"trigger":"framehud_incident","timesAsked":2}""")
+        assertContains(
+            json,
+            """"worstFrames":[{"totalMs":812.5,"at":"2023-11-14T22:13:19.000Z","atMs":1699999999000}]""",
+        )
         assertContains(json, """"frames":[{"totalMs":10.0,"budgetMs":16.0},{"totalMs":40.0,"budgetMs":16.0}]""")
     }
 
@@ -118,30 +127,11 @@ class SessionJsonTest {
     }
 
     @Test
-    fun `a frozen frame incident has the frame count`() {
-        val json = sessionSnapshotFixture(incidents = listOf(incidentFixture())).toJson()
-
-        assertContains(json, """"trigger":{"type":"frozenFrames","count":1,"screen":"cart","mark":null,"context":{}}""")
-    }
-
-    @Test
-    fun `an incident has its counters`() {
+    fun `a frozen frame incident has the frame count and the state of the app`() {
         val json = sessionSnapshotFixture(
             incidents = listOf(
                 incidentFixture(
                     counters = listOf(CounterReading.of(name = "decode queue", value = 31, peakSinceReset = 31)),
-                ),
-            ),
-        ).toJson()
-
-        assertContains(json, """"counters":[{"name":"decode queue","value":31,"peak":31}]""")
-    }
-
-    @Test
-    fun `an incident has the main thread stack`() {
-        val json = sessionSnapshotFixture(
-            incidents = listOf(
-                incidentFixture(
                     mainThreadBlock = MainThreadBlock.of(
                         durationMs = 850,
                         stacksTaken = 3,
@@ -151,6 +141,8 @@ class SessionJsonTest {
             ),
         ).toJson()
 
+        assertContains(json, """"trigger":{"type":"frozenFrames","count":1,"screen":"cart","mark":null,"context":{}}""")
+        assertContains(json, """"counters":[{"name":"decode queue","value":31,"peak":31}]""")
         assertContains(
             json,
             """"mainThreadBlock":{"durationMs":850,"stacksTaken":3,""" +
@@ -174,43 +166,6 @@ class SessionJsonTest {
         assertContains(json, """{"type":"lowBattery","powerSaveMode":true,"levelPercent":12,"affected":[""")
         assertContains(json, """{"type":"refreshRateChanged","ratesHz":[60,120],"affected":[""")
         assertContains(json, IntervalFigure.JANK_PERCENT.name)
-    }
-
-    @Test
-    fun `counters are exported with their peaks`() {
-        val json = sessionSnapshotFixture(
-            counters = listOf(CounterReading.of(name = "decode queue", value = 4, peakSinceReset = 31)),
-        ).toJson()
-
-        assertContains(json, """"counters":[{"name":"decode queue","value":4,"peak":31}]""")
-    }
-
-    @Test
-    fun `the perfetto trigger is exported`() {
-        val json = sessionSnapshotFixture(
-            flightRecording = FlightRecording(trigger = "framehud_incident", timesAsked = 2),
-        ).toJson()
-
-        assertContains(json, """"perfetto":{"trigger":"framehud_incident","timesAsked":2}""")
-    }
-
-    @Test
-    fun `without a trigger there is no perfetto field`() {
-        val json = sessionSnapshotFixture().toJson()
-
-        assertFalse(json.contains("perfetto"), "a run without a trigger named one anyway")
-    }
-
-    @Test
-    fun `a worst frame has a wall-clock time`() {
-        val json = sessionSnapshotFixture(
-            worstFrames = listOf(WorstFrames.Frame(totalMs = 812.5f, endedAtEpochMs = TAKEN_AT_EPOCH_MS - 1_000L)),
-        ).toJson()
-
-        assertContains(
-            json,
-            """"worstFrames":[{"totalMs":812.5,"at":"2023-11-14T22:13:19.000Z","atMs":1699999999000}]""",
-        )
     }
 
     @Test

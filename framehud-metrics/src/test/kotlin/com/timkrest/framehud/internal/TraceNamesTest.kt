@@ -24,15 +24,6 @@ class TraceNamesTest {
     }
 
     @Test
-    fun `a name that is too long is rejected`() {
-        requireNameStandsApart(WHAT, "q".repeat(MAX_TRACE_NAME_LENGTH))
-
-        assertFailsWith<IllegalArgumentException> {
-            requireNameStandsApart(WHAT, "q".repeat(MAX_TRACE_NAME_LENGTH + 1))
-        }
-    }
-
-    @Test
     fun `a name with a control character or a pipe is rejected`() {
         listOf("decode|queue", "decode\nqueue", "decode\u0000queue", "decode\tqueue").forEach { name ->
             assertFailsWith<IllegalArgumentException>("accepted $name") { requireNameStandsApart(WHAT, name) }
@@ -40,13 +31,9 @@ class TraceNamesTest {
     }
 
     @Test
-    fun `a blank name is rejected`() {
-        assertFailsWith<IllegalArgumentException> { requireNameStandsApart(WHAT, " ") }
-    }
-
-    @Test
     fun `an invalid automatic name is skipped`() {
         assertTrue(nameStandsApart("CartFragment"))
+        assertTrue(nameStandsApart("q".repeat(MAX_TRACE_NAME_LENGTH)))
         listOf("", " ", "decode|queue", "q".repeat(MAX_TRACE_NAME_LENGTH + 1)).forEach { name ->
             assertFalse(nameStandsApart(name), "took \"$name\"")
         }

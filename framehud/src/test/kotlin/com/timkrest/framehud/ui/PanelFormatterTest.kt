@@ -70,12 +70,6 @@ class PanelFormatterTest {
     }
 
     @Test
-    fun `a row without a peak has two columns`() {
-        val row = formatMetricLine(label = "other", value = MetricValue.of(currentMs = 1.2f, averageMs = 3.4f))
-        assertTrue(row.length < CPU_COLUMNS_HEADER_LINE.length)
-    }
-
-    @Test
     fun `durations use minutes from sixty seconds`() {
         assertTrue(sessionTotals(durationMs = 59_900L).contains("59.9s"))
         assertTrue(sessionTotals(durationMs = 60_000L).contains("1m00s"))

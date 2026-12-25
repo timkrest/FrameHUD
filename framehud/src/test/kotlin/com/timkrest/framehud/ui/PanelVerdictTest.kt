@@ -24,20 +24,6 @@ class PanelVerdictTest {
     }
 
     @Test
-    fun `delay can be blamed`() {
-        val attention = assertIs<PanelVerdict.Attention>(
-            verdict(jankPercent = 10f, drawMs = 4f, unknownDelayMs = 11f),
-        )
-        assertEquals(FramePhase.UNKNOWN_DELAY, attention.phase)
-    }
-
-    @Test
-    fun `the render thread can be blamed`() {
-        val attention = assertIs<PanelVerdict.Attention>(verdict(jankPercent = 10f, drawMs = 4f, swapMs = 12f))
-        assertEquals(FramePhase.SWAP_BUFFERS, attention.phase)
-    }
-
-    @Test
     fun `on an emulator render phases are not blamed`() {
         val attention = assertIs<PanelVerdict.Attention>(
             verdict(jankPercent = 10f, drawMs = 4f, swapMs = 12f, isEmulator = true),

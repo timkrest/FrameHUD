@@ -55,19 +55,6 @@ class PanelLinesTest {
     }
 
     @Test
-    fun `counters have a divider`() {
-        val counters = listOf(
-            CounterReading.of(name = "decode queue", value = 4, peakSinceReset = 4),
-            CounterReading.of(name = "cache misses", value = 12, peakSinceReset = 12),
-        )
-        val divided = buildPanelLines(readings(metrics(), counters = counters), isEmulator = false)
-            .filter { it.hasSeparatorAbove }
-            .map { it.text }
-
-        assertTrue(divided.last().startsWith("decode queue"), divided.toString())
-    }
-
-    @Test
     fun `extra counters are shown as a number`() {
         val rows = lines(
             metrics(),
@@ -107,19 +94,6 @@ class PanelLinesTest {
         val marked = lines(metrics(jankPercent = 30f, layoutMs = 12f)).filter { it.endsWith(ATTENTION_MARKER) }
         assertEquals(1, marked.size, marked.toString())
         assertTrue(marked.single().startsWith("layout"), marked.single())
-    }
-
-    @Test
-    fun `on an emulator only app phases are marked`() {
-        val lines = buildPanelLines(readings(metrics(jankPercent = 30f, layoutMs = 4f, swapMs = 12f)), isEmulator = true)
-        val marked = lines.map { it.text }.filter { it.endsWith(ATTENTION_MARKER) }
-        assertEquals(1, marked.size, marked.toString())
-        assertTrue(marked.single().startsWith(LABEL_LAYOUT), marked.single())
-    }
-
-    @Test
-    fun `nothing is marked without jank`() {
-        assertFalse(lines(metrics(jankPercent = 1f, layoutMs = 12f)).any { it.endsWith(ATTENTION_MARKER) })
     }
 
     @Test

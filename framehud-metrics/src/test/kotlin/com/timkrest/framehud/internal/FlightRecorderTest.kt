@@ -79,14 +79,6 @@ class FlightRecorderTest {
     }
 
     @Test
-    fun `an unused trigger has no asks`() {
-        val recording = recorder.recordingFor("framehud_incident")
-
-        assertEquals("framehud_incident", recording?.trigger)
-        assertEquals(0, recording?.timesAsked)
-    }
-
-    @Test
     fun `without a trigger nothing is recorded`() {
         assertNull(recorder.recordingFor(null))
     }

@@ -8,11 +8,6 @@ import kotlin.test.assertEquals
 class LatencyHistogramTest {
 
     @Test
-    fun `empty histogram returns zero`() {
-        assertEquals(0f, LatencyHistogram().percentile(50f), TOLERANCE)
-    }
-
-    @Test
     fun `equal frames report their own time`() {
         listOf(16.55f, 8.31f, 97.3f, OUTSIDE_HISTOGRAM_RANGE_MS).forEach { frameMs ->
             val histogram = LatencyHistogram()
@@ -54,10 +49,13 @@ class LatencyHistogramTest {
     fun `clear empties every bucket`() {
         val histogram = LatencyHistogram()
         listOf(5f, 80f).forEach(histogram::add)
+
         histogram.clear()
-        assertEquals(0, histogram.count)
         assertEquals(0f, histogram.percentile(50f), TOLERANCE)
-        assertEquals(0f, histogram.percentile(99f), TOLERANCE)
+
+        histogram.add(20f)
+        assertEquals(20f, histogram.percentile(1f), TOLERANCE)
+        assertEquals(20f, histogram.percentile(100f), TOLERANCE)
     }
 
     private companion object {

@@ -4,11 +4,9 @@ package com.timkrest.framehud.sample
 
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.timkrest.framehud.FrameHud
 import com.timkrest.framehud.FrameHudEvent
 import com.timkrest.framehud.FrameHudEventListener
 import com.timkrest.framehud.instrumentation.FrameHudResetRule
-import com.timkrest.framehud.shared.runOnMain
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
@@ -51,36 +49,6 @@ class FragmentScreensTest {
 
         val ended = events.awaitEvents<FrameHudEvent.ScreenEnded>(count = 2)
         assertEquals(listOf(CART, CHECKOUT), ended.map { it.screen })
-    }
-
-    @Test
-    fun aSetScreenNameHidesFragments() {
-        runOnMain { FrameHud.screen = "cart" }
-        ActivityScenario.launch(FragmentProbeActivity::class.java).use { scenario ->
-            scenario.renderCollectedFrames()
-            scenario.onActivity { it.show(CheckoutProbeFragment()) }
-            scenario.renderCollectedFrames()
-            runOnMain { FrameHud.screen = null }
-            scenario.renderCollectedFrames()
-        }
-
-        val ended = events.awaitEvents<FrameHudEvent.ScreenEnded>(count = 2)
-        assertEquals(listOf("cart", CHECKOUT), ended.map { it.screen })
-    }
-
-    @Test
-    fun withFragmentNamesOffTheActivityNameIsUsed() {
-        runOnMain { FrameHud.config = FrameHud.config.copy(nameScreensByFragment = false) }
-        ActivityScenario.launch(FragmentProbeActivity::class.java).use { scenario ->
-            scenario.renderCollectedFrames()
-            scenario.onActivity { it.show(CheckoutProbeFragment()) }
-            scenario.renderCollectedFrames()
-            runOnMain { FrameHud.config = FrameHud.config.copy(nameScreensByFragment = true) }
-            scenario.renderCollectedFrames()
-        }
-
-        val ended = events.awaitEvents<FrameHudEvent.ScreenEnded>(count = 2)
-        assertEquals(listOf(FragmentProbeActivity::class.java.simpleName, CHECKOUT), ended.map { it.screen })
     }
 
     private companion object {

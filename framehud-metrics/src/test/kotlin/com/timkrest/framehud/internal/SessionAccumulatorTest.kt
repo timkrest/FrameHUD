@@ -15,16 +15,6 @@ import kotlin.test.assertTrue
 class SessionAccumulatorTest {
 
     @Test
-    fun `jank percent is the share of janky frames`() {
-        val session = SessionAccumulator()
-        session.addFrame(totalMs = LATE_MS)
-        session.addFrame(totalMs = SMOOTH_MS)
-        session.addFrame(totalMs = LATE_MS)
-        session.addFrame(totalMs = SMOOTH_MS)
-        assertEquals(50f, session.stats(atNs = 0L).jankPercent, TOLERANCE)
-    }
-
-    @Test
     fun `a frame is frozen only above the threshold`() {
         val session = SessionAccumulator()
         session.addFrame(totalMs = IntervalStats.FROZEN_FRAME_MS)

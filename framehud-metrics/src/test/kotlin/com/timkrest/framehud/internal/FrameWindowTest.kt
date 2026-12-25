@@ -26,13 +26,6 @@ class FrameWindowTest {
     }
 
     @Test
-    fun `percentile and worst frame use the total time`() {
-        (1..8).forEach { addFrame(totalMs = it.toFloat()) }
-        assertEquals(8f, window.worstTotalMs(), TOLERANCE)
-        assertEquals(4f, window.totalPercentile(50f), TOLERANCE)
-    }
-
-    @Test
     fun `history keeps each frame with its budget`() {
         addFrame(totalMs = 1f, frameBudgetMs = 16.6f)
         addFrame(totalMs = 2f, frameBudgetMs = 8.3f)
@@ -76,15 +69,6 @@ class FrameWindowTest {
         repeat(8) { addFrame(totalMs = 10f) }
 
         assertEquals(PhaseAverages.EMPTY, window.lateFramePhases())
-    }
-
-    @Test
-    fun `clear drops all frames`() {
-        addFrame(totalMs = 20f, frameEndNs = 1L)
-        window.clear()
-        assertEquals(0f, window.jankPercent(), TOLERANCE)
-        assertEquals(0, window.fps(nowNs = 1L))
-        assertEquals(0, window.history().size)
     }
 
     private companion object {

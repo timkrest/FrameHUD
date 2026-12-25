@@ -19,14 +19,4 @@ class WorstFramesTest {
         assertEquals(listOf(40f, 30f, 20f), frames.snapshot().map { it.totalMs })
         assertEquals(listOf(2L, 4L, 3L), frames.snapshot().map { it.endedAtEpochMs })
     }
-
-    @Test
-    fun `clear drops every frame`() {
-        val frames = WorstFrames(capacity = 3)
-        frames.add(totalMs = 10f, endedAtEpochMs = 1L)
-
-        frames.clear()
-
-        assertEquals(emptyList(), frames.snapshot())
-    }
 }

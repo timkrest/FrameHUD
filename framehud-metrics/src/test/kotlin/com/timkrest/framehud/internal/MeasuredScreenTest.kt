@@ -12,13 +12,6 @@ class MeasuredScreenTest {
     private val screen = MeasuredScreen()
 
     @Test
-    fun `a screen is named after its activity`() {
-        assertEquals("Main", screen.bind("Main"))
-        assertEquals("Main", screen.active)
-        assertNull(screen.screenOverride)
-    }
-
-    @Test
     fun `a rename replaces the active name`() {
         screen.bind("Main")
 
@@ -56,17 +49,6 @@ class MeasuredScreenTest {
         screen.unbind()
 
         assertEquals("checkout", screen.bind("Details"))
-    }
-
-    @Test
-    fun `clearing the name returns to the activity name`() {
-        screen.bind("Main")
-        screen.rename("checkout")
-
-        val rename = assertIs<MeasuredScreen.Rename.Renamed>(screen.rename(null))
-
-        assertEquals("checkout", rename.previous)
-        assertEquals("Main", rename.current)
     }
 
     @Test

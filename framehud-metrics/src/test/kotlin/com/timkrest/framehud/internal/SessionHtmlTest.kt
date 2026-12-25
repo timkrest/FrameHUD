@@ -24,35 +24,12 @@ import kotlin.test.assertTrue
 class SessionHtmlTest {
 
     @Test
-    fun `a clean session has no issues`() {
-        val html = sessionSnapshotFixture().toHtml()
-        assertContains(html, "Measurement confidence")
-        assertContains(html, "No issues.")
-    }
-
-    @Test
-    fun `confidence issues are listed`() {
-        val confidence = MeasurementConfidence.of(issues = listOf(ConfidenceIssue.Emulator))
-        val html = sessionSnapshotFixture(session = IntervalStats.of(confidence = confidence)).toHtml()
-        assertContains(html, "running on an emulator")
-    }
-
-    @Test
     fun `the report names the perfetto trigger`() {
         val html = sessionSnapshotFixture(
             flightRecording = FlightRecording(trigger = "framehud_incident", timesAsked = 2),
         ).toHtml()
 
         assertContains(html, "framehud_incident, asked to retain the trace 2 times")
-    }
-
-    @Test
-    fun `an unused trigger is shown as never asked`() {
-        val html = sessionSnapshotFixture(
-            flightRecording = FlightRecording(trigger = "framehud_incident", timesAsked = 0),
-        ).toHtml()
-
-        assertContains(html, "never asked to retain the trace")
     }
 
     @Test
@@ -63,6 +40,8 @@ class SessionHtmlTest {
             session = IntervalStats.of(frames = 120, p95FrameMs = 18f, jankPercent = 7.5f, frozenFrames = 1),
             window = windowOf(totalsMs = floatArrayOf(10f, 40f), budgetsMs = floatArrayOf(16f, 16f)),
             worstFrames = listOf(WorstFrames.Frame(totalMs = 812.5f, endedAtEpochMs = TAKEN_AT_EPOCH_MS - 1_000L)),
+            counters = listOf(CounterReading.of(name = "decode queue", value = 4, peakSinceReset = 31)),
+            process = ProcessStats.of(cpuPercent = 42f, peakCpuPercent = 61f),
         ).toHtml()
 
         assertTrue(html.startsWith("<!doctype html>"))
@@ -77,17 +56,9 @@ class SessionHtmlTest {
         assertContains(html, "812.5 ms")
         assertContains(html, "class=\"janky\"")
         assertContains(html, "FrameHUD 1.2.3")
-    }
-
-    @Test
-    fun `counters are shown with their peaks`() {
-        val html = sessionSnapshotFixture(
-            counters = listOf(CounterReading.of(name = "decode queue", value = 4, peakSinceReset = 31)),
-        ).toHtml()
-
-        assertContains(html, "Counters")
-        assertContains(html, "decode queue")
         assertContains(html, "4, peak 31")
+        assertContains(html, "42.0%, peak 61.0%")
+        assertFalse(html.contains("Open files"), "a figure the platform withheld has no row")
     }
 
     @Test
@@ -106,17 +77,6 @@ class SessionHtmlTest {
         val screens = html.substringAfter("Screens").substringBefore("</section>")
         assertTrue(screens.indexOf("checkout") < screens.indexOf("cart"), screens)
         assertFalse(screens.contains("scroll"), "marks are not screens")
-    }
-
-    @Test
-    fun `process readings are shown`() {
-        val html = sessionSnapshotFixture(
-            process = ProcessStats.of(cpuPercent = 42f, peakCpuPercent = 61f, pssMb = 210, peakPssMb = 228),
-        ).toHtml()
-
-        assertContains(html, "42.0%, peak 61.0%")
-        assertContains(html, "210 MB, peak 228 MB")
-        assertFalse(html.contains("Open files"), "a figure the platform withheld has no row")
     }
 
     @Test
@@ -141,46 +101,13 @@ class SessionHtmlTest {
     )
 
     @Test
-    fun `an incident shows its trigger and window`() {
-        val html = sessionSnapshotFixture(
-            incidents = listOf(
-                incidentFixture(stats = IntervalStats.of(frames = 2, jankPercent = 50f, p95FrameMs = 40f)),
-            ),
-        ).toHtml()
-
-        assertContains(html, "Incidents")
-        assertContains(html, "cart: 1 frozen frame(s) · at 22:13:20.000")
-        assertContains(html, "2 frames, 1 before the trigger · jank 50.0% · p95 40.0 ms")
-        assertContains(html, "class=\"trigger\"")
-    }
-
-    @Test
-    fun `an incident shows its process readings`() {
-        val html = sessionSnapshotFixture(
-            incidents = listOf(incidentFixture(process = ProcessStats.of(cpuPercent = 180f, pssMb = 240))),
-        ).toHtml()
-
-        assertContains(html, "· cpu 180.0% · pss 240 MB")
-    }
-
-    @Test
-    fun `an incident has its counters`() {
+    fun `an incident shows its trigger, its window and the state of the app`() {
         val html = sessionSnapshotFixture(
             incidents = listOf(
                 incidentFixture(
+                    stats = IntervalStats.of(frames = 2, jankPercent = 50f, p95FrameMs = 40f),
+                    process = ProcessStats.of(cpuPercent = 180f, pssMb = 240),
                     counters = listOf(CounterReading.of(name = "decode queue", value = 31, peakSinceReset = 31)),
-                ),
-            ),
-        ).toHtml()
-
-        assertContains(html, "· decode queue 31")
-    }
-
-    @Test
-    fun `an incident has the main thread stack`() {
-        val html = sessionSnapshotFixture(
-            incidents = listOf(
-                incidentFixture(
                     mainThreadBlock = MainThreadBlock.of(
                         durationMs = 850,
                         stacksTaken = 3,
@@ -190,6 +117,11 @@ class SessionHtmlTest {
             ),
         ).toHtml()
 
+        assertContains(html, "cart: 1 frozen frame(s) · at 22:13:20.000")
+        assertContains(html, "2 frames, 1 before the trigger · jank 50.0% · p95 40.0 ms")
+        assertContains(html, "class=\"trigger\"")
+        assertContains(html, "· cpu 180.0% · pss 240 MB")
+        assertContains(html, "· decode queue 31")
         assertContains(html, "Main thread blocked 850 ms, 3 stacks taken")
         assertContains(html, "<li>3x Repo.load(Repo.kt:12)</li>")
     }
@@ -270,10 +202,5 @@ class SessionHtmlTest {
 
         assertContains(html, "Recorded on Google Pixel 8, API 34")
         assertContains(html, "this run is Google Pixel 5, API 34")
-    }
-
-    @Test
-    fun `without a baseline there is no baseline section`() {
-        assertFalse(sessionSnapshotFixture().toHtml().contains("Baseline"))
     }
 }

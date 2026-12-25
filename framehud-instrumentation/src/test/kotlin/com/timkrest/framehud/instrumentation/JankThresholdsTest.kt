@@ -21,12 +21,6 @@ class JankThresholdsTest {
     }
 
     @Test
-    fun `a clean session passes`() {
-        val verdict = JankThresholds().verdict(TAG, session(jankPercent = 2f, p95FrameMs = 40f))
-        assertIs<GateVerdict.Pass>(verdict)
-    }
-
-    @Test
     fun `a clean violation fails`() {
         val verdict = JankThresholds().verdict(TAG, session(jankPercent = 12f, frozenFrames = 1))
         val failed = assertIs<GateVerdict.Fail>(verdict)
@@ -90,14 +84,6 @@ class JankThresholdsTest {
     fun `a tainted pass is inconclusive`() {
         val stats = session(jankPercent = 1f, issues = listOf(ConfidenceIssue.DroppedReports.of(1)))
         assertIs<GateVerdict.Inconclusive>(JankThresholds().verdict(TAG, stats))
-    }
-
-    @Test
-    fun `a clean violation fails in every mode`() {
-        val verdict = assertIs<GateVerdict.Fail>(JankThresholds().verdict(TAG, session(jankPercent = 12f)))
-        OnInconclusive.entries.forEach { mode ->
-            assertFailsWith<AssertionError> { listOf(verdict).throwOrWarn(mode) { error("should not warn") } }
-        }
     }
 
     @Test

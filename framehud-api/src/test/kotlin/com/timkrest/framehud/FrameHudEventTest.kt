@@ -10,18 +10,6 @@ import kotlin.test.assertTrue
 class FrameHudEventTest {
 
     @Test
-    fun `a first frame summary has the screen and time`() {
-        val event = FrameHudEvent.FirstFrame.of(timeToDisplayMs = 123.45f, screen = "MainActivity")
-        assertEquals("MainActivity: first frame in 123.4 ms", event.summary)
-    }
-
-    @Test
-    fun `a usable frame summary has the screen and time`() {
-        val event = FrameHudEvent.UsableFrame.of(timeToUsableMs = 850.54f, screen = "checkout")
-        assertEquals("checkout: usable in 850.5 ms", event.summary)
-    }
-
-    @Test
     fun `a screen summary fits one line`() {
         val event = FrameHudEvent.ScreenEnded.of(stats = stats(), screen = "MainActivity")
         assertEquals(

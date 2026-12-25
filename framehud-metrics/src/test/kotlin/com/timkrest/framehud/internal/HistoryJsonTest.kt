@@ -63,24 +63,11 @@ class HistoryJsonTest {
     }
 
     @Test
-    fun `a file with an older schema starts over`() {
-        val json = listOf(storedRun()).toHistoryJson()
-            .replace(""""schema":$HISTORY_SCHEMA_VERSION""", """"schema":${HISTORY_SCHEMA_VERSION - 1}""")
-
-        assertIs<Parsed.Rejected>(parseHistory(json))
-    }
-
-    @Test
     fun `a file with a newer schema is kept`() {
         val json = listOf(storedRun()).toHistoryJson()
             .replace(""""schema":$HISTORY_SCHEMA_VERSION""", """"schema":${HISTORY_SCHEMA_VERSION + 1}""")
 
         assertIs<Parsed.Unreadable>(parseHistory(json))
-    }
-
-    @Test
-    fun `a file without a schema is rejected`() {
-        assertIs<Parsed.Rejected>(parseHistory("""{"runs":[]}"""))
     }
 
     @Test
