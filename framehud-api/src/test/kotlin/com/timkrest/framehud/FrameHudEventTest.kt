@@ -40,7 +40,7 @@ class FrameHudEventTest {
     @Test
     fun `a jank burst summary has the diagnosis`() {
         val event = FrameHudEvent.JankBurst.of(diagnosis = diagnosis(), screen = "Feed", mark = null)
-        assertEquals("Feed: jank 25.0%, worst 42.0 ms of 16.7 ms — cpu bound, 19.3 ms per frame", event.summary)
+        assertEquals("Feed: jank 25.0%, worst 42.0 ms of 16.7 ms — cpu bound, 19.3 ms per late frame", event.summary)
     }
 
     @Test

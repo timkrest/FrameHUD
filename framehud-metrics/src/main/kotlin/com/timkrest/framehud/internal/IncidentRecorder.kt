@@ -32,16 +32,14 @@ internal class IncidentRecorder(
 
     fun addFrame(
         durationsMs: FloatArray,
-        overrunMs: Float,
-        refreshRateHz: Float,
         frameBudgetMs: Float,
+        judgingDisplayRateHz: Float,
         endNs: Long,
     ) {
         frames.add(
             durationsMs = durationsMs,
-            overrunMs = overrunMs,
-            refreshRateHz = refreshRateHz,
             frameBudgetMs = frameBudgetMs,
+            judgingDisplayRateHz = judgingDisplayRateHz,
             endNs = endNs,
             droppedReports = droppedReportsBeforeNextFrame,
         )

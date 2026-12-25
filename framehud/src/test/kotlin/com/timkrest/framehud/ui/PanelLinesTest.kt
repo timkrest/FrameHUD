@@ -3,12 +3,14 @@
 package com.timkrest.framehud.ui
 
 import com.timkrest.framehud.CounterReading
+import com.timkrest.framehud.FrameHistory
 import com.timkrest.framehud.FramePhases
 import com.timkrest.framehud.FrameWindowStats
 import com.timkrest.framehud.IntervalStats
 import com.timkrest.framehud.MemoryStats
 import com.timkrest.framehud.MetricValue
 import com.timkrest.framehud.PerformanceMetrics
+import com.timkrest.framehud.PhaseAverages
 import com.timkrest.framehud.ProcessStats
 import com.timkrest.framehud.ThermalLevel
 import com.timkrest.framehud.ThermalStats
@@ -128,6 +130,41 @@ class PanelLinesTest {
     }
 
     @Test
+    fun `the total is judged by the budgets its frames had`() {
+        val metrics = PerformanceMetrics.of(
+            phases = FramePhases.of(total = MetricValue.of(averageMs = 10f)),
+            window = FrameWindowStats.of(
+                frameBudgetMs = 8.3f,
+                frames = FrameHistory.of(
+                    totalsMs = floatArrayOf(11f, 11f, 8f),
+                    budgetsMs = floatArrayOf(16.7f, 16.7f, 8.3f),
+                ),
+            ),
+        )
+
+        assertEquals(TextGood, buildPanelLines(readings(metrics)).colorOf(LABEL_TOTAL))
+    }
+
+    @Test
+    fun `the blamed row keeps the average of all frames`() {
+        val metrics = PerformanceMetrics.of(
+            phases = FramePhases.of(
+                unknownDelay = MetricValue.of(averageMs = 2f),
+                layout = MetricValue.of(averageMs = 5.7f),
+            ),
+            window = FrameWindowStats.of(
+                jankPercent = 5f,
+                lateFramePhases = PhaseAverages.of(unknownDelayMs = 40f, layoutMs = 5.7f),
+            ),
+        )
+        val rows = lines(metrics)
+
+        assertTrue(rows.first().endsWith("$LABEL_DELAY 40.0 ms"), rows.first())
+        val marked = rows.single { it.endsWith(ATTENTION_MARKER) }
+        assertTrue(marked.startsWith(LABEL_DELAY) && marked.contains("2.0"), marked)
+    }
+
+    @Test
     fun `on an emulator the render rows are dimmed`() {
         val onDevice = panelLines(isEmulator = false)
         val onEmulator = panelLines(isEmulator = true)
@@ -211,7 +248,11 @@ class PanelLinesTest {
             swapBuffers = MetricValue.of(currentMs = swapMs, averageMs = swapMs),
             gpu = gpuMs?.let { MetricValue.of(currentMs = it, averageMs = it) },
         ),
-        window = FrameWindowStats.of(fps = fps, jankPercent = jankPercent),
+        window = FrameWindowStats.of(
+            fps = fps,
+            jankPercent = jankPercent,
+            lateFramePhases = PhaseAverages.of(layoutMs = layoutMs, swapBuffersMs = swapMs, gpuMs = gpuMs),
+        ),
         session = IntervalStats.of(droppedReports = droppedReports),
     )
 

@@ -11,7 +11,6 @@ import com.timkrest.framehud.IntervalStats
 import com.timkrest.framehud.MainThreadBlock
 import com.timkrest.framehud.MetricDelta
 import com.timkrest.framehud.PhaseAverages
-import java.util.Locale
 
 internal fun SessionSnapshot.toHtml(): String = buildString {
     append("<!doctype html>\n<html lang=\"en\">\n<head>\n")
@@ -146,19 +145,19 @@ private fun HtmlScope.phases(snapshot: SessionSnapshot) = with(snapshot) {
         meta("Session ${session.phases.boundBy()}, screen ${screen.phases.boundBy()}.")
         table {
             headings("", "Session", "Screen", "Peak since reset")
-            phaseRow(snapshot, FramePhase.UNKNOWN_DELAY.label(), phases.unknownDelay.peakMs) { it.unknownDelay }
-            phaseRow(snapshot, FramePhase.INPUT.label(), phases.input.peakMs) { it.input }
-            phaseRow(snapshot, FramePhase.ANIMATION.label(), phases.animation.peakMs) { it.animation }
-            phaseRow(snapshot, FramePhase.LAYOUT.label(), phases.layout.peakMs) { it.layout }
-            phaseRow(snapshot, FramePhase.DRAW.label(), phases.draw.peakMs) { it.draw }
-            phaseRow(snapshot, "UI thread", peakMs = null) { it.cpu }
-            phaseRow(snapshot, FramePhase.SYNC.label(), phases.sync.peakMs) { it.sync }
-            phaseRow(snapshot, FramePhase.COMMAND_ISSUE.label(), phases.commandIssue.peakMs) { it.commandIssue }
-            phaseRow(snapshot, FramePhase.SWAP_BUFFERS.label(), phases.swapBuffers.peakMs) { it.swapBuffers }
-            phaseRow(snapshot, "Render thread", peakMs = null) { it.render }
-            if (session.phases.gpu != null) phaseRow(snapshot, FramePhase.GPU.label(), phases.gpu?.peakMs) { it.gpu }
-            phaseRow(snapshot, "Unattributed", peakMs = null) { it.unattributed }
-            phaseRow(snapshot, FramePhase.TOTAL.label(), phases.total.peakMs) { it.total }
+            phaseRow(snapshot, FramePhase.UNKNOWN_DELAY.label(), phases.unknownDelay.peakMs) { it.unknownDelayMs }
+            phaseRow(snapshot, FramePhase.INPUT.label(), phases.input.peakMs) { it.inputMs }
+            phaseRow(snapshot, FramePhase.ANIMATION.label(), phases.animation.peakMs) { it.animationMs }
+            phaseRow(snapshot, FramePhase.LAYOUT.label(), phases.layout.peakMs) { it.layoutMs }
+            phaseRow(snapshot, FramePhase.DRAW.label(), phases.draw.peakMs) { it.drawMs }
+            phaseRow(snapshot, "UI thread", peakMs = null) { it.cpuMs }
+            phaseRow(snapshot, FramePhase.SYNC.label(), phases.sync.peakMs) { it.syncMs }
+            phaseRow(snapshot, FramePhase.COMMAND_ISSUE.label(), phases.commandIssue.peakMs) { it.commandIssueMs }
+            phaseRow(snapshot, FramePhase.SWAP_BUFFERS.label(), phases.swapBuffers.peakMs) { it.swapBuffersMs }
+            phaseRow(snapshot, "Render thread", peakMs = null) { it.renderMs }
+            if (session.phases.gpuMs != null) phaseRow(snapshot, FramePhase.GPU.label(), phases.gpu?.peakMs) { it.gpuMs }
+            phaseRow(snapshot, "Unattributed", peakMs = null) { it.unattributedMs }
+            phaseRow(snapshot, FramePhase.TOTAL.label(), phases.total.peakMs) { it.totalMs }
         }
     }
 }
@@ -226,7 +225,7 @@ private fun formatChange(delta: MetricDelta): String {
 }
 
 private fun PhaseAverages.boundBy(): String =
-    "${bottleneckStage.name.lowercase(Locale.US)} bound at ${formatMs(bottleneck)} per frame"
+    "${bottleneckStage.lowercaseName()} bound at ${formatMs(bottleneckMs)} per frame"
 
 private fun HtmlScope.frameWindow(snapshot: SessionSnapshot) = with(snapshot) {
     section("Frame window") {
@@ -283,7 +282,7 @@ private fun incidentDetails(worst: IncidentWindow): String {
         "heap ${worst.memory.usedHeapMb} MB",
         worst.process.cpuPercent?.let { "cpu ${formatPercent(it)}" },
         worst.process.pssMb?.let { "pss $it MB" },
-        worst.thermal.level.takeIf { it.isThrottling }?.let { "thermal ${it.name.lowercase(Locale.US)}" },
+        worst.thermal.level.takeIf { it.isThrottling }?.let { "thermal ${it.lowercaseName()}" },
     ).plus(worst.counters.map { "${it.name} ${it.value}" }).joinToString(INCIDENT_DETAIL_SEPARATOR)
 }
 
@@ -326,7 +325,7 @@ private fun HtmlScope.environment(snapshot: SessionSnapshot) = with(snapshot) {
             row("Native heap", "${memory.nativeHeapMb} MB, peak ${memory.peakNativeHeapMb} MB")
             row("GC since reset", "${memory.gcCount} runs, ${memory.gcTimeMs} ms")
             val headroom = thermal.headroom?.let { ", headroom ${formatFloat(it)}" }.orEmpty()
-            row("Thermal", thermal.level.name.lowercase(Locale.US) + headroom)
+            row("Thermal", thermal.level.lowercaseName() + headroom)
             process.cpuPercent?.let { row("Process CPU", peaked(formatPercent(it), formatPercent(process.peakCpuPercent))) }
             process.pssMb?.let { row("PSS", peaked("$it MB", process.peakPssMb?.let { peak -> "$peak MB" })) }
             process.threads?.let { row("Threads", peaked("$it", process.peakThreads?.toString())) }

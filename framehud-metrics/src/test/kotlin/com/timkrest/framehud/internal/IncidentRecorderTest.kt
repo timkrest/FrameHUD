@@ -208,9 +208,8 @@ class IncidentRecorderTest {
         clock.elapsedMs += FRAME_BUDGET_MS.toLong()
         recorder.addFrame(
             durationsMs = phaseDurationsMs(totalMs = totalMs),
-            overrunMs = totalMs - FRAME_BUDGET_MS,
-            refreshRateHz = 60f,
             frameBudgetMs = FRAME_BUDGET_MS,
+            judgingDisplayRateHz = 60f,
             endNs = clock.nanos,
         )
     }

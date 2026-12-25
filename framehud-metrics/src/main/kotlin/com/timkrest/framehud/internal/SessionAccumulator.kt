@@ -27,7 +27,7 @@ internal class SessionAccumulator(private val clock: MetricsClock, isEmulator: B
     private var currentJankStreak = 0
     private var maxJankStreak = 0
 
-    fun addFrame(durationsMs: FloatArray, overrunMs: Float, refreshRateHz: Float, frameBudgetMs: Float) {
+    fun addFrame(durationsMs: FloatArray, frameBudgetMs: Float, judgingDisplayRateHz: Float) {
         framesPerBudgetMs.getOrPut(frameBudgetMs.roundToInt()) { BudgetFrames() }.add(frameBudgetMs)
         val totalMs = durationsMs[FramePhase.TOTAL.ordinal]
         totals.add(totalMs)
@@ -35,6 +35,7 @@ internal class SessionAccumulator(private val clock: MetricsClock, isEmulator: B
             phaseSumsMs[ordinal] += durationsMs[ordinal]
         }
         if (durationsMs[FramePhase.GPU.ordinal] > 0f) hasReportedGpuDuration = true
+        val overrunMs = totalMs - frameBudgetMs
         if (overrunMs > 0f) {
             jankyFrames++
             lostTimeSumMs += overrunMs
@@ -44,7 +45,7 @@ internal class SessionAccumulator(private val clock: MetricsClock, isEmulator: B
             currentJankStreak = 0
         }
         if (totalMs > IntervalStats.FROZEN_FRAME_MS) frozenFrames++
-        confidence.addRefreshRate(refreshRateHz)
+        if (judgingDisplayRateHz != NOT_JUDGED_BY_DISPLAY_HZ) confidence.addRefreshRate(judgingDisplayRateHz)
     }
 
     fun addDroppedReports(count: Int) {

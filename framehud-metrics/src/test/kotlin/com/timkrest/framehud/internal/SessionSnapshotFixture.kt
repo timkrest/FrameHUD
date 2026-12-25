@@ -121,5 +121,5 @@ internal fun comparisonFixture(): BaselineComparison = Baseline(
 private fun runStats(p95FrameMs: Float, layoutMs: Float) = IntervalStats.of(
     frames = 300,
     p95FrameMs = p95FrameMs,
-    phases = PhaseAverages.of(layout = layoutMs),
+    phases = PhaseAverages.of(layoutMs = layoutMs),
 )

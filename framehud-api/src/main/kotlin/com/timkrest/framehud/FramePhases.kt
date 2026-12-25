@@ -23,15 +23,10 @@ public data class FramePhases private constructor(
 
     public val render: MetricValue = sync + commandIssue + swapBuffers
 
-    public val unattributed: MetricValue = total - unknownDelay - cpu - render
+    public val unattributed: MetricValue =
+        total - unknownDelay - cpu - sync - commandIssue - longerOf(swapBuffers, gpu ?: MetricValue.ZERO)
 
-    private val gpuAverage: Float = gpu?.averageMs ?: 0f
-
-    public val bottleneckStage: PipelineStage = when {
-        cpu.averageMs >= render.averageMs && cpu.averageMs >= gpuAverage -> PipelineStage.CPU
-        render.averageMs >= gpuAverage -> PipelineStage.RENDER
-        else -> PipelineStage.GPU
-    }
+    public val bottleneckStage: PipelineStage = PhaseAverages.of { phase -> get(phase)?.averageMs }.bottleneckStage
 
     public val bottleneck: MetricValue = when (bottleneckStage) {
         PipelineStage.CPU -> cpu
@@ -84,8 +79,8 @@ public data class FramePhases private constructor(
     }
 }
 
-public enum class PipelineStage {
-    CPU,
-    RENDER,
-    GPU,
+public enum class PipelineStage(public val phases: List<FramePhase>) {
+    CPU(listOf(FramePhase.INPUT, FramePhase.ANIMATION, FramePhase.LAYOUT, FramePhase.DRAW)),
+    RENDER(listOf(FramePhase.SYNC, FramePhase.COMMAND_ISSUE, FramePhase.SWAP_BUFFERS)),
+    GPU(listOf(FramePhase.GPU)),
 }

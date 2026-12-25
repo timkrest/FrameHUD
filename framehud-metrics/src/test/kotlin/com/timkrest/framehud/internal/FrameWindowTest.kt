@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.timkrest.framehud.internal
 
+import com.timkrest.framehud.PhaseAverages
 import org.junit.Test
 import kotlin.test.assertEquals
 
@@ -9,8 +10,8 @@ class FrameWindowTest {
 
     private val window = FrameWindow(size = 8)
 
-    private fun addFrame(totalMs: Float, overrunMs: Float = -1f, frameEndNs: Long = 0L) {
-        window.add(durationsMs = phaseDurationsMs(totalMs), overrunMs = overrunMs, frameEndNs = frameEndNs)
+    private fun addFrame(totalMs: Float, frameBudgetMs: Float = BUDGET_MS, frameEndNs: Long = 0L) {
+        window.add(durationsMs = phaseDurationsMs(totalMs), frameBudgetMs = frameBudgetMs, frameEndNs = frameEndNs)
     }
 
     @Test
@@ -33,27 +34,53 @@ class FrameWindowTest {
 
     @Test
     fun `history keeps each frame with its budget`() {
-        addFrame(totalMs = 1f, overrunMs = -5f)
-        addFrame(totalMs = 2f, overrunMs = -4f)
-        addFrame(totalMs = 20f, overrunMs = 3f)
+        addFrame(totalMs = 1f, frameBudgetMs = 16.6f)
+        addFrame(totalMs = 2f, frameBudgetMs = 8.3f)
+        addFrame(totalMs = 20f, frameBudgetMs = 11.1f)
         val history = window.history()
         assertEquals(listOf(1f, 2f, 20f), List(history.size, history::totalMsAt))
-        assertEquals(listOf(6f, 6f, 17f), List(history.size, history::budgetMsAt))
+        assertEquals(listOf(16.6f, 8.3f, 11.1f), List(history.size, history::budgetMsAt))
     }
 
     @Test
     fun `jank percent covers only the current window`() {
-        repeat(4) { addFrame(totalMs = 10f, overrunMs = -1f) }
-        repeat(4) { addFrame(totalMs = 20f, overrunMs = 1f) }
+        repeat(4) { addFrame(totalMs = 10f) }
+        repeat(4) { addFrame(totalMs = 20f) }
         assertEquals(50f, window.jankPercent(), TOLERANCE)
 
-        repeat(4) { addFrame(totalMs = 20f, overrunMs = 1f) }
+        repeat(4) { addFrame(totalMs = 20f) }
         assertEquals(100f, window.jankPercent(), TOLERANCE)
     }
 
     @Test
+    fun `late frames are averaged apart from the rest`() {
+        repeat(6) { window.add(phaseDurationsMs(totalMs = 6f, layoutMs = 5f), BUDGET_MS, frameEndNs = 0L) }
+        listOf(30f, 50f).forEach { delayMs ->
+            window.add(
+                durationsMs = phaseDurationsMs(totalMs = delayMs + 6f, layoutMs = 3f, unknownDelayMs = delayMs),
+                frameBudgetMs = BUDGET_MS,
+                frameEndNs = 0L,
+            )
+        }
+
+        assertEquals(2, window.lateFrames())
+        assertEquals(
+            PhaseAverages.of(unknownDelayMs = 40f, layoutMs = 3f, totalMs = 46f),
+            window.lateFramePhases(hasGpuDuration = false),
+        )
+    }
+
+    @Test
+    fun `a frame that leaves the window no longer counts as late`() {
+        addFrame(totalMs = 40f)
+        repeat(8) { addFrame(totalMs = 10f) }
+
+        assertEquals(PhaseAverages.EMPTY, window.lateFramePhases(hasGpuDuration = true))
+    }
+
+    @Test
     fun `clear drops all frames`() {
-        addFrame(totalMs = 10f, overrunMs = 1f, frameEndNs = 1L)
+        addFrame(totalMs = 20f, frameEndNs = 1L)
         window.clear()
         assertEquals(0f, window.jankPercent(), TOLERANCE)
         assertEquals(0, window.fps(nowNs = 1L))
@@ -61,6 +88,7 @@ class FrameWindowTest {
     }
 
     private companion object {
+        const val BUDGET_MS = 16f
         const val TOLERANCE = 0.0001f
     }
 }

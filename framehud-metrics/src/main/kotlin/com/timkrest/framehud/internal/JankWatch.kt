@@ -19,7 +19,7 @@ internal class JankWatch(
     private val tracer: FrameHudTracer,
 ) {
 
-    private val diagnosisReadings = FreezableReading(JankDiagnosis.HEALTHY)
+    private val diagnosisReadings = FreezableReading(JankDiagnosis.NOT_MEASURED)
 
     @get:AnyThread
     val diagnosis: StateFlow<JankDiagnosis> = diagnosisReadings.published
@@ -55,14 +55,13 @@ internal class JankWatch(
     }
 
     private fun isJankBurst(window: FrameWindowStats): Boolean {
-        val lateFrames = window.jankPercent * window.frames.size
-        val jankPercentOfFullWindow = lateFrames / config().metricsSampleWindowFrames
+        val jankPercentOfFullWindow = window.lateFrames * PERCENT / config().metricsSampleWindowFrames
         return JankSeverity.of(jankPercentOfFullWindow) != JankSeverity.NONE
     }
 
     fun onScreenEnded() {
         eventDispatcher.endBurst()
-        diagnosisReadings.update(JankDiagnosis.HEALTHY)
+        diagnosisReadings.update(JankDiagnosis.NOT_MEASURED)
         tracer.jankBurstChanged(false)
     }
 
@@ -73,6 +72,6 @@ internal class JankWatch(
 
     fun reset() {
         flightRecorder.reset()
-        diagnosisReadings.reset(JankDiagnosis.HEALTHY)
+        diagnosisReadings.reset(JankDiagnosis.NOT_MEASURED)
     }
 }

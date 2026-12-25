@@ -92,7 +92,6 @@ internal class FrameMetricsCollector(
             aggregator.addFrame(
                 screen = screen,
                 durationsMs = scratchDurationsMs,
-                totalDurationNs = frameMetrics.getMetric(FrameMetrics.TOTAL_DURATION),
                 deadlineNs = frameDeadlineNs(frameMetrics),
                 frameEndNs = frameEndNs,
                 refreshRateHz = refreshRateHzOf(measured),

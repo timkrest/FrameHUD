@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package com.timkrest.framehud.ui
 
+import com.timkrest.framehud.FramePhase
 import com.timkrest.framehud.IntervalStats
 import com.timkrest.framehud.MetricValue
 import com.timkrest.framehud.PipelineStage
@@ -27,9 +28,8 @@ class PanelFormatterTest {
 
     @Test
     fun `every label fits its column`() {
-        val labels = PipelineStage.entries.flatMap { stage ->
-            stagePhases(stage).map { it.label } + pipeLabel(stage)
-        } + listOf(LABEL_DELAY, LABEL_OTHER, LABEL_TOTAL, LABEL_OVERRUN)
+        val labels = FramePhase.entries.map { it.panelLabel() } + PipelineStage.entries.map(::pipeLabel) +
+            listOf(LABEL_OTHER, LABEL_OVERRUN)
 
         labels.forEach { label ->
             val row = formatMetricLine(label, MetricValue.of(currentMs = 1.2f, averageMs = 3.4f, peakMs = 15.6f))

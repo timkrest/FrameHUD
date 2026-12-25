@@ -7,8 +7,9 @@ Rows read `now avg peak` in milliseconds: the current frame, the average over th
 rows, so they track no peak of their own and stop after `avg`.
 
 The frame budget is `FrameMetrics.DEADLINE` (API 31+, what the system allotted the frame) or
-`1000 / refreshRate`. At 60 Hz that is 16.7 ms. A budget set in `frameBudgetsMs` takes its place.
-Whichever is in force is shown in the header.
+`1000 / refreshRate`. At 60 Hz that is 16.7 ms. A budget set in `frameBudgetsMs` takes its
+place. Whichever is in force for the latest frame is shown in the header, and every frame is judged
+by the budget it had.
 
 On a static screen the numbers stop moving. No frames are being produced, so there is nothing to
 report.
@@ -33,8 +34,9 @@ panel is stuck inside the app window. `▤` switches between the readings and th
 
 ## Header
 
-- **ui N/s**: Choreographer ticks the main thread handled in the last second. Drops below the display
-  rate when the main thread is busy; fluctuates on LTPO displays (60↔120)
+- **ui N/s**: Choreographer ticks the main thread handled in the last second. Drops below the
+  display rate when the main thread is busy, or when the system gives the app fewer vsyncs than the
+  display runs at (see [How to read it](#how-to-read-it))
 - **FPS**: frames actually rendered in the last second. `idle` means no frames at all: a static
   screen, or a frozen main thread
 
@@ -44,10 +46,15 @@ Work on the UI thread, where all your Compose and View code lives.
 
 | Row | What it covers | Grows when |
 | --- | --- | --- |
-| `input` | Touch and key dispatch, including every `onClick`/`onTouch` callback | Handlers do heavy work |
+| `input` | Pointer moves the system batched for this frame: scrolls and drags, `onTouch` for `ACTION_MOVE` | Move handlers do heavy work |
 | `anim` | Choreographer's animation callbacks: running animations (`Animatable`, `animate*AsState`, `Transition`), and in Compose, recomposition | Many animations run at once, recomposition reaches too far |
 | `layout` | Measure and layout the View hierarchy asked for | Deep View hierarchies, `requestLayout` on every frame |
 | `draw` | Recording draw commands into the display list (`Canvas.draw*`, text, backgrounds), and in Compose, measuring and placing what changed | Many elements on screen, intrinsic measurements |
+
+Only moves wait for the frame. A finger going down or up is dispatched as soon as it arrives, and a
+View posts `onClick` as a message of its own, so a heavy click handler never shows up in `input`. It
+runs between frames: when it holds the main thread past the next vsync, that frame reports it as
+`delay`, and when no frame is due, no row reports it.
 
 ### Compose and the CPU rows
 
@@ -71,21 +78,26 @@ The Android thread that takes the display list from the UI thread and turns it i
 | Row | What it covers | Grows when |
 | --- | --- | --- |
 | `sync` | Syncing the display list, plus uploading bitmaps as GPU textures | Images are large or newly decoded |
-| `command` | Translating draw commands into OpenGL/Vulkan calls | Hierarchies and layers get complex |
-| `swap` | Waiting for the GPU to finish the previous frame, then presenting this one (`eglSwapBuffers`) | The GPU is saturated |
+| `command` | Getting a buffer to draw into, then issuing the OpenGL/Vulkan calls | Hierarchies and layers get complex, or every buffer is still taken by the GPU or the display and the thread waits for one |
+| `swap` | Handing the finished buffer over to the system compositor (`eglSwapBuffers`, or queueing it under Vulkan) | The driver holds the call back, usually because the GPU is saturated |
 
 ## GPU
 
-`gpu` is the time the GPU spends rasterizing the frame: shaders, textures, layer blending. Needs API 31+
-and a driver that reports it. The row reads `n/a` until real timings arrive, which some drivers never
-send.
+`gpu` is the time from handing the frame to the GPU until the GPU is done with it: shaders,
+textures, layer blending. It is wall time, so it also holds the wait in the queue behind earlier
+work, the previous frame or another app included. It runs alongside `swap`, so the two overlap.
+Needs API 31+ and a driver that reports it. The row reads `n/a` until real timings arrive, which
+some drivers never send.
 
 ## Everything else
 
 - `delay`: from the vsync signal to the frame actually starting. Grows when the main thread is busy
-  with something else: a heavy callback, IO, or the previous frame still running
-- `other`: the remainder of TOTAL not attributed to a phase. Normally near zero
-- `TOTAL`: the full frame, vsync to completion. Should stay within budget
+  with something else: a heavy callback, a click handler, IO, or the previous frame still running
+- `other`: TOTAL minus `delay`, the CPU rows, `sync`, `command` and the longer of `swap` and `gpu`,
+  which overlap. Mostly the UI thread's finished frame waiting for the render thread to take it.
+  Normally near zero
+- `TOTAL`: the full frame, from vsync until the GPU is done on API 31+, until the buffer is handed
+  over below that. Should stay within budget
 - `over`: TOTAL minus budget, the overrun. Negative means headroom
 - `pipe:cpu|rt|gpu`: the stage with the highest average and its timings. The stages run in parallel,
   so under sustained load the frame rate is bound by this stage, not by TOTAL
@@ -107,8 +119,8 @@ send.
   navigate back and forth means a leak
 - **gc**: collections and total GC time since the last reset, counting only while a screen was on
   top. Rising in step with jank means memory pressure is costing you frames
-- **therm**: `PowerManager` throttling status and headroom, where 1.0 is the throttling threshold
-  and higher means already throttled. Hidden until the platform reports it
+- **therm**: `PowerManager` throttling status and headroom, where 1.0 is the threshold of `SEVERE`
+  throttling. Lighter throttling starts below 1.0. Hidden until the platform reports it
 - **cpu** and **pss**: this process's CPU time as a share of one core, so two busy cores read 200%,
   and its proportional set size, both with peaks since the last reset. Sampled every few seconds on
   a thread of its own, and each is hidden on a device that does not report it
@@ -129,16 +141,23 @@ sets none on its own.
 The line under the header:
 
 - `✓ ok`: jank below 5%
-- `⚠ <phase> N ms`: the phase with the highest average, `delay` included; the same phase is marked
-  `◀` in the list. Yellow at 5–20% jank, red at 20% or more. In the one-line view it shows as a `⚠<phase>` badge
+- `⚠ <phase> N ms`: the phase to blame and its average over the late frames of the window. The rows
+  below average all frames, so a phase that ruins one frame in twenty reads far lower there. The
+  same phase is marked `◀` in the list. Yellow at 5–20% jank, red at 20% or more. In the one-line
+  view it shows as a `⚠<phase>` badge
+
+Only the late frames choose the phase. When they waited to start longer than their slowest stage took,
+it is `delay`. Otherwise it is the longest phase of that stage, where the stages are the CPU, RENDER
+and GPU sections. `JankDiagnosis` picks between the delay and the stages by the same rule, after it
+has ruled out thermal throttling, GC and a main thread that misses vsyncs.
 
 ## Colors
 
 Metric rows: green means TOTAL is within budget, grey is normal, red means the window average is
-above budget.
+above the average budget of the same frames.
 
 FPS against the display refresh rate: green at 95% of target or better, grey at 75% or better, red
-below that.
+below that. Red alone is not a problem on an adaptive display, see below.
 
 Jank: below 5% is fine, 5–20% stutters, 20% and up is bad.
 
@@ -146,7 +165,9 @@ Jank: below 5% is fine, 5–20% stutters, 20% and up is bad.
 
 The current value jumps around; that is fine. Read the average.
 
-1. **FPS against the refresh rate**: matching means smooth
+1. **FPS against the refresh rate**: matching means smooth. Lower is not always bad: the system can
+   render an app below the display rate, and on an adaptive display most Views ask for about 60, so
+   60 FPS at 120 Hz with jank near zero is normal
 2. **TOTAL average**: below budget is good
 3. **jank**: the share of frames that missed the deadline
 4. **p95**: sustained drops
@@ -158,22 +179,22 @@ The current value jumps around; that is fine. Read the average.
 1. Open the screen
 2. Reset (`×`)
 3. Exercise it for 5–10 seconds: scroll, navigate, animate
-4. Read FPS against the refresh rate, TOTAL average, jank and p95
+4. Read jank, p95, TOTAL average, and FPS with the display rate in mind
 5. If it looks bad, the verdict and `pipe` point at the culprit
 
 ## When something is red
 
 | Row | What to do |
 | --- | --- |
-| `input` | Heavy work in touch/click handlers. Move it off the callback |
+| `input` | Heavy work in scroll, drag or `onTouch` handlers. Move it off the callback |
 | `anim` | Too many concurrent animations, or recomposition. Drop the redundant animations; read fast-changing state in a lambda (`Modifier.offset { }`, `drawBehind`) so composition skips it, `derivedStateOf`, `key` and `contentType` in lazy lists |
 | `layout` | The View hierarchy is remeasured. Flatten it, find what calls `requestLayout` every frame |
 | `draw` | Too many elements on screen, or measuring them is expensive. Remove what is not needed, avoid intrinsic measurements in list rows |
 | `sync` | Heavy images. Check bitmap dimensions, resize in your image loader |
-| `command` | Too many draw commands. Too many layers, too deep a hierarchy |
-| `swap` | The GPU did not free up in time to present. Usually a symptom of heavy `gpu` |
+| `command` | Too many draw commands, layers, too deep a hierarchy. With a high `gpu` it is the wait for a free buffer: start with `gpu` |
+| `swap` | The driver held the finished frame back. Usually a symptom of heavy `gpu` |
 | `gpu` | GPU saturated. Overdraw, blur, shadows, alpha layers, large textures |
-| `delay` | Main thread blocked. IO or network on the wrong thread |
+| `delay` | Main thread blocked before the frame. A heavy `onClick`, IO or network on the wrong thread |
 | `max` > 100 ms with healthy p95 | A one-off hitch. Ignore it |
 | `frz` above zero | The UI visibly froze. Look for long work on the main thread |
 | `gc` rising with jank | Allocations in a hot path (composition, scrolling). Profile allocations |
@@ -205,5 +226,5 @@ What survives is everything the app itself is responsible for: `input`, `anim`, 
 `delay`, TOTAL, jank and the session aggregates. Those are the numbers a jank gate reads, which is
 why the gate is worth running on CI even though the rendering is not a device's.
 
-Expect a large `other`: an emulator leaves more of the frame outside the phases the platform reports,
-so the verdict often lands on that remainder rather than on a stage.
+`other` can be large on an emulator, which leaves more of the frame outside the phases the platform
+reports. The verdict does not name it.

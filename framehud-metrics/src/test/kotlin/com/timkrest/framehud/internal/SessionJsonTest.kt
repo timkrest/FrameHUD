@@ -36,7 +36,7 @@ class SessionJsonTest {
             """"jankPercent":0.0,"lostTimeMs":0.0,"frozenFrames":0,"maxJankStreak":0,"droppedReports":0,""" +
             """"phases":{$averages},"confidence":{"suspect":false,"issues":[]}"""
         val zeroPhase = """{"averageMs":0.0,"peakSinceResetMs":null}"""
-        val expected = """{"schema":8,""" +
+        val expected = """{"schema":9,""" +
             """"generatedAt":"2023-11-14T22:13:20.000Z","generatedAtMs":1700000000000,""" +
             """"frameHudVersion":"1.2.3",""" +
             """"app":{"packageName":"com.example.app","versionName":"9.9","versionCode":42},""" +
@@ -46,7 +46,7 @@ class SessionJsonTest {
             """"session":{$stats},""" +
             """"screen":{"name":null,$stats},""" +
             """"intervals":[],"baseline":null,""" +
-            """"window":{"fps":0,"jankPercent":0.0,"p95FrameMs":0.0,"worstFrameMs":0.0,""" +
+            """"window":{"fps":0,"lateFrames":0,"jankPercent":0.0,"p95FrameMs":0.0,"worstFrameMs":0.0,""" +
             """"frameBudgetMs":16.6,""" +
             """"phases":{"bottleneckStage":"CPU","unknownDelay":$zeroPhase,"input":$zeroPhase,""" +
             """"animation":$zeroPhase,"layout":$zeroPhase,"draw":$zeroPhase,"sync":$zeroPhase,""" +

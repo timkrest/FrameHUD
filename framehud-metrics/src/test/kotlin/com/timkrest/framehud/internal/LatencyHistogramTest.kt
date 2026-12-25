@@ -13,30 +13,41 @@ class LatencyHistogramTest {
     }
 
     @Test
-    fun `a percentile is the upper bound of its bucket`() {
-        val histogram = LatencyHistogram()
-        repeat(99) { histogram.add(10f) }
-        histogram.add(100f)
-        assertEquals(10.25f, histogram.percentile(50f), TOLERANCE)
+    fun `equal frames report their own time`() {
+        listOf(16.55f, 8.31f, 97.3f, OUTSIDE_HISTOGRAM_RANGE_MS).forEach { frameMs ->
+            val histogram = LatencyHistogram()
+            repeat(300) { histogram.add(frameMs) }
+
+            assertEquals(frameMs, histogram.percentile(50f))
+            assertEquals(frameMs, histogram.percentile(95f))
+            assertEquals(frameMs, histogram.percentile(99f))
+        }
     }
 
     @Test
-    fun `a percentile is never above the max`() {
+    fun `frames that share a bucket report their mean`() {
+        val histogram = LatencyHistogram()
+        listOf(16.52f, 16.54f, 16.62f).forEach(histogram::add)
+        assertEquals(16.56f, histogram.percentile(95f), TOLERANCE)
+    }
+
+    @Test
+    fun `a higher percentile is never shorter`() {
+        val histogram = LatencyHistogram()
+        (1..2_000).forEach { histogram.add(it * 0.37f) }
+
+        val percentiles = (1..100).map { histogram.percentile(it.toFloat()) }
+
+        assertEquals(percentiles.sorted(), percentiles)
+    }
+
+    @Test
+    fun `the slowest frame decides only the percentiles it reaches`() {
         val histogram = LatencyHistogram()
         repeat(99) { histogram.add(10f) }
         histogram.add(100f)
+        assertEquals(10f, histogram.percentile(99f), TOLERANCE)
         assertEquals(100f, histogram.percentile(100f), TOLERANCE)
-    }
-
-    @Test
-    fun `a value past the last bucket still counts`() {
-        val histogram = LatencyHistogram()
-        repeat(9) { histogram.add(10f) }
-        histogram.add(OUTSIDE_HISTOGRAM_RANGE_MS)
-
-        assertEquals(10, histogram.count)
-        assertEquals(10.25f, histogram.percentile(50f), TOLERANCE)
-        assertEquals(OUTSIDE_HISTOGRAM_RANGE_MS, histogram.percentile(100f), TOLERANCE)
     }
 
     @Test

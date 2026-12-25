@@ -4,7 +4,7 @@ package com.timkrest.framehud
 
 import androidx.compose.runtime.Immutable
 import com.timkrest.framehud.internal.formatInvariant
-import java.util.Locale
+import com.timkrest.framehud.internal.lowercaseName
 
 public sealed interface ConfidenceIssue {
 
@@ -27,7 +27,7 @@ public sealed interface ConfidenceIssue {
     public data class ThermalThrottling private constructor(val worstLevel: ThermalLevel) : ConfidenceIssue {
         override val affected: Set<IntervalFigure> get() = ALL_FIGURES
         override val summary: String
-            get() = "thermal throttling reached ${worstLevel.name.lowercase(Locale.US)}"
+            get() = "thermal throttling reached ${worstLevel.lowercaseName()}"
 
         public companion object {
             @InternalFrameHudApi

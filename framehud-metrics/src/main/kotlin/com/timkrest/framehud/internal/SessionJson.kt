@@ -16,7 +16,7 @@ import com.timkrest.framehud.MetricValue
 import com.timkrest.framehud.ProcessStats
 import com.timkrest.framehud.ThermalStats
 
-internal const val EXPORT_SCHEMA_VERSION = 8
+internal const val EXPORT_SCHEMA_VERSION = 9
 
 internal fun SessionSnapshot.toJson(): String = buildJsonObject {
     put("schema", EXPORT_SCHEMA_VERSION)
@@ -62,6 +62,7 @@ internal fun SessionSnapshot.toJson(): String = buildJsonObject {
     putBaseline(baseline)
     putObject("window") {
         put("fps", window.fps)
+        put("lateFrames", window.lateFrames)
         put("jankPercent", window.jankPercent)
         put("p95FrameMs", window.p95FrameMs)
         put("worstFrameMs", window.worstFrameMs)
@@ -79,6 +80,12 @@ internal fun SessionSnapshot.toJson(): String = buildJsonObject {
             putPhase("gpu", phases.gpu)
             putPhase("total", phases.total)
             putPhase("overrun", phases.overrun)
+        }
+        if (window.lateFrames > 0) {
+            putObject("lateFramePhases") {
+                put("culprit", window.lateFramePhases.culprit.name)
+                putPhaseAverages(window.lateFramePhases)
+            }
         }
         putFrames(window.frames)
     }

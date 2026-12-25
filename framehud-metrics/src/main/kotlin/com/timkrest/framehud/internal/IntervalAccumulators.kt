@@ -3,7 +3,6 @@
 package com.timkrest.framehud.internal
 
 import androidx.annotation.WorkerThread
-import com.timkrest.framehud.FramePhase
 import com.timkrest.framehud.IntervalId
 import com.timkrest.framehud.IntervalReport
 import com.timkrest.framehud.IntervalStats
@@ -39,7 +38,7 @@ internal class IntervalAccumulators(
 
     val markName: String? get() = activeMark?.name
 
-    val activeBudgetMs: Float? get() = budgetMsUnder(screenName, markName)
+    val fixedBudgetMs: Float? get() = budgetMsUnder(screenName, markName)
 
     private var latestThermalLevel: ThermalLevel? = null
 
@@ -67,7 +66,7 @@ internal class IntervalAccumulators(
         markTotals.forEachCollecting(action)
     }
 
-    private inline fun forEachOn(fromScreen: String?, action: (SessionAccumulator, budgetMs: Float?) -> Unit) {
+    private inline fun forEachOn(fromScreen: String?, action: (SessionAccumulator, fixedBudgetMs: Float?) -> Unit) {
         action(session, sessionBudgetMs)
         val screenBudgetMs = budgetMsUnder(fromScreen, onMark = null)
         screenTotals.collecting(fromScreen)?.let { action(it, screenBudgetMs) }
@@ -79,20 +78,12 @@ internal class IntervalAccumulators(
         markTotals.collecting(mark.name)?.let { action(it, markBudgetMs) }
     }
 
-    fun addFrame(
-        fromScreen: String?,
-        durationsMs: FloatArray,
-        overrunMs: Float,
-        refreshRateHz: Float,
-        frameBudgetMs: Float,
-    ) {
-        val totalMs = durationsMs[FramePhase.TOTAL.ordinal]
-        forEachOn(fromScreen) { accumulator, budgetMs ->
+    fun addFrame(fromScreen: String?, durationsMs: FloatArray, refreshRateHz: Float, displayBudgetMs: Float) {
+        forEachOn(fromScreen) { accumulator, fixedBudgetMs ->
             accumulator.addFrame(
                 durationsMs = durationsMs,
-                overrunMs = overrunAgainst(budgetMs, totalMs = totalMs, displayOverrunMs = overrunMs),
-                refreshRateHz = refreshRateHz,
-                frameBudgetMs = budgetMs ?: frameBudgetMs,
+                frameBudgetMs = fixedBudgetMs ?: displayBudgetMs,
+                judgingDisplayRateHz = displayRateJudgingHz(fixedBudgetMs, refreshRateHz),
             )
         }
     }

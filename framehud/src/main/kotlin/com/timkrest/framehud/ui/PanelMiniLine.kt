@@ -6,7 +6,7 @@ import com.timkrest.framehud.PerformanceMetrics
 
 internal fun buildMiniLine(metrics: PerformanceMetrics, isEmulator: Boolean = false): List<ColoredText> {
     val window = metrics.window
-    val verdict = panelVerdict(phases = metrics.phases, jankPercent = window.jankPercent, isEmulator = isEmulator)
+    val verdict = panelVerdict(window, isEmulator)
     return listOfNotNull(
         ColoredText(
             text = formatFps(window.fps).padStart(FPS_FIELD_WIDTH),
@@ -15,7 +15,7 @@ internal fun buildMiniLine(metrics: PerformanceMetrics, isEmulator: Boolean = fa
         ColoredText(text = MINI_SEPARATOR + formatJankShort(window.jankPercent), color = jankColor(window.jankPercent)),
         (verdict as? PanelVerdict.Attention)?.let {
             ColoredText(
-                text = MINI_SEPARATOR + formatVerdictShort(it.phaseLabel).padStart(VERDICT_FIELD_WIDTH),
+                text = MINI_SEPARATOR + formatVerdictShort(it.phase.panelLabel()).padStart(VERDICT_FIELD_WIDTH),
                 color = verdictColor(it),
             )
         },

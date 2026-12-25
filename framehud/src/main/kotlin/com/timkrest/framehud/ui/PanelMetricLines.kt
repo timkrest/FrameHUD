@@ -3,7 +3,9 @@
 package com.timkrest.framehud.ui
 
 import com.timkrest.framehud.CounterReading
+import com.timkrest.framehud.FrameWindowStats
 import com.timkrest.framehud.IntervalStats
+import com.timkrest.framehud.MetricValue
 import com.timkrest.framehud.PerformanceMetrics
 import com.timkrest.framehud.PipelineStage
 import com.timkrest.framehud.ThermalLevel
@@ -27,15 +29,11 @@ private class MetricRows(metrics: PerformanceMetrics, private val isEmulator: Bo
 
     private val window = metrics.window
 
-    private val verdict = panelVerdict(
-        phases = phases,
-        jankPercent = window.jankPercent,
-        isEmulator = isEmulator,
-    )
+    private val verdict = panelVerdict(window, isEmulator)
 
     private val rowContext = MetricRowContext(
-        frameBudgetMs = window.frameBudgetMs,
-        attentionLabel = (verdict as? PanelVerdict.Attention)?.phaseLabel,
+        frameBudgetMs = window.averageBudgetMs(),
+        attentionLabel = (verdict as? PanelVerdict.Attention)?.phase?.panelLabel(),
     )
 
     fun stagesTheAppOwns(): List<PanelLine> = verdictAndCpu() + delayRow() + totals() + windowSummary()
@@ -78,12 +76,17 @@ private class MetricRows(metrics: PerformanceMetrics, private val isEmulator: Bo
         listOf(textRow(formatWindowSummary(window), jankColor(window.jankPercent))).separatedFromRowsAbove()
 
     private fun stageRows(stage: PipelineStage, dimmed: Boolean = false): List<PanelLine> =
-        stagePhases(stage).map { phase ->
-            metricRow(phase.label, phase.select(phases), rowContext, dimmed = dimmed)
+        stage.phases.map { phase ->
+            metricRow(phase.panelLabel(), phases[phase] ?: MetricValue.ZERO, rowContext, dimmed = dimmed)
         }
 
     private fun sectionRow(label: String): PanelLine =
         textRow(if (isEmulator) label + LABEL_HOST_SECTION else label, TextHeader)
+}
+
+private fun FrameWindowStats.averageBudgetMs(): Float {
+    if (frames.size == 0) return frameBudgetMs
+    return ((0 until frames.size).sumOf { frames.budgetMsAt(it).toDouble() } / frames.size).toFloat()
 }
 
 private fun sessionRows(readings: PanelReadings): List<PanelLine> =

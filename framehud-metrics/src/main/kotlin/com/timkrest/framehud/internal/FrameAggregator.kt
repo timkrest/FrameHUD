@@ -53,7 +53,7 @@ internal class FrameAggregator(
     private var lastUpdateTime = 0L
     private var display = DisplayInfo.of(
         refreshRateHz = config.fallbackRefreshRateHz,
-        frameBudgetMs = frameBudgetMs(NO_DEADLINE_NS, config.fallbackRefreshRateHz),
+        frameBudgetMs = displayBudgetMs(NO_DEADLINE_NS, config.fallbackRefreshRateHz),
     )
     private var isDrainingToIdle = false
 
@@ -62,37 +62,31 @@ internal class FrameAggregator(
     fun addFrame(
         screen: String?,
         durationsMs: FloatArray,
-        totalDurationNs: Long,
         deadlineNs: Long,
         frameEndNs: Long,
         refreshRateHz: Float,
     ) {
         val frameRefreshRateHz =
             if (refreshRateHz > UNKNOWN_REFRESH_RATE_HZ) refreshRateHz else config.fallbackRefreshRateHz
-        val frameBudgetMs = frameBudgetMs(deadlineNs, frameRefreshRateHz)
-        val totalMs = durationsMs[FramePhase.TOTAL.ordinal]
-        val overrunMs = frameOverrunMs(totalDurationNs, deadlineNs, totalMs, frameBudgetMs)
+        val displayBudgetMs = displayBudgetMs(deadlineNs, frameRefreshRateHz)
 
         accumulators.addFrame(
             fromScreen = screen,
             durationsMs = durationsMs,
-            overrunMs = overrunMs,
             refreshRateHz = frameRefreshRateHz,
-            frameBudgetMs = frameBudgetMs,
+            displayBudgetMs = displayBudgetMs,
         )
         if (!isMeasuredScreen(screen)) return
 
-        display = displayShowing(refreshRateHz = frameRefreshRateHz, frameBudgetMs = frameBudgetMs)
-        val judgedOverrunMs =
-            overrunAgainst(accumulators.activeBudgetMs, totalMs = totalMs, displayOverrunMs = overrunMs)
+        display = displayShowing(refreshRateHz = frameRefreshRateHz, frameBudgetMs = displayBudgetMs)
+        val frameBudgetMs = budgetInForceMs()
         hasReportedGpuDuration = hasReportedGpuDuration || durationsMs[FramePhase.GPU.ordinal] > 0f
-        frameWindow.add(durationsMs = durationsMs, overrunMs = judgedOverrunMs, frameEndNs = frameEndNs)
-        worstFrames.add(totalMs = totalMs, endNs = frameEndNs)
+        frameWindow.add(durationsMs = durationsMs, frameBudgetMs = frameBudgetMs, frameEndNs = frameEndNs)
+        worstFrames.add(totalMs = durationsMs[FramePhase.TOTAL.ordinal], endNs = frameEndNs)
         incidents.addFrame(
             durationsMs = durationsMs,
-            overrunMs = judgedOverrunMs,
-            refreshRateHz = frameRefreshRateHz,
-            frameBudgetMs = budgetInForceMs(),
+            frameBudgetMs = frameBudgetMs,
+            judgingDisplayRateHz = displayRateJudgingHz(accumulators.fixedBudgetMs, frameRefreshRateHz),
             endNs = frameEndNs,
         )
 
@@ -211,10 +205,12 @@ internal class FrameAggregator(
             phases = frameWindow.phases(hasReportedGpuDuration),
             window = FrameWindowStats.of(
                 fps = fps,
+                lateFrames = frameWindow.lateFrames(),
                 jankPercent = frameWindow.jankPercent(),
                 p95FrameMs = frameWindow.totalPercentile(P95),
                 worstFrameMs = frameWindow.worstTotalMs(),
                 frameBudgetMs = judgedBudgetMs,
+                lateFramePhases = frameWindow.lateFramePhases(hasReportedGpuDuration),
                 frames = history,
             ),
             session = accumulators.sessionStats(),
@@ -224,20 +220,9 @@ internal class FrameAggregator(
         if (fps == 0) isDrainingToIdle = false
     }
 
-    private fun budgetInForceMs(): Float = accumulators.activeBudgetMs ?: display.frameBudgetMs
+    private fun budgetInForceMs(): Float = accumulators.fixedBudgetMs ?: display.frameBudgetMs
 
     private fun isMeasuredScreen(screen: String?): Boolean = screen == accumulators.screenName
-
-    private fun frameOverrunMs(
-        totalDurationNs: Long,
-        deadlineNs: Long,
-        totalDurationMs: Float,
-        frameBudgetMs: Float,
-    ): Float = if (deadlineNs > NO_DEADLINE_NS) {
-        (totalDurationNs - deadlineNs) / NS_PER_MS
-    } else {
-        totalDurationMs - frameBudgetMs
-    }
 
     private fun displayShowing(refreshRateHz: Float, frameBudgetMs: Float): DisplayInfo =
         display.takeIf { it.refreshRateHz == refreshRateHz && it.frameBudgetMs == frameBudgetMs }

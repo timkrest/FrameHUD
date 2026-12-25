@@ -5,7 +5,7 @@ package com.timkrest.framehud
 import androidx.annotation.WorkerThread
 import com.timkrest.framehud.internal.MS_PER_SECOND
 import com.timkrest.framehud.internal.formatInvariant
-import java.util.Locale
+import com.timkrest.framehud.internal.lowercaseName
 
 public sealed interface FrameHudEvent {
 
@@ -127,7 +127,7 @@ public sealed interface FrameHudEvent {
         override val context: Map<String, String>,
     ) : FrameHudEvent {
         override val summary: String
-            get() = "${origin()}: thermal status is now ${level.name.lowercase(Locale.US)}"
+            get() = "${origin()}: thermal status is now ${level.lowercaseName()}"
 
         public companion object {
             @InternalFrameHudApi

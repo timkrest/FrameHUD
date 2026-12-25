@@ -222,8 +222,8 @@ class SessionHtmlTest {
     @Test
     fun `phases are shown for the session and the screen`() {
         val html = sessionSnapshotFixture(
-            session = IntervalStats.of(phases = PhaseAverages.of(layout = 9f, total = 12f)),
-            screen = IntervalStats.of(phases = PhaseAverages.of(layout = 4f, total = 6f)),
+            session = IntervalStats.of(phases = PhaseAverages.of(layoutMs = 9f, totalMs = 12f)),
+            screen = IntervalStats.of(phases = PhaseAverages.of(layoutMs = 4f, totalMs = 6f)),
             phases = FramePhases.of(layout = MetricValue.of(averageMs = 9f, peakMs = 21f)),
         ).toHtml()
 

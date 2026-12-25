@@ -3,6 +3,7 @@
 package com.timkrest.framehud
 
 import androidx.compose.runtime.Immutable
+import kotlin.math.max
 
 @Immutable
 @ConsistentCopyVisibility
@@ -29,5 +30,11 @@ internal operator fun MetricValue.plus(other: MetricValue): MetricValue = Metric
 internal operator fun MetricValue.minus(other: MetricValue): MetricValue = MetricValue.of(
     currentMs = (currentMs - other.currentMs).coerceAtLeast(0f),
     averageMs = (averageMs - other.averageMs).coerceAtLeast(0f),
+    peakMs = null,
+)
+
+internal fun longerOf(first: MetricValue, second: MetricValue): MetricValue = MetricValue.of(
+    currentMs = max(first.currentMs, second.currentMs),
+    averageMs = max(first.averageMs, second.averageMs),
     peakMs = null,
 )

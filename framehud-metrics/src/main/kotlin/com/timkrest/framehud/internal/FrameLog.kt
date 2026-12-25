@@ -12,9 +12,8 @@ internal class FrameLog(private val capacity: Int) {
     private val phaseCount = FramePhase.entries.size
 
     private val phaseDurationsMs = FloatArray(capacity * phaseCount)
-    private val overrunsMs = FloatArray(capacity)
-    private val refreshRatesHz = FloatArray(capacity)
     private val frameBudgetsMs = FloatArray(capacity)
+    private val judgingDisplayRatesHz = FloatArray(capacity)
     private val endsNs = LongArray(capacity)
     private val droppedReportsBefore = IntArray(capacity)
 
@@ -27,16 +26,14 @@ internal class FrameLog(private val capacity: Int) {
 
     fun add(
         durationsMs: FloatArray,
-        overrunMs: Float,
-        refreshRateHz: Float,
         frameBudgetMs: Float,
+        judgingDisplayRateHz: Float,
         endNs: Long,
         droppedReports: Int,
     ) {
         durationsMs.copyInto(phaseDurationsMs, destinationOffset = writePos * phaseCount)
-        overrunsMs[writePos] = overrunMs
-        refreshRatesHz[writePos] = refreshRateHz
         frameBudgetsMs[writePos] = frameBudgetMs
+        judgingDisplayRatesHz[writePos] = judgingDisplayRateHz
         endsNs[writePos] = endNs
         droppedReportsBefore[writePos] = droppedReports
         writePos = (writePos + 1) % capacity
@@ -50,17 +47,16 @@ internal class FrameLog(private val capacity: Int) {
             accumulator.addDroppedReports(droppedReportsBefore[slot])
             accumulator.addFrame(
                 durationsMs = replayed,
-                overrunMs = overrunsMs[slot],
-                refreshRateHz = refreshRatesHz[slot],
                 frameBudgetMs = frameBudgetsMs[slot],
+                judgingDisplayRateHz = judgingDisplayRatesHz[slot],
             )
         }
     }
 
-    fun history(): FrameHistory {
-        val totalsMs = FloatArray(size) { phaseDurationsMs[slotOf(it) * phaseCount + FramePhase.TOTAL.ordinal] }
-        return frameHistoryOf(totalsMs, FloatArray(size) { overrunsMs[slotOf(it)] })
-    }
+    fun history(): FrameHistory = FrameHistory.of(
+        totalsMs = FloatArray(size) { phaseDurationsMs[slotOf(it) * phaseCount + FramePhase.TOTAL.ordinal] },
+        budgetsMs = FloatArray(size) { frameBudgetsMs[slotOf(it)] },
+    )
 
     fun durationMs(): Long =
         if (size < 2) 0L else (endsNs[slotOf(size - 1)] - endsNs[slotOf(0)]) / NS_PER_MS_LONG
