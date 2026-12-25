@@ -28,10 +28,10 @@ public object JankAssertions {
         val judged = gate.intervals.judged(interval, tag)
         val caption = if (interval == IntervalId.Session) tag else "$tag (${interval.label})"
 
-        thresholds.verdict(caption, judged.stats).throwOrWarn(onInconclusive, ::warn)
-
-        val baseline = thresholds.baseline ?: return
-        baseline.verdict(caption, gate.comparison, judged).throwOrWarn(onInconclusive, ::warn)
+        listOfNotNull(
+            thresholds.verdict(caption, judged.stats),
+            thresholds.baseline?.verdict(caption, gate.comparison, judged),
+        ).throwOrWarn(onInconclusive, ::warn)
     }
 
     private fun warn(message: String) = Log.w(LogcatEventListener.TAG, message)

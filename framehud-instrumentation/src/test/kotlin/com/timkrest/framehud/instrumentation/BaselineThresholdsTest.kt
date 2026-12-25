@@ -141,17 +141,28 @@ class BaselineThresholdsTest {
 
     @Test
     fun `a tainted metric is inconclusive even when the rest pass`() {
-        val thresholds = BaselineThresholds(metrics = setOf(BaselineMetric.P95_MS, BaselineMetric.JANK_PERCENT))
-        val baseline = steadyP95(10f).copy(budgetMetrics = jankUnder(BudgetClass.OwnDeadlines).budgetMetrics)
+        val thresholds = BaselineThresholds(metrics = setOf(BaselineMetric.P95_MS, BaselineMetric.P99_MS))
+        val baseline = BaselineEntry(
+            metrics = mapOf(BaselineMetric.P95_MS to steady(10f), BaselineMetric.P99_MS to steady(20f)),
+        )
 
-        val verdict = thresholds.verdictOf(baseline, run(p95FrameMs = 10f, issues = RATE_CHANGED))
+        val verdict = thresholds.verdictOf(baseline, run(p95FrameMs = 10f, issues = SHORT_FOR_P99))
 
-        assertContains(assertIs<GateVerdict.Inconclusive>(verdict).message, "refresh rate changed across 60, 120 Hz")
+        assertContains(assertIs<GateVerdict.Inconclusive>(verdict).message, "only 200 frame(s) collected")
+    }
+
+    @Test
+    fun `a refresh rate change does not taint the comparison`() {
+        val thresholds = BaselineThresholds(metrics = setOf(BaselineMetric.JANK_PERCENT))
+        val baseline = jankUnder(BudgetClass.OwnDeadlines)
+
+        assertIs<GateVerdict.Pass>(thresholds.verdictOf(baseline, run(jankPercent = 5f, issues = RATE_CHANGED)))
+        assertIs<GateVerdict.Fail>(thresholds.verdictOf(baseline, run(jankPercent = 9f, issues = RATE_CHANGED)))
     }
 
     @Test
     fun `an issue elsewhere does not soften a clean regression`() {
-        assertIs<GateVerdict.Fail>(P95_ONLY.verdictOf(steadyP95(10f), run(p95FrameMs = 12f, issues = RATE_CHANGED)))
+        assertIs<GateVerdict.Fail>(P95_ONLY.verdictOf(steadyP95(10f), run(p95FrameMs = 12f, issues = SHORT_FOR_P99)))
     }
 
     @Test
@@ -250,6 +261,8 @@ class BaselineThresholdsTest {
         val P95_ONLY = BaselineThresholds(metrics = setOf(BaselineMetric.P95_MS))
 
         val THROTTLED = listOf(ConfidenceIssue.ThermalThrottling.of(ThermalLevel.SEVERE))
+
+        val SHORT_FOR_P99 = listOf(ConfidenceIssue.ShortSample.of(200))
 
         val RATE_CHANGED = listOf(ConfidenceIssue.RefreshRateChanged.of(setOf(60, 120)))
 

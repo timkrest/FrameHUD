@@ -96,7 +96,7 @@ class JankThresholdsTest {
     fun `a clean violation fails in every mode`() {
         val verdict = assertIs<GateVerdict.Fail>(JankThresholds().verdict(TAG, session(jankPercent = 12f)))
         OnInconclusive.entries.forEach { mode ->
-            assertFailsWith<AssertionError> { verdict.throwOrWarn(mode) { error("should not warn") } }
+            assertFailsWith<AssertionError> { listOf(verdict).throwOrWarn(mode) { error("should not warn") } }
         }
     }
 
@@ -104,16 +104,26 @@ class JankThresholdsTest {
     fun `an inconclusive result fails, warns or skips by mode`() {
         val verdict = GateVerdict.Inconclusive("boom")
 
-        assertFailsWith<AssertionError> { verdict.throwOrWarn(OnInconclusive.FAIL) { error("should not warn") } }
+        assertFailsWith<AssertionError> { listOf(verdict).throwOrWarn(OnInconclusive.FAIL) { error("should not warn") } }
 
         var logged: String? = null
-        verdict.throwOrWarn(OnInconclusive.WARN) { logged = it }
+        listOf(verdict).throwOrWarn(OnInconclusive.WARN) { logged = it }
         assertEquals("boom", logged)
 
         val skipped = assertFailsWith<AssumptionViolatedException> {
-            verdict.throwOrWarn(OnInconclusive.SKIP) { error("should not warn") }
+            listOf(verdict).throwOrWarn(OnInconclusive.SKIP) { error("should not warn") }
         }
         assertEquals("boom", skipped.message)
+    }
+
+    @Test
+    fun `a clean failure is thrown even when another verdict is inconclusive`() {
+        val verdicts = listOf(GateVerdict.Inconclusive("doubt"), GateVerdict.Fail("regression"))
+
+        OnInconclusive.entries.forEach { mode ->
+            val failure = assertFailsWith<AssertionError> { verdicts.throwOrWarn(mode) { error("should not warn") } }
+            assertEquals("regression", failure.message)
+        }
     }
 
     private fun session(

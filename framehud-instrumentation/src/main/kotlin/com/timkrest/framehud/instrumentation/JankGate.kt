@@ -21,7 +21,14 @@ internal sealed interface GateVerdict {
     data class NothingToCompare(val message: String) : GateVerdict
 }
 
-internal fun GateVerdict.throwOrWarn(onInconclusive: OnInconclusive, warn: (String) -> Unit) {
+internal fun List<GateVerdict>.throwOrWarn(onInconclusive: OnInconclusive, warn: (String) -> Unit) {
+    val failures = filterIsInstance<GateVerdict.Fail>()
+    if (failures.isNotEmpty()) throw AssertionError(failures.joinToString("\n") { it.message })
+    val inconclusiveLast = sortedBy { it is GateVerdict.Inconclusive }
+    inconclusiveLast.forEach { it.throwOrWarn(onInconclusive, warn) }
+}
+
+private fun GateVerdict.throwOrWarn(onInconclusive: OnInconclusive, warn: (String) -> Unit) {
     when (this) {
         GateVerdict.Pass -> Unit
         is GateVerdict.NothingToCompare -> warn(message)

@@ -8,6 +8,7 @@ import com.timkrest.framehud.ComparisonGap
 import com.timkrest.framehud.IntervalComparison
 import com.timkrest.framehud.IntervalReport
 import com.timkrest.framehud.MetricDelta
+import com.timkrest.framehud.confidenceAgainstBaseline
 import com.timkrest.framehud.internal.PERCENT
 import com.timkrest.framehud.internal.grewTheMost
 import com.timkrest.framehud.internal.label
@@ -37,7 +38,7 @@ private fun BaselineThresholds.intervalVerdict(
 ): GateVerdict = gateVerdict(
     tag = tag,
     checks = metrics.map { metric -> checkOf(metric, interval) },
-    confidence = report.stats.confidence,
+    confidence = report.confidenceAgainstBaseline,
     tail = "over ${interval.currentFrames} frames${interval.blame()}",
 )
 

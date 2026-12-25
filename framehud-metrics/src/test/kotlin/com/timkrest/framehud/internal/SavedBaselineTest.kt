@@ -70,7 +70,7 @@ class SavedBaselineTest {
             session.addFrame(
                 durationsMs = phaseDurationsMs(totalMs = if (frame < jankyFrames) 40f else 5f, layoutMs = 4f),
                 frameBudgetMs = JUMPING_DEADLINES_MS[frame % JUMPING_DEADLINES_MS.size],
-                judgingDisplayRateHz = 120f,
+                judgingDisplayRateHz = if (frame % 2 == 0) 60f else 120f,
             )
         }
         return IntervalReport.of(IntervalId.Session, session.stats(atNs = 0L), session.frameBudgetMs())

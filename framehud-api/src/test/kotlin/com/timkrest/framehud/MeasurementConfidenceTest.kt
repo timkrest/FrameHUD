@@ -50,22 +50,28 @@ class MeasurementConfidenceTest {
     }
 
     @Test
-    fun `a short sample taints only percentiles`() {
+    fun `a short sample taints only the figures it cannot support`() {
         assertEquals(emptySet(), ConfidenceIssue.ShortSample.of(300).affected)
         assertEquals(setOf(IntervalFigure.P99), ConfidenceIssue.ShortSample.of(299).affected)
 
         assertEquals(setOf(IntervalFigure.P99), ConfidenceIssue.ShortSample.of(60).affected)
         assertEquals(
-            setOf(IntervalFigure.P99, IntervalFigure.P95, IntervalFigure.JANK_PERCENT),
+            setOf(IntervalFigure.P99, IntervalFigure.P95, IntervalFigure.JANK_PERCENT, IntervalFigure.LOST_TIME),
             ConfidenceIssue.ShortSample.of(59).affected,
         )
 
         assertEquals(
-            setOf(IntervalFigure.P99, IntervalFigure.P95, IntervalFigure.JANK_PERCENT),
+            setOf(IntervalFigure.P99, IntervalFigure.P95, IntervalFigure.JANK_PERCENT, IntervalFigure.LOST_TIME),
             ConfidenceIssue.ShortSample.of(20).affected,
         )
         assertEquals(
-            setOf(IntervalFigure.P99, IntervalFigure.P95, IntervalFigure.JANK_PERCENT, IntervalFigure.P50),
+            setOf(
+                IntervalFigure.P99,
+                IntervalFigure.P95,
+                IntervalFigure.JANK_PERCENT,
+                IntervalFigure.LOST_TIME,
+                IntervalFigure.P50,
+            ),
             ConfidenceIssue.ShortSample.of(19).affected,
         )
     }

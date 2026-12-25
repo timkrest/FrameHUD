@@ -189,14 +189,19 @@ private fun IntervalReport.cleanValue(metric: BaselineMetric): Float? = when (me
     BaselineMetric.JANK_PERCENT -> stats.jankPercent
     BaselineMetric.LOST_TIME_MS_PER_FRAME -> stats.lostTimeMs / stats.frames
     BaselineMetric.FROZEN_PERCENT -> stats.frozenFrames * PERCENT / stats.frames
-}.takeIf { stats.measuredCleanly(metric.figure) }
+}.takeIf { confidenceAgainstBaseline.issuesAffecting(metric.figure).isEmpty() }
 
 private fun IntervalReport.cleanPhaseMs(phase: FramePhase): Float? {
     val figure = phase.figureUnlessTotal() ?: return null
-    return stats.phases[phase]?.takeIf { stats.measuredCleanly(figure) }
+    return stats.phases[phase]?.takeIf { confidenceAgainstBaseline.issuesAffecting(figure).isEmpty() }
 }
 
-private fun IntervalStats.measuredCleanly(figure: IntervalFigure): Boolean = confidence.issuesAffecting(figure).isEmpty()
+@InternalFrameHudApi
+public val IntervalReport.confidenceAgainstBaseline: MeasurementConfidence
+    get() {
+        val budgetClassSeparatesRates = stats.confidence.issues.filterNot { it is ConfidenceIssue.RefreshRateChanged }
+        return MeasurementConfidence.of(budgetClassSeparatesRates)
+    }
 
 private fun FramePhase.figureUnlessTotal(): IntervalFigure? = when (this) {
     FramePhase.UNKNOWN_DELAY,

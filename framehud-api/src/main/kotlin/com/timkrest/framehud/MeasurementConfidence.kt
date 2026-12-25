@@ -77,6 +77,7 @@ public sealed interface ConfidenceIssue {
             if (frames < MIN_FRAMES_P95) {
                 add(IntervalFigure.P95)
                 add(IntervalFigure.JANK_PERCENT)
+                add(IntervalFigure.LOST_TIME)
             }
             if (frames < MIN_FRAMES_P50) add(IntervalFigure.P50)
         }
