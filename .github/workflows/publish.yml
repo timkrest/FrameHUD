@@ -22,8 +22,13 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           commit=$(gh api "repos/${GH_REPO}/commits/${GITHUB_REF_NAME}" --jq .sha)
-          run=$(gh run list --workflow build.yml --branch main --event push --commit "${commit}" \
-            --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          run=
+          for attempt in {1..10}; do
+            run=$(gh run list --workflow build.yml --branch main --event push --commit "${commit}" \
+              --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+            [[ -n "${run}" ]] && break
+            sleep 30
+          done
           if [[ -z "${run}" ]]; then
             echo "::error::Build has not run for ${commit} on main"
             exit 1
