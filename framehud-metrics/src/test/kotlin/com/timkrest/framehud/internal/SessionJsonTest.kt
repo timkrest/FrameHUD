@@ -36,7 +36,7 @@ class SessionJsonTest {
             """"jankPercent":0.0,"lostTimeMs":0.0,"frozenFrames":0,"maxJankStreak":0,"droppedReports":0,""" +
             """"phases":{$averages},"confidence":{"suspect":false,"issues":[]}"""
         val zeroPhase = """{"averageMs":0.0,"peakSinceResetMs":null}"""
-        val expected = """{"schema":8,""" +
+        val expected = """{"schema":9,""" +
             """"generatedAt":"2023-11-14T22:13:20.000Z","generatedAtMs":1700000000000,""" +
             """"frameHudVersion":"1.2.3",""" +
             """"app":{"packageName":"com.example.app","versionName":"9.9","versionCode":42},""" +
@@ -54,7 +54,8 @@ class SessionJsonTest {
             """"overrun":$zeroPhase},"frames":[]},""" +
             """"worstFrames":[],""" +
             """"memory":{"usedHeapMb":0,"maxHeapMb":0,"nativeHeapMb":0,"peakUsedHeapMb":0,""" +
-            """"peakNativeHeapMb":0,"gcCount":0,"gcTimeMs":0},""" +
+            """"peakNativeHeapMb":0,"blockingGcCount":0,"blockingGcTimeMs":0,""" +
+            """"recentBlockingGcPercent":0.0},""" +
             """"thermal":{"level":"UNKNOWN","headroom":null},""" +
             """"process":{"cpuPercent":null,"peakCpuPercent":null,"pssMb":null,"peakPssMb":null,""" +
             """"threads":null,"peakThreads":null,"openFiles":null,"peakOpenFiles":null},""" +

@@ -12,8 +12,9 @@ public data class MemoryStats private constructor(
     val nativeHeapMb: Int,
     val peakUsedHeapMb: Int,
     val peakNativeHeapMb: Int,
-    val gcCount: Int,
-    val gcTimeMs: Long,
+    val blockingGcCount: Int,
+    val blockingGcTimeMs: Long,
+    val recentBlockingGcPercent: Float,
 ) {
     public companion object {
         public val EMPTY: MemoryStats = of()
@@ -25,16 +26,18 @@ public data class MemoryStats private constructor(
             nativeHeapMb: Int = 0,
             peakUsedHeapMb: Int = 0,
             peakNativeHeapMb: Int = 0,
-            gcCount: Int = 0,
-            gcTimeMs: Long = 0L,
+            blockingGcCount: Int = 0,
+            blockingGcTimeMs: Long = 0L,
+            recentBlockingGcPercent: Float = 0f,
         ): MemoryStats = MemoryStats(
             usedHeapMb = usedHeapMb,
             maxHeapMb = maxHeapMb,
             nativeHeapMb = nativeHeapMb,
             peakUsedHeapMb = peakUsedHeapMb,
             peakNativeHeapMb = peakNativeHeapMb,
-            gcCount = gcCount,
-            gcTimeMs = gcTimeMs,
+            blockingGcCount = blockingGcCount,
+            blockingGcTimeMs = blockingGcTimeMs,
+            recentBlockingGcPercent = recentBlockingGcPercent,
         )
     }
 }

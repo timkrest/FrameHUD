@@ -32,7 +32,7 @@ class JankDiagnosisTest {
     fun `throttling comes before other causes`() {
         val diagnosis = diagnose(
             metrics = metrics(jankPercent = 30f, unknownDelayMs = 20f),
-            memory = MemoryStats.of(gcTimeMs = 5_000L),
+            memory = MemoryStats.of(recentBlockingGcPercent = 50f),
             thermal = ThermalStats.of(level = ThermalLevel.SEVERE, headroom = null),
             choreographerTicksPerSecond = 10,
         )
@@ -42,23 +42,32 @@ class JankDiagnosisTest {
     @Test
     fun `gc comes before vsync starvation`() {
         val diagnosis = diagnose(
-            metrics = metrics(jankPercent = 30f, sessionDurationMs = 10_000L),
-            memory = MemoryStats.of(gcTimeMs = 300L),
+            metrics = metrics(jankPercent = 30f),
+            memory = MemoryStats.of(recentBlockingGcPercent = 3f),
             choreographerTicksPerSecond = 10,
         )
-        val cause = assertIs<JankCause.Gc>(diagnosis.cause)
-        assertEquals(3f, cause.timePercent, TOLERANCE)
+        assertEquals(JankCause.Gc.of(recentTimePercent = 3f), diagnosis.cause)
     }
 
     @Test
-    fun `gc is blamed from two percent of the time`() {
-        fun causeFor(gcTimeMs: Long) = diagnose(
-            metrics = metrics(jankPercent = 30f, sessionDurationMs = 10_000L, busiestStageMs = 12f),
-            memory = MemoryStats.of(gcTimeMs = gcTimeMs),
+    fun `gc is blamed from two percent of the recent time`() {
+        fun causeFor(recentBlockingGcPercent: Float) = diagnose(
+            metrics = metrics(jankPercent = 30f, busiestStageMs = 12f),
+            memory = MemoryStats.of(recentBlockingGcPercent = recentBlockingGcPercent),
         ).cause
 
-        assertIs<JankCause.Stage>(causeFor(gcTimeMs = 199L))
-        assertIs<JankCause.Gc>(causeFor(gcTimeMs = 200L))
+        assertIs<JankCause.Stage>(causeFor(recentBlockingGcPercent = 1.9f))
+        assertIs<JankCause.Gc>(causeFor(recentBlockingGcPercent = 2f))
+    }
+
+    @Test
+    fun `gc earlier in the session is not blamed`() {
+        val diagnosis = diagnose(
+            metrics = metrics(jankPercent = 30f, busiestStageMs = 12f),
+            memory = MemoryStats.of(blockingGcCount = 40, blockingGcTimeMs = 5_000L, recentBlockingGcPercent = 0f),
+        )
+
+        assertIs<JankCause.Stage>(diagnosis.cause)
     }
 
     @Test
@@ -106,7 +115,6 @@ class JankDiagnosisTest {
         unknownDelayMs: Float = 0f,
         busiestStageMs: Float = 0f,
         bottleneckStage: PipelineStage = PipelineStage.CPU,
-        sessionDurationMs: Long = 1_000L,
         frameBudgetMs: Float = 16.7f,
     ): PerformanceMetrics {
         val busiestStage = MetricValue.of(averageMs = busiestStageMs)
@@ -118,7 +126,6 @@ class JankDiagnosisTest {
                 PipelineStage.GPU -> FramePhases.of(unknownDelay = unknownDelay, gpu = busiestStage)
             },
             window = FrameWindowStats.of(jankPercent = jankPercent, frameBudgetMs = frameBudgetMs),
-            session = IntervalStats.of(durationMs = sessionDurationMs),
             display = DisplayInfo.of(refreshRateHz = 60f),
         )
     }

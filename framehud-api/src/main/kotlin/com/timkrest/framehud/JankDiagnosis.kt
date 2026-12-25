@@ -3,7 +3,6 @@
 package com.timkrest.framehud
 
 import androidx.compose.runtime.Immutable
-import com.timkrest.framehud.internal.PERCENT
 import com.timkrest.framehud.internal.formatInvariant
 import java.util.Locale
 
@@ -26,12 +25,13 @@ public sealed interface JankCause {
     }
 
     @ConsistentCopyVisibility
-    public data class Gc private constructor(val timePercent: Float) : JankCause {
-        override val summary: String get() = formatInvariant("GC pauses take %.1f%% of the session", timePercent)
+    public data class Gc private constructor(val recentTimePercent: Float) : JankCause {
+        override val summary: String
+            get() = formatInvariant("blocking GC took %.1f%% of the last few seconds", recentTimePercent)
 
         public companion object {
             @InternalFrameHudApi
-            public fun of(timePercent: Float): Gc = Gc(timePercent = timePercent)
+            public fun of(recentTimePercent: Float): Gc = Gc(recentTimePercent = recentTimePercent)
         }
     }
 
@@ -129,7 +129,7 @@ public data class JankDiagnosis private constructor(
             frameBudgetMs = frameBudgetMs,
         )
 
-        private const val MIN_GC_TIME_PERCENT = 2f
+        private const val MIN_RECENT_GC_PERCENT = 2f
 
         private const val VSYNC_STARVATION_RATIO = 0.7f
 
@@ -145,10 +145,11 @@ public data class JankDiagnosis private constructor(
 
             val phases = metrics.phases
             val refreshRateHz = metrics.display.refreshRateHz
-            val gcTimePercent = gcTimePercent(memory, metrics.session)
             val cause = when {
                 thermal.level.isThrottling -> JankCause.Thermal.of(thermal.level)
-                gcTimePercent >= MIN_GC_TIME_PERCENT -> JankCause.Gc.of(gcTimePercent)
+                memory.recentBlockingGcPercent >= MIN_RECENT_GC_PERCENT ->
+                    JankCause.Gc.of(memory.recentBlockingGcPercent)
+
                 isVsyncStarved(choreographerTicksPerSecond, refreshRateHz) ->
                     JankCause.VsyncStarvation.of(choreographerTicksPerSecond, refreshRateHz)
 
@@ -165,9 +166,6 @@ public data class JankDiagnosis private constructor(
                 frameBudgetMs = metrics.window.frameBudgetMs,
             )
         }
-
-        private fun gcTimePercent(memory: MemoryStats, session: IntervalStats): Float =
-            if (session.durationMs > 0L) memory.gcTimeMs.toFloat() / session.durationMs * PERCENT else 0f
 
         private fun isVsyncStarved(choreographerTicksPerSecond: Int, refreshRateHz: Float): Boolean =
             choreographerTicksPerSecond > 0 &&

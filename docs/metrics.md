@@ -105,8 +105,11 @@ send.
   averages and p95 are undersampled, so read them with suspicion
 - **mem**: Java heap used/limit and native heap, `▲` marking peaks since reset. Climbing as you
   navigate back and forth means a leak
-- **gc**: collections and total GC time since the last reset, counting only while a screen was on
-  top. Rising in step with jank means memory pressure is costing you frames
+- **blocking gc**: collections a thread of the app had to run itself or wait for, and how long they
+  took, since the last reset and only while a screen was on top. Collections that ran in the
+  background and held nobody up are left out. Rising in step with jank means memory pressure is
+  costing you frames. The diagnosis does not read these totals: it blames GC when blocking
+  collections took 2% or more of the last 5 seconds
 - **therm**: `PowerManager` throttling status and headroom, where 1.0 is the throttling threshold
   and higher means already throttled. Hidden until the platform reports it
 - **cpu** and **pss**: this process's CPU time as a share of one core, so two busy cores read 200%,
@@ -176,7 +179,7 @@ The current value jumps around; that is fine. Read the average.
 | `delay` | Main thread blocked. IO or network on the wrong thread |
 | `max` > 100 ms with healthy p95 | A one-off hitch. Ignore it |
 | `frz` above zero | The UI visibly froze. Look for long work on the main thread |
-| `gc` rising with jank | Allocations in a hot path (composition, scrolling). Profile allocations |
+| `blocking gc` rising with jank | Allocations in a hot path (composition, scrolling). Profile allocations |
 | `mem` near the limit | Close to OOM. Look for a leak or oversized caches |
 
 ## Trusting the numbers

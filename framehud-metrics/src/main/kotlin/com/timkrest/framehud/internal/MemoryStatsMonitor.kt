@@ -10,47 +10,42 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.max
 
 @WorkerThread
-internal class MemoryStatsMonitor {
+internal class MemoryStatsMonitor(clock: MetricsClock) {
 
     private val readings = FreezableReading(MemoryStats.EMPTY)
+
+    private val gcMeter = BlockingGcMeter(clock, ::blockingGcSinceProcessStart)
 
     @get:AnyThread
     val stats: StateFlow<MemoryStats> = readings.published
 
     val liveStats: MemoryStats get() = readings.live
 
-    private var collectingSince: GcCounters? = null
-    private var collected = GcCounters.NONE
-    private var peakUsedHeapMb = 0
-    private var peakNativeHeapMb = 0
-
     fun startCollecting() {
-        if (collectingSince == null) collectingSince = readGcCounters()
+        gcMeter.startCollecting()
     }
 
     fun stopCollecting() {
-        val started = collectingSince ?: return
-        collected += readGcCounters() - started
-        collectingSince = null
+        gcMeter.stopCollecting()
     }
 
     fun sample() {
-        val gc = collectedGc()
+        val previous = readings.live
+        val gc = gcMeter.sample()
         val runtime = Runtime.getRuntime()
         val usedHeapMb = ((runtime.totalMemory() - runtime.freeMemory()) / BYTES_PER_MB).toInt()
         val nativeHeapMb = (Debug.getNativeHeapAllocatedSize() / BYTES_PER_MB).toInt()
-        peakUsedHeapMb = max(peakUsedHeapMb, usedHeapMb)
-        peakNativeHeapMb = max(peakNativeHeapMb, nativeHeapMb)
 
         readings.update(
             MemoryStats.of(
                 usedHeapMb = usedHeapMb,
                 maxHeapMb = (runtime.maxMemory() / BYTES_PER_MB).toInt(),
                 nativeHeapMb = nativeHeapMb,
-                peakUsedHeapMb = peakUsedHeapMb,
-                peakNativeHeapMb = peakNativeHeapMb,
-                gcCount = gc.count,
-                gcTimeMs = gc.timeMs,
+                peakUsedHeapMb = max(previous.peakUsedHeapMb, usedHeapMb),
+                peakNativeHeapMb = max(previous.peakNativeHeapMb, nativeHeapMb),
+                blockingGcCount = gc.count,
+                blockingGcTimeMs = gc.timeMs,
+                recentBlockingGcPercent = gcMeter.recentPercent,
             ),
         )
     }
@@ -61,35 +56,18 @@ internal class MemoryStatsMonitor {
     }
 
     fun reset() {
-        collected = GcCounters.NONE
-        if (collectingSince != null) collectingSince = readGcCounters()
-        peakUsedHeapMb = 0
-        peakNativeHeapMb = 0
+        gcMeter.reset()
         readings.reset(MemoryStats.EMPTY)
     }
 
-    private fun collectedGc(): GcCounters =
-        collected + (collectingSince?.let { readGcCounters() - it } ?: GcCounters.NONE)
-
-    private fun readGcCounters() = GcCounters(
-        count = Debug.getRuntimeStat(STAT_GC_COUNT)?.toIntOrNull() ?: 0,
-        timeMs = Debug.getRuntimeStat(STAT_GC_TIME)?.toLongOrNull() ?: 0L,
+    private fun blockingGcSinceProcessStart() = BlockingGc(
+        count = Debug.getRuntimeStat(STAT_BLOCKING_GC_COUNT)?.toIntOrNull() ?: 0,
+        timeMs = Debug.getRuntimeStat(STAT_BLOCKING_GC_TIME_MS)?.toLongOrNull() ?: 0L,
     )
-
-    private data class GcCounters(val count: Int, val timeMs: Long) {
-
-        operator fun plus(other: GcCounters) = GcCounters(count + other.count, timeMs + other.timeMs)
-
-        operator fun minus(other: GcCounters) = GcCounters(count - other.count, timeMs - other.timeMs)
-
-        companion object {
-            val NONE = GcCounters(count = 0, timeMs = 0L)
-        }
-    }
 
     private companion object {
         const val BYTES_PER_MB = 1024L * 1024L
-        const val STAT_GC_COUNT = "art.gc.gc-count"
-        const val STAT_GC_TIME = "art.gc.gc-time"
+        const val STAT_BLOCKING_GC_COUNT = "art.gc.blocking-gc-count"
+        const val STAT_BLOCKING_GC_TIME_MS = "art.gc.blocking-gc-time"
     }
 }
