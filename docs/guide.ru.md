@@ -40,7 +40,7 @@ FrameHud.config = FrameHud.config.copy(metricsSampleWindowFrames = 240)
 | `overlayMode` | `PREFER_SYSTEM` | `APP_WINDOW` держит панель внутри окна приложения и не использует разрешение. |
 | `eventListeners` | `[LogcatEventListener]` | Кто получает события о первом кадре, полезном кадре, jank, замёрзших кадрах, троттлинге, итогах экрана и взаимодействия, внутренних сбоях. |
 | `metricsSampleWindowFrames` | `120` | За сколько кадров считаются `avg` и перцентили. |
-| `metricsThrottleIntervalMs` | `400` | Как часто панель может перерисовываться. Меньше — дороже рендер. |
+| `metricsThrottleIntervalMs` | `400` | Как часто публикуется `metrics` и может перерисовываться панель. Меньше - дороже рендер. Jank ищется каждые 250 мс при любом значении. |
 | `fallbackRefreshRateHz` | `60` | Герцовка, если дисплей её не сообщает. |
 | `frameBudgetsMs` | `{}` | Сколько миллисекунд отводится кадру на интервале вместо дедлайна дисплея. |
 | `metricsThreadName` | `framehud-metrics` | Имя потока сбора, под которым он виден в трейсах. |

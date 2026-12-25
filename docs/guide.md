@@ -40,7 +40,7 @@ FrameHud.config = FrameHud.config.copy(metricsSampleWindowFrames = 240)
 | `overlayMode` | `PREFER_SYSTEM` | `APP_WINDOW` keeps the panel inside the app window and never uses the permission. |
 | `eventListeners` | `[LogcatEventListener]` | Who receives first-frame, usable-frame, jank, frozen-frame, thermal, screen, interaction and internal-failure events. |
 | `metricsSampleWindowFrames` | `120` | How much history `avg` and the percentiles cover. |
-| `metricsThrottleIntervalMs` | `400` | How often the panel may redraw. Lower values cost more to render. |
+| `metricsThrottleIntervalMs` | `400` | How often `metrics` is published and the panel may redraw. Lower values cost more to render. Jank is looked for every 250 ms whatever this says. |
 | `fallbackRefreshRateHz` | `60` | Refresh rate assumed when the display reports none. |
 | `frameBudgetsMs` | `{}` | Milliseconds a frame may take on an interval, in place of the display deadline. |
 | `metricsThreadName` | `framehud-metrics` | Name of the collecting thread, as it shows up in traces. |

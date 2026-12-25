@@ -97,6 +97,18 @@ class JankWatchTest {
         assertIs<FrameHudEvent.JankBurst>(events.single())
     }
 
+    @Test
+    fun `a frozen frame is reported on the next tick however long the throttle is`() {
+        aggregator.refreshMetricsIgnoringThrottle()
+        aggregator.updateConfig(config.copy(metricsThrottleIntervalMs = Long.MAX_VALUE))
+        drawFrame(FROZEN_MS)
+
+        aggregator.onTick()
+        sample()
+
+        assertIs<FrameHudEvent.FrozenFrames>(events.first())
+    }
+
     private fun drawFrame(totalMs: Float) {
         clock.elapsedMs += FrameHudConfig.DEFAULT_METRICS_THROTTLE_INTERVAL_MS
         aggregator.addFrame(

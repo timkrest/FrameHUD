@@ -111,7 +111,11 @@ internal class FrameAggregator(
 
     fun onTick() {
         incidents.onTick()
-        if (!isDrainingToIdle) refreshLiveSession() else if (isPublishingDue()) publishMetrics()
+        when {
+            !isDrainingToIdle -> refreshLiveSession()
+            isPublishingDue() -> publishMetrics()
+            else -> metricsReadings.updateLive(currentMetrics())
+        }
     }
 
     private fun refreshLiveSession() {

@@ -66,6 +66,18 @@ class FrameAggregatorTest {
     }
 
     @Test
+    fun `a tick refreshes the live reading before the throttle publishes it`() {
+        aggregator.addFrame(totalMs = 10f)
+        clock.elapsedMs += FrameHudConfig.DEFAULT_METRICS_THROTTLE_INTERVAL_MS - 1
+        aggregator.addFrame(totalMs = 40f)
+
+        aggregator.onTick()
+
+        assertEquals(40f, aggregator.liveMetrics.phases.total.currentMs, TOLERANCE)
+        assertEquals(10f, aggregator.metrics.value.phases.total.currentMs, TOLERANCE)
+    }
+
+    @Test
     fun `freezing holds the published reading until unfrozen`() {
         aggregator.addFrame(totalMs = 10f)
         aggregator.setFrozen(true)
