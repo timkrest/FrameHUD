@@ -7,7 +7,7 @@ import org.gradle.api.artifacts.VersionCatalog
 import org.gradle.api.artifacts.VersionCatalogsExtension
 import org.gradle.kotlin.dsl.getByType
 
-internal const val BASE_NAMESPACE = "com.timkrest.framehud"
+private const val BASE_NAMESPACE = "com.timkrest.framehud"
 
 internal val Project.libs: VersionCatalog
     get() = extensions.getByType<VersionCatalogsExtension>().named("libs")
@@ -18,7 +18,9 @@ internal fun VersionCatalog.version(alias: String): String = findVersion(alias).
 
 internal val VersionCatalog.javaTarget: JavaVersion get() = JavaVersion.toVersion(version("jvmTarget"))
 
-internal fun CommonExtension<*, *, *, *, *, *>.applyFrameHudDefaults(libs: VersionCatalog) {
+internal fun CommonExtension<*, *, *, *, *, *>.applyFrameHudDefaults(project: Project) {
+    val libs = project.libs
+    namespace = defaultNamespace(project.path)
     compileSdk = libs.int("androidCompileSdk")
 
     defaultConfig {
@@ -47,7 +49,7 @@ internal fun Project.checkCompilesDeviceTests() {
     tasks.named("check") { dependsOn("compileDebugAndroidTestSources") }
 }
 
-internal fun defaultNamespace(projectPath: String): String {
+private fun defaultNamespace(projectPath: String): String {
     val segments = projectPath
         .split(":")
         .filter { it.isNotBlank() && it != "framehud" }

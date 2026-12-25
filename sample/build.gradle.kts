@@ -18,6 +18,10 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
             signingConfig = signingConfigs.getByName("debug")
         }
+        create("qa") {
+            initWith(getByName("release"))
+            matchingFallbacks += "release"
+        }
     }
 
     buildFeatures {
@@ -35,6 +39,7 @@ android {
 
 dependencies {
     debugImplementation(project(":framehud"))
+    "qaImplementation"(project(":framehud"))
     releaseImplementation(project(":framehud-noop"))
     implementation(project(":framehud-compose"))
 

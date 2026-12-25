@@ -46,9 +46,6 @@ dependencies {
 Вызывать ничего не нужно. `ContentProvider` поднимает панель, а дальше она следует за activity,
 у которой фокус.
 
-Нужен `minSdk` 24. Фазы кадра приходят из `FrameMetrics`; тайминги GPU требуют API 31+ и драйвера,
-который их сообщает.
-
 `debugImplementation` уже не пускает ничего в релиз. `framehud-noop` нужен, если вы вызываете
 `FrameHud` вне `src/debug` или подключаете `framehud-compose`, который вызывает его за вас. Релизной
 сборке надо скомпилировать и выполнить эти вызовы, а без noop класса `FrameHud` в ней нет вовсе.
@@ -57,6 +54,25 @@ Noop повторяет API с пустыми телами:
 ```kotlin
 releaseImplementation("com.timkrest:framehud-noop:0.22.0")
 ```
+
+## Требования
+
+| | Минимум |
+| --- | --- |
+| `minSdk` | 24 |
+| Kotlin | 2.1 |
+| Android Gradle Plugin | 8.6 |
+| `compileSdk` | 34; `framehud-noop` не требует никакого |
+| Compose, только для `framehud-compose` | 1.7.8 |
+
+Библиотека, которая уже есть в приложении в указанной ниже версии или новее, остается как есть. Более
+старая поднимется:
+
+- в любой сборке: `kotlin-stdlib` 2.2.0, `kotlinx-coroutines` 1.6.4, `androidx.annotation` 1.2.0
+- с `framehud` или `framehud-metrics`: еще `androidx.activity` 1.7.0, `androidx.core` 1.12.0,
+  `androidx.tracing` 1.0.0 и их зависимости, например `androidx.lifecycle` 2.6.1
+
+Фазы кадра приходят из `FrameMetrics`; тайминги GPU требуют API 31+ и драйвера, который их сообщает.
 
 ## Модули
 

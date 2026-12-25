@@ -18,7 +18,7 @@ internal fun JsonObjectScope.putProcessExit(exit: ProcessExit) {
 
 internal fun JsonValue.processExit(): ProcessExit? = readOrNull {
     ProcessExit.of(
-        reason = string(REASON)?.let { enumNamed(it) ?: ExitReason.UNKNOWN } ?: return@readOrNull null,
+        reason = string(REASON)?.let { enumNamed<ExitReason>(it) ?: ExitReason.UNKNOWN } ?: return@readOrNull null,
         description = string(DESCRIPTION),
         endedAtEpochMs = long(ENDED_AT_MS) ?: return@readOrNull null,
         screen = string(SCREEN),

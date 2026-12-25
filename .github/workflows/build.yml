@@ -47,9 +47,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 24 is minSdk, below the level where FrameMetrics carries its own timestamps; 31 is where
-        # DEADLINE and GPU_DURATION arrive; 36 is compileSdk.
-        api-level: [ 24, 31, 36 ]
+        # 24 is minSdk, below the level where FrameMetrics carries its own timestamps; 29 has those,
+        # the frame commit and the system overlay, but no DEADLINE and none of what API 30 added; 31 is
+        # where DEADLINE and GPU_DURATION arrive; 36 is compileSdk.
+        api-level: [ 24, 29, 31, 36 ]
     steps:
       - uses: actions/checkout@v7
 

@@ -8,7 +8,37 @@ permissions:
   contents: write
 
 jobs:
+  # The Build workflow runs the device tests, which this one does not repeat.
+  green-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Require a green Build of the tagged commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          commit=$(gh api "repos/${GH_REPO}/commits/${GITHUB_REF_NAME}" --jq .sha)
+          run=$(gh run list --workflow build.yml --branch main --event push --commit "${commit}" \
+            --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          if [[ -z "${run}" ]]; then
+            echo "::error::Build has not run for ${commit} on main"
+            exit 1
+          fi
+          while [[ "$(gh run view "${run}" --json status --jq .status)" != completed ]]; do
+            sleep 30
+          done
+          conclusion=$(gh run view "${run}" --json conclusion --jq .conclusion)
+          if [[ "${conclusion}" != success ]]; then
+            echo "::error::Build ${run} of ${commit} ended with ${conclusion}"
+            exit 1
+          fi
+
   publish:
+    needs: green-build
     runs-on: ubuntu-latest
     environment: release
     steps:

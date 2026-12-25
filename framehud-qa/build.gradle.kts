@@ -16,7 +16,7 @@ android {
 
 dependencies {
     api(project(":framehud-metrics"))
-    implementation(libs.coroutines.core)
+    implementation(libs.coroutines.core.minimum)
 
     androidTestImplementation(libs.androidx.test.core)
     androidTestImplementation(libs.androidx.test.runner)

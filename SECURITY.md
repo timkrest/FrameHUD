@@ -6,11 +6,16 @@ rather than a public issue. Fixes land in the latest release; older ones are not
 
 ## What the panel can reach
 
-FrameHUD reads `FrameMetrics`, the heap counters of its own process and the thermal status of the
-device. It uploads nothing. Everything it writes goes under the app's own files directory, external
-when the device reports one and internal otherwise, and nothing outside it: `exportSession` and
-`saveBaseline` write when you call them, and a `keptRuns` above zero adds the run to
-`framehud/history.json` whenever the app leaves the foreground.
+FrameHUD reads `FrameMetrics`, the thermal status of the device and the state of its own process:
+heap and GC counters, CPU time, PSS, thread and open file counts, the stack of the main thread, and
+from API 30 how earlier runs of the app ended, with the main thread's stack from an ANR trace.
+
+It uploads nothing. Every file it writes goes under the app's own files directory, external when the
+device reports one and internal otherwise: `exportSession` and `saveBaseline` write when you call
+them, and a `keptRuns` above zero adds the run to `framehud/history.json` whenever the app leaves the
+foreground. Outside those files, screen and mark names and the events reach logcat and the system
+trace, and from API 30 the system keeps a short summary of the run with the process record.
+Sharing a session hands the exported files to the app picked in the share sheet.
 
 With `SYSTEM_ALERT_WINDOW` granted the panel draws in a system window, which sits above other apps.
 That window wraps its own content rather than the screen, never takes focus, and lets touches

@@ -1,7 +1,7 @@
 // Copyright 2026 Timofey Krestyanov
 // SPDX-License-Identifier: Apache-2.0
-import com.android.build.api.variant.LibraryAndroidComponentsExtension
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 
 plugins {
     id("com.android.library")
@@ -10,7 +10,7 @@ plugins {
 }
 
 android {
-    applyFrameHudDefaults(libs)
+    applyFrameHudDefaults(project)
     testOptions {
         targetSdk = libs.int("androidCompileSdk")
     }
@@ -18,16 +18,13 @@ android {
 
 checkCompilesDeviceTests()
 
-extensions.configure<LibraryAndroidComponentsExtension> {
-    finalizeDsl { android ->
-        if (android.namespace == null) android.namespace = defaultNamespace(path)
-    }
-}
-
 kotlin {
     jvmToolchain(libs.int("jvmToolchain"))
+    coreLibrariesVersion = libs.version("kotlinMinimum")
     compilerOptions {
         jvmTarget = JvmTarget.fromTarget(libs.javaTarget.toString())
+        languageVersion = KotlinVersion.fromVersion(libs.version("kotlinMinimum").substringBeforeLast("."))
+        apiVersion = languageVersion
         optIn.add("com.timkrest.framehud.InternalFrameHudApi")
     }
     explicitApi()
