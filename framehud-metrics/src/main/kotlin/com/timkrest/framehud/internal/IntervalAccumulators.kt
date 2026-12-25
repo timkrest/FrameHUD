@@ -35,7 +35,8 @@ internal class IntervalAccumulators(
     var screenName: String? = null
         private set
 
-    private var isCollecting = false
+    var isCollecting = false
+        private set
 
     val markName: String? get() = activeMark?.name
 
@@ -68,7 +69,6 @@ internal class IntervalAccumulators(
     }
 
     private inline fun forEachOn(fromScreen: String?, action: (SessionAccumulator, fixedBudgetMs: Float?) -> Unit) {
-        if (!isCollecting) return
         action(session, sessionBudgetMs)
         val screenBudgetMs = budgetMsUnder(fromScreen, onMark = null)
         screenTotals.collecting(fromScreen)?.let { action(it, screenBudgetMs) }

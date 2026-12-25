@@ -468,8 +468,11 @@ internal class MetricsEngine(
         collector.onTick()
         aggregator.onTick()
         sampleMonitors()
-        if (focus == null || focus !== countedFocus) return
-        reportJank(choreographerTickMonitor.liveTicksPerSecond, mainThreadWatchdog.latestBlock)
+        val ticksPerSecond = choreographerTickMonitor.liveTicksPerSecond
+        val mainThreadBlock = mainThreadWatchdog.latestBlock
+        val focusAfterReading = focus
+        if (focusAfterReading == null || focusAfterReading !== countedFocus) return
+        reportJank(ticksPerSecond, mainThreadBlock)
     }
 
     private fun reportFirstFrameBeforeItsScreenEnds() {

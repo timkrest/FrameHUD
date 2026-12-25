@@ -20,6 +20,7 @@ internal class MetricsThread(
     private var sampler: MetricsSampler? = null
 
     private val boundaries = FrameBoundaries(
+        clock = clock,
         reportsMayCome = reportsMayCome,
         runAfterGrace = { action -> sampler?.postDelayed(REPORT_GRACE_MS, action) },
     )
@@ -51,8 +52,7 @@ internal class MetricsThread(
     fun runBoundariesBefore(drawStartNs: Long) = boundaries.beforeFrame(drawStartNs)
 
     private fun addBoundary(running: MetricsSampler, action: (atNs: Long) -> Unit) {
-        val boundary = FrameBoundaries.Boundary(clock.nanoTime(), action)
-        boundaries.add(boundary)
+        val boundary = boundaries.add(action)
         running.post { boundaries.settle(boundary) }
     }
 

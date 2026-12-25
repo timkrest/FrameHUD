@@ -71,6 +71,7 @@ internal class FrameAggregator(
         frameEndNs: Long,
         refreshRateHz: Float,
     ) {
+        if (!accumulators.isCollecting) return
         val frameRefreshRateHz =
             if (refreshRateHz > UNKNOWN_REFRESH_RATE_HZ) refreshRateHz else config.fallbackRefreshRateHz
         val displayBudgetMs = displayBudgetMs(deadlineNs, frameRefreshRateHz)
@@ -102,6 +103,7 @@ internal class FrameAggregator(
     }
 
     fun addDroppedReports(screen: String?, count: Int) {
+        if (!accumulators.isCollecting) return
         accumulators.addDroppedReports(fromScreen = screen, count = count)
         if (isMeasuredScreen(screen)) incidents.addDroppedReports(count)
     }

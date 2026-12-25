@@ -28,6 +28,7 @@ class FrameAggregatorTest {
 
     @Test
     fun `a frame that took exactly its deadline is not janky`() {
+        aggregator.startCollecting()
         listOf(4_166_667L, 8_333_333L, 11_111_111L, DEADLINE_60HZ_NS, 27_777_777L).forEach { deadlineNs ->
             aggregator.addFrame(totalMs = deadlineNs / NS_PER_MS, deadlineNs = deadlineNs)
         }
@@ -49,6 +50,7 @@ class FrameAggregatorTest {
 
     @Test
     fun `without a deadline the budget comes from the refresh rate`() {
+        aggregator.startCollecting()
         aggregator.addFrame(totalMs = 10f, refreshRateHz = 120f)
 
         val metrics = aggregator.metrics.value
@@ -59,6 +61,7 @@ class FrameAggregatorTest {
 
     @Test
     fun `an unknown refresh rate uses the configured one`() {
+        aggregator.startCollecting()
         aggregator.addFrame(totalMs = 10f, refreshRateHz = UNKNOWN_REFRESH_RATE_HZ)
 
         assertEquals(60f, aggregator.metrics.value.display.refreshRateHz, TOLERANCE)
@@ -66,6 +69,7 @@ class FrameAggregatorTest {
 
     @Test
     fun `readings wait for the throttle interval`() {
+        aggregator.startCollecting()
         aggregator.addFrame(totalMs = 10f)
         clock.elapsedMs += FrameHudConfig.DEFAULT_METRICS_THROTTLE_INTERVAL_MS - 1
         aggregator.addFrame(totalMs = 40f)
@@ -78,6 +82,7 @@ class FrameAggregatorTest {
 
     @Test
     fun `a tick refreshes the live reading before the throttle publishes it`() {
+        aggregator.startCollecting()
         aggregator.addFrame(totalMs = 10f)
         clock.elapsedMs += FrameHudConfig.DEFAULT_METRICS_THROTTLE_INTERVAL_MS - 1
         aggregator.addFrame(totalMs = 40f)
@@ -90,6 +95,7 @@ class FrameAggregatorTest {
 
     @Test
     fun `freezing holds the published reading until unfrozen`() {
+        aggregator.startCollecting()
         aggregator.addFrame(totalMs = 10f)
         aggregator.setFrozen(true)
 
@@ -106,6 +112,7 @@ class FrameAggregatorTest {
 
     @Test
     fun `a frame under budget has a negative overrun`() {
+        aggregator.startCollecting()
         aggregator.addFrame(totalMs = 10f, deadlineNs = DEADLINE_60HZ_NS)
 
         val overrun = aggregator.metrics.value.phases.overrun
@@ -115,6 +122,7 @@ class FrameAggregatorTest {
 
     @Test
     fun `dropped reports alone do not publish again`() {
+        aggregator.startCollecting()
         aggregator.addFrame(totalMs = 10f)
         advance(PAST_FPS_WINDOW_MS)
         aggregator.onTick()
@@ -128,6 +136,7 @@ class FrameAggregatorTest {
 
     @Test
     fun `publishing stops when idle and resumes with a frame`() {
+        aggregator.startCollecting()
         aggregator.addFrame(totalMs = 10f)
         advance(PAST_FPS_WINDOW_MS)
         aggregator.onTick()
@@ -220,6 +229,7 @@ class FrameAggregatorTest {
 
     @Test
     fun `an export does not wait for the throttle`() {
+        aggregator.startCollecting()
         aggregator.addFrame(totalMs = 10f)
         aggregator.addFrame(totalMs = 40f)
         assertEquals(10f, aggregator.metrics.value.phases.total.currentMs, TOLERANCE)
@@ -316,6 +326,7 @@ class FrameAggregatorTest {
 
     @Test
     fun `resizing keeps the peaks`() {
+        aggregator.startCollecting()
         aggregator.addFrame(totalMs = 40f)
 
         aggregator.updateConfig(FrameHudConfig(metricsSampleWindowFrames = 4))
@@ -325,6 +336,7 @@ class FrameAggregatorTest {
 
     @Test
     fun `resizing publishes the empty window`() {
+        aggregator.startCollecting()
         aggregator.addFrame(totalMs = 10f)
 
         aggregator.updateConfig(FrameHudConfig(metricsSampleWindowFrames = 4))
@@ -480,6 +492,19 @@ class FrameAggregatorTest {
 
         assertEquals(0, aggregator.interval(IntervalId.Session).frames)
         assertEquals(0, aggregator.interval(IntervalId.Screen("promo")).frames)
+    }
+
+    @Test
+    fun `a paused screen takes no frame of a dialog of the same name`() {
+        aggregator.startCollecting("Home")
+        aggregator.beginWindow("Home")
+        aggregator.stopCollecting()
+
+        aggregator.addFrame(totalMs = 800f, screen = "Home")
+
+        assertEquals(0, aggregator.frozenFramesInFocus)
+        assertEquals(emptyList(), aggregator.worstFrames())
+        assertEquals(0, aggregator.refreshMetricsIgnoringThrottle().window.frames.size)
     }
 
     @Test

@@ -13,7 +13,10 @@ class FrameBoundariesTest {
 
     private var reportsMayCome = true
 
+    private val clock = TestMetricsClock()
+
     private val boundaries = FrameBoundaries(
+        clock = clock,
         reportsMayCome = { reportsMayCome },
         runAfterGrace = graceEnds::addLast,
     )
@@ -107,5 +110,8 @@ class FrameBoundariesTest {
 
     private fun addBoundary(name: String, atNs: Long) = boundaries.settle(added(atNs) { ran += "$name at $it" })
 
-    private fun added(atNs: Long, action: (Long) -> Unit) = FrameBoundaries.Boundary(atNs, action).also(boundaries::add)
+    private fun added(atNs: Long, action: (Long) -> Unit): FrameBoundaries.Boundary {
+        clock.nanos = atNs
+        return boundaries.add(action)
+    }
 }

@@ -52,6 +52,16 @@ class SavedBaselineTest {
     }
 
     @Test
+    fun `every run counts once whatever order the saves come in`() {
+        baseline.updated(FILE, statsOf(runNumber = 2))
+        baseline.updated(FILE, statsOf(runNumber = 1))
+
+        val savedAgain = baseline.updated(FILE, statsOf(runNumber = 2))
+
+        assertEquals(2, savedAgain.entries.getValue(IntervalId.Session).mostRuns)
+    }
+
+    @Test
     fun `a session under jumping deadlines records and compares its jank`() {
         val saved = baseline.updated(FILE, statsOf(runNumber = 1, interval = adaptiveDisplaySession(jankyFrames = 30)))
 

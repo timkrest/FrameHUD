@@ -26,6 +26,7 @@ class FrameAttributionTest {
     )
 
     private val boundaries = FrameBoundaries(
+        clock = clock,
         reportsMayCome = windows::mayReport,
         runAfterGrace = graceEnds::addLast,
     )
@@ -196,9 +197,8 @@ class FrameAttributionTest {
     }
 
     private fun atBoundary(atNs: Long, action: (Long) -> Unit) {
-        val boundary = FrameBoundaries.Boundary(atNs, action)
-        boundaries.add(boundary)
-        boundaries.settle(boundary)
+        clock.nanos = atNs
+        boundaries.settle(boundaries.add(action))
     }
 
     private fun report(window: Any, drawStartMs: Long, totalMs: Float = 10f) {

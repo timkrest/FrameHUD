@@ -7,6 +7,7 @@ import androidx.annotation.WorkerThread
 
 @WorkerThread
 internal class FrameBoundaries(
+    private val clock: MetricsClock,
     private val reportsMayCome: () -> Boolean,
     private val runAfterGrace: (action: () -> Unit) -> Unit,
 ) {
@@ -16,8 +17,8 @@ internal class FrameBoundaries(
     private val pending = ArrayDeque<Boundary>()
 
     @AnyThread
-    fun add(boundary: Boundary) {
-        synchronized(pending) { pending.addLast(boundary) }
+    fun add(action: (atNs: Long) -> Unit): Boundary = synchronized(pending) {
+        Boundary(clock.nanoTime(), action).also(pending::addLast)
     }
 
     fun settle(boundary: Boundary) {
